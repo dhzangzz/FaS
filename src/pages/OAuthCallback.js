@@ -1,20 +1,20 @@
 import React, { useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 const OAuthCallback = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { handleOAuthCallback } = useAuth();
 
   useEffect(() => {
     const handleCallback = async () => {
-      const params = new URLSearchParams(location.search);
-      const token = params.get('token');
-      
+      const hash = window.location.hash.substring(1);
+      const params = new URLSearchParams(hash);
+      const token = params.get('access_token');
+
       if (token) {
-        const result = await handleOAuthCallback('oauth', token);
-        if (result.success) {
+        const success = await handleOAuthCallback(token);
+        if (success) {
           navigate('/dashboard');
         } else {
           navigate('/login');
@@ -25,25 +25,17 @@ const OAuthCallback = () => {
     };
 
     handleCallback();
-  }, [location, navigate, handleOAuthCallback]);
+  }, [handleOAuthCallback, navigate]);
 
   return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)'
+    <div style={{ 
+      display: 'flex', 
+      justifyContent: 'center', 
+      alignItems: 'center', 
+      height: '100vh',
+      color: '#fff'
     }}>
-      <div style={{
-        textAlign: 'center',
-        color: '#fff'
-      }}>
-        <h2>Đang xử lý đăng nhập...</h2>
-        <div className="loading-spinner">
-          <div className="spinner"></div>
-        </div>
-      </div>
+      Processing login...
     </div>
   );
 };
