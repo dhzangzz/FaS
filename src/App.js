@@ -7,6 +7,7 @@ import AuthForm from './components/AuthForm';
 import Dashboard from './components/Dashboard';
 import LandingPage from './components/LandingPage';
 import Navbar from './components/Navbar';
+import OAuthCallback from './pages/OAuthCallback';
 import './App.css';
 
 // Tạo theme tùy chỉnh
@@ -102,6 +103,7 @@ function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<AuthForm type="login" />} />
                 <Route path="/register" element={<AuthForm type="register" />} />
+                <Route path="/oauth-callback" element={<OAuthCallback />} />
                 <Route
                   path="/dashboard"
                   element={

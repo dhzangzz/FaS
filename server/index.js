@@ -3,6 +3,8 @@ const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const passport = require('./config/passport');
+const session = require('express-session');
 const { 
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -31,6 +33,15 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json());
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'your-secret-key',
+  resave: false,
+  saveUninitialized: false
+}));
+
+// Initialize Passport
+app.use(passport.initialize());
+app.use(passport.session());
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -331,6 +342,39 @@ app.delete('/api/webauthn/credentials', authenticateToken, (req, res) => {
 app.get('/api/test', (req, res) => {
   res.json({ message: 'Server is running' });
 });
+
+// OAuth Routes
+app.get('/auth/google',
+  passport.authenticate('google', { scope: ['profile', 'email'] })
+);
+
+app.get('/auth/google/callback',
+  passport.authenticate('google', { failureRedirect: '/login' }),
+  (req, res) => {
+    const token = jwt.sign(
+      { userId: req.user._id, email: req.user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+    res.redirect(`${process.env.CLIENT_URL}/oauth-callback?token=${token}`);
+  }
+);
+
+app.get('/auth/microsoft',
+  passport.authenticate('microsoft', { scope: ['user.read'] })
+);
+
+app.get('/auth/microsoft/callback',
+  passport.authenticate('microsoft', { failureRedirect: '/login' }),
+  (req, res) => {
+    const token = jwt.sign(
+      { userId: req.user._id, email: req.user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+    res.redirect(`${process.env.CLIENT_URL}/oauth-callback?token=${token}`);
+  }
+);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);

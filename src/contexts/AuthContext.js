@@ -82,6 +82,38 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const loginWithGoogle = async () => {
+    window.location.href = `${API_BASE_URL}/auth/google`;
+  };
+
+  const loginWithMicrosoft = async () => {
+    window.location.href = `${API_BASE_URL}/auth/microsoft`;
+  };
+
+  const handleOAuthCallback = async (provider, code) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/${provider}/callback`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ code }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'OAuth login failed');
+      }
+
+      localStorage.setItem('authToken', data.token);
+      setUser(data.user);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem('authToken');
     setUser(null);
@@ -93,6 +125,9 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    loginWithGoogle,
+    loginWithMicrosoft,
+    handleOAuthCallback,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -5,7 +5,7 @@ import './AuthForm.css';
 
 const AuthForm = ({ type }) => {
   const isLogin = type === 'login';
-  const { login, register } = useAuth();
+  const { login, register, loginWithGoogle, loginWithMicrosoft } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -50,11 +50,11 @@ const AuthForm = ({ type }) => {
   };
 
   const handleGoogleAuth = async () => {
-    alert('Chức năng đăng nhập Google chưa được triển khai.');
+    await loginWithGoogle();
   };
 
   const handleMicrosoftAuth = async () => {
-    alert('Chức năng đăng nhập Microsoft chưa được triển khai.');
+    await loginWithMicrosoft();
   };
 
   return (
