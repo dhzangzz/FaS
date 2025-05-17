@@ -85,28 +85,18 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    const clientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
-    const redirectUri = window.location.origin + '/oauth-callback';
-    const scope = 'email profile';
-    const responseType = 'token';
-    const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=${responseType}&scope=${scope}`;
-    window.location.href = url;
+    window.location.href = `${API_BASE_URL}/api/auth/google`;
   };
 
   const loginWithMicrosoft = () => {
-    const clientId = process.env.REACT_APP_MICROSOFT_CLIENT_ID;
-    const redirectUri = window.location.origin + '/oauth-callback';
-    const scope = 'user.read';
-    const responseType = 'token';
-    const url = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=${responseType}&scope=${scope}`;
-    window.location.href = url;
+    window.location.href = `${API_BASE_URL}/api/auth/microsoft`;
   };
 
   const handleOAuthCallback = async (token) => {
     try {
-      const response = await axios.post('/api/auth/oauth-callback', { token });
+      const response = await axios.post(`${API_BASE_URL}/api/auth/oauth-callback`, { token });
       const { user, token: authToken } = response.data;
-      localStorage.setItem('token', authToken);
+      localStorage.setItem('authToken', authToken);
       setUser(user);
       setLoading(false);
       return true;
