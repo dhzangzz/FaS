@@ -64,40 +64,14 @@ const LandingPage = () => {
         </div>
 
         {/* Section giới thiệu quy trình tích hợp FIDO2 cho website khách */}
-        <div className="integration-section" style={{marginTop: '4rem', background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '2.5rem 2rem', boxShadow: '0 2px 16px rgba(0,0,0,0.08)'}}>
-          <h2 style={{textAlign: 'center', marginBottom: '2rem'}}>Tích hợp xác thực FIDO2 cho website của bạn</h2>
-          <ol style={{maxWidth: 800, margin: '0 auto', color: '#ccc', fontSize: '1.15rem', lineHeight: 1.7}}>
-            <li>Website khách (ví dụ: <b>example.com</b>) tích hợp <b>FaS Elements</b> (tương tự như hanko element) hoặc gọi API của <b>FaS</b> (tương tự hanko.io).</li>
-            <li>Người dùng truy cập <b>example.com</b>, nhấn "Đăng nhập" và sử dụng passkey (qua sinh trắc học hoặc mã PIN) trên thiết bị của họ.</li>
-            <li><b>FaS</b> xác minh passkey và trả về token cho <b>example.com</b> để cho phép người dùng truy cập.</li>
-            <li>Toàn bộ trải nghiệm diễn ra trên <b>example.com</b>, không chuyển hướng đến FaS.</li>
-          </ol>
-        </div>
-
+        {/* ĐÃ XÓA PHẦN: <h2 style={{textAlign: 'center', marginBottom: '2rem'}}>Tích hợp xác thực FIDO2 cho website của bạn</h2> ... <ol>...</ol> */}
+        
         {/* Section về tùy chỉnh giao diện và API/SDK */}
-        <div className="customization-section" style={{marginTop: '4rem', background: 'rgba(255,255,255,0.03)', borderRadius: '16px', padding: '2.5rem 2rem', boxShadow: '0 2px 16px rgba(0,0,0,0.08)'}}>
-          <h2 style={{textAlign: 'center', marginBottom: '2rem'}}>Tùy chỉnh và Tích hợp</h2>
-          
-          <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', maxWidth: 1200, margin: '0 auto'}}>
-            <div style={{background: 'rgba(255,255,255,0.02)', padding: '1.5rem', borderRadius: '12px'}}>
-              <h3 style={{color: '#4a90e2', marginBottom: '1rem'}}>Giao diện tùy chỉnh</h3>
-              <p style={{color: '#ccc', lineHeight: 1.6}}>
-                FaS cung cấp các thành phần giao diện web (như <code style={{background: 'rgba(255,255,255,0.1)', padding: '0.2rem 0.4rem', borderRadius: '4px'}}>&lt;fas-auth&gt;</code>, <code style={{background: 'rgba(255,255,255,0.1)', padding: '0.2rem 0.4rem', borderRadius: '4px'}}>&lt;fas-profile&gt;</code>) để tích hợp giao diện đăng ký, đăng nhập vào website, có thể tùy chỉnh bằng CSS.
-              </p>
-            </div>
-            
-            <div style={{background: 'rgba(255,255,255,0.02)', padding: '1.5rem', borderRadius: '12px'}}>
-              <h3 style={{color: '#4a90e2', marginBottom: '1rem'}}>API và SDK linh hoạt</h3>
-              <p style={{color: '#ccc', lineHeight: 1.6}}>
-                FaS cung cấp API REST và SDK JavaScript để tích hợp xác thực vào backend và frontend, hỗ trợ các framework như React, Vue, Next.js.
-              </p>
-            </div>
-          </div>
-        </div>
+        {/* ĐÃ XÓA PHẦN: <h2 style={{textAlign: 'center', marginBottom: '2rem'}}>Tùy chỉnh và Tích hợp</h2> ... <div>...</div> */}
       </main>
 
       <footer className="landing-footer">
-        <p>&copy; 2024 FaS. All rights reserved.</p>
+        {/* ĐÃ XÓA: <p>&copy; 2024 FaS. All rights reserved.</p> */}
       </footer>
     </div>
   );

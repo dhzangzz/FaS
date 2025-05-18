@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+// Sử dụng backend server thực tế
+const API_BASE_URL = 'https://fas-auth-backend.onrender.com'; // Thay thế bằng URL backend thực tế của bạn
 
 const AuthContext = createContext(null);
 
@@ -85,11 +86,13 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    window.location.href = `${API_BASE_URL}/api/auth/google`;
+    const redirectUri = 'https://trantuananh2004.github.io/Nhom40/#/oauth-callback';
+    window.location.href = `${API_BASE_URL}/api/auth/google?redirect_uri=${encodeURIComponent(redirectUri)}`;
   };
 
   const loginWithMicrosoft = () => {
-    window.location.href = `${API_BASE_URL}/api/auth/microsoft`;
+    const redirectUri = 'https://trantuananh2004.github.io/Nhom40/#/oauth-callback';
+    window.location.href = `${API_BASE_URL}/api/auth/microsoft?redirect_uri=${encodeURIComponent(redirectUri)}`;
   };
 
   const handleOAuthCallback = async (token) => {

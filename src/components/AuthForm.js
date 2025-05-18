@@ -161,10 +161,6 @@ const AuthForm = ({ type }) => {
               Đã có tài khoản?{' '}
               <Link to="/login" className="auth-link">Đăng nhập</Link>
             </div>
-            <div style={{marginTop:'2rem', color:'#888', fontSize:'0.95rem', textAlign:'left'}}>
-              Khi tạo tài khoản, bạn đồng ý với <button onClick={() => {}} style={{color:'#4a90e2', background:'none', border:'none', padding:0, cursor:'pointer'}}>điều khoản</button> và <button onClick={() => {}} style={{color:'#4a90e2', background:'none', border:'none', padding:0, cursor:'pointer'}}>chính sách bảo mật</button> của chúng tôi.<br/><br/>
-              Sau khi đăng ký, chúng tôi sẽ gửi email chào mừng và cập nhật thông tin sản phẩm, tin tức ngành hàng tháng. Bạn có thể hủy đăng ký nhận tin bất cứ lúc nào.
-            </div>
           </>
         )}
       </div>
