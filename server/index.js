@@ -14,6 +14,12 @@ const {
 const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 const mongoose = require('mongoose');
 const User = require('./models/User');
+const { 
+  getRegistrationOptions, 
+  verifyRegistration, 
+  getAuthenticationOptions, 
+  verifyAuthentication 
+} = require('./webauthn');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -344,37 +350,63 @@ app.get('/api/test', (req, res) => {
 });
 
 // OAuth Routes
-app.get('/auth/google',
-  passport.authenticate('google', { scope: ['profile', 'email'] })
+app.get('/api/auth/google',
+  (req, res, next) => {
+    const redirectUri = req.query.redirect_uri;
+    if (!redirectUri) {
+      return res.status(400).json({ error: 'Redirect URI is required' });
+    }
+    passport.authenticate('google', { 
+      scope: ['profile', 'email'],
+      state: redirectUri
+    })(req, res, next);
+  }
 );
 
-app.get('/auth/google/callback',
+app.get('/api/auth/google/callback',
   passport.authenticate('google', { failureRedirect: '/login' }),
   (req, res) => {
+    const redirectUri = req.query.state || process.env.CLIENT_URL;
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );
-    res.redirect(`${process.env.CLIENT_URL}/oauth-callback?token=${token}`);
+    res.redirect(`${redirectUri}?token=${token}`);
   }
 );
 
-app.get('/auth/microsoft',
-  passport.authenticate('microsoft', { scope: ['user.read'] })
+app.get('/api/auth/microsoft',
+  (req, res, next) => {
+    const redirectUri = req.query.redirect_uri;
+    if (!redirectUri) {
+      return res.status(400).json({ error: 'Redirect URI is required' });
+    }
+    passport.authenticate('microsoft', { 
+      scope: ['user.read'],
+      state: redirectUri
+    })(req, res, next);
+  }
 );
 
-app.get('/auth/microsoft/callback',
+app.get('/api/auth/microsoft/callback',
   passport.authenticate('microsoft', { failureRedirect: '/login' }),
   (req, res) => {
+    const redirectUri = req.query.state || process.env.CLIENT_URL;
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );
-    res.redirect(`${process.env.CLIENT_URL}/oauth-callback?token=${token}`);
+    res.redirect(`${redirectUri}?token=${token}`);
   }
 );
+
+// WebAuthn routes
+app.post('/api/webauthn/register', authenticateToken, getRegistrationOptions);
+app.post('/api/webauthn/verify-registration', authenticateToken, verifyRegistration);
+app.post('/api/webauthn/authenticate', authenticateToken, getAuthenticationOptions);
+app.post('/api/webauthn/verify-authentication', authenticateToken, verifyAuthentication);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);

@@ -86,13 +86,13 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    const redirectUri = 'https://trantuananh2004.github.io/Nhom40/#/oauth-callback';
-    window.location.href = `${API_BASE_URL}/api/auth/google?redirect_uri=${encodeURIComponent(redirectUri)}`;
+    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/Nhom40/#/oauth-callback');
+    window.location.href = `${API_BASE_URL}/api/auth/google?redirect_uri=${redirectUri}`;
   };
 
   const loginWithMicrosoft = () => {
-    const redirectUri = 'https://trantuananh2004.github.io/Nhom40/#/oauth-callback';
-    window.location.href = `${API_BASE_URL}/api/auth/microsoft?redirect_uri=${encodeURIComponent(redirectUri)}`;
+    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/Nhom40/#/oauth-callback');
+    window.location.href = `${API_BASE_URL}/api/auth/microsoft?redirect_uri=${redirectUri}`;
   };
 
   const handleOAuthCallback = async (token) => {
@@ -116,6 +116,92 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const registerPasskey = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/webauthn/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get registration options');
+      }
+
+      return await response.json();
+    } catch (error) {
+      throw new Error(error.message || 'Failed to register passkey');
+    }
+  };
+
+  const verifyPasskeyRegistration = async (attestationResponse) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/webauthn/verify-registration`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        },
+        body: JSON.stringify(attestationResponse)
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to verify registration');
+      }
+
+      const data = await response.json();
+      return { success: true, data };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const authenticateWithPasskey = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/webauthn/authenticate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get authentication options');
+      }
+
+      return await response.json();
+    } catch (error) {
+      throw new Error(error.message || 'Failed to authenticate with passkey');
+    }
+  };
+
+  const loginWithPasskey = async (assertionResponse) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/webauthn/verify-authentication`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+        },
+        body: JSON.stringify(assertionResponse)
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to verify authentication');
+      }
+
+      const data = await response.json();
+      localStorage.setItem('authToken', data.token);
+      setUser(data.user);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   const value = {
     user,
     loading,
@@ -126,6 +212,10 @@ export const AuthProvider = ({ children }) => {
     loginWithGoogle,
     loginWithMicrosoft,
     handleOAuthCallback,
+    registerPasskey,
+    verifyPasskeyRegistration,
+    authenticateWithPasskey,
+    loginWithPasskey
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
