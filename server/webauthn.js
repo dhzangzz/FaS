@@ -4,8 +4,8 @@ const User = require('./models/User');
 const Credential = require('./models/Credential');
 
 const rpName = 'FaS Authentication';
-const rpID = process.env.RP_ID || 'localhost';
-const origin = process.env.ORIGIN || `https://${rpID}`;
+const rpID = process.env.RP_ID || 'fas-l450.onrender.com';
+const origin = process.env.ORIGIN || `https://fas-l450.onrender.com`;
 
 const getRegistrationOptions = async (req, res) => {
   try {
