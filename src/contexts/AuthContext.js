@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 
 // Sử dụng backend server thực tế
-const API_BASE_URL = 'https://fas-auth-backend.onrender.com'; // Thay thế bằng URL backend thực tế của bạn
+const API_BASE_URL = 'https://fas-l450.onrender.com'; // Đã cập nhật URL backend thực tế
 
 const AuthContext = createContext(null);
 
