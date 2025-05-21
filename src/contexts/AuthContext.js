@@ -86,12 +86,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/Nhom40/#/oauth-callback');
+    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/Nhom40/oauth-callback');
     window.location.href = `${API_BASE_URL}/api/auth/google?redirect_uri=${redirectUri}`;
   };
 
   const loginWithMicrosoft = () => {
-    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/Nhom40/#/oauth-callback');
+    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/Nhom40/oauth-callback');
     window.location.href = `${API_BASE_URL}/api/auth/microsoft?redirect_uri=${redirectUri}`;
   };
 
