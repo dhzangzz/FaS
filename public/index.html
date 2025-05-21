@@ -39,6 +39,11 @@
           );
         }
       }(window.location))
+
+      // Handle direct access to routes
+      if (window.location.pathname !== '/Nhom40/' && !window.location.pathname.includes('/Nhom40/index.html')) {
+        window.location.href = '/Nhom40/';
+      }
     </script>
   </head>
   <body>
