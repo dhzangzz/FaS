@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Link } from 'react-router-dom';
+import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import './AuthForm.css';
 
 const AuthForm = ({ type }) => {
   const isLogin = type === 'login';
-  const { login, register, loginWithGoogle, loginWithMicrosoft } = useAuth();
+  const { login, register, loginWithGoogle, loginWithMicrosoft, registerPasskey, authenticateWithPasskey, loginWithPasskey, verifyPasskeyRegistration } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -46,7 +47,34 @@ const AuthForm = ({ type }) => {
   };
 
   const handlePasskeyAuth = async () => {
-    alert('Chức năng xác thực Passkey (FIDO2) chưa được triển khai.');
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      if (isLogin) {
+        // Đăng nhập bằng Passkey
+        const options = await authenticateWithPasskey();
+        const result = await startAuthentication(options);
+        const verification = await loginWithPasskey(result);
+        
+        if (!verification.success) {
+          throw new Error(verification.error);
+        }
+      } else {
+        // Đăng ký Passkey mới
+        const options = await registerPasskey();
+        const result = await startRegistration(options);
+        const verification = await verifyPasskeyRegistration(result);
+        
+        if (!verification.success) {
+          throw new Error(verification.error);
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Có lỗi xảy ra khi xử lý Passkey');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleGoogleAuth = async () => {
@@ -131,11 +159,19 @@ const AuthForm = ({ type }) => {
           <span>hoặc</span>
         </div>
         <div className="auth-options">
-          <button onClick={handlePasskeyAuth} className="auth-option passkey">
+          <button 
+            onClick={handlePasskeyAuth} 
+            className="auth-option passkey"
+            disabled={isLoading}
+          >
             <span style={{display:'flex',alignItems:'center'}}>
-              <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 15v2"/><path d="M8 7a4 4 0 018 0v4H8V7z"/></svg>
+              <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 15v2"/>
+                <path d="M8 7a4 4 0 018 0v4H8V7z"/>
+              </svg>
             </span>
-            Đăng nhập bằng Passkey
+            {isLogin ? 'Đăng nhập bằng Passkey' : 'Đăng ký Passkey'}
           </button>
           <button onClick={handleMicrosoftAuth} className="auth-option microsoft">
             <span style={{display:'flex',alignItems:'center'}}>

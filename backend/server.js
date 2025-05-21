@@ -91,7 +91,7 @@ app.get('/api/auth/microsoft',
 app.get('/api/auth/google/callback',
   passport.authenticate('google', { session: false }),
   (req, res) => {
-    const redirectUri = req.query.redirect_uri || 'https://trantuananh2004.github.io/Nhom40/#/oauth-callback';
+    const redirectUri = req.query.redirect_uri || 'https://trantuananh2004.github.io/FaS/#/oauth-callback';
     res.redirect(`${redirectUri}?token=${req.user.token}`);
   }
 );
@@ -99,7 +99,7 @@ app.get('/api/auth/google/callback',
 app.get('/api/auth/microsoft/callback',
   passport.authenticate('microsoft', { session: false }),
   (req, res) => {
-    const redirectUri = req.query.redirect_uri || 'https://trantuananh2004.github.io/Nhom40/#/oauth-callback';
+    const redirectUri = req.query.redirect_uri || 'https://trantuananh2004.github.io/FaS/#/oauth-callback';
     res.redirect(`${redirectUri}?token=${req.user.token}`);
   }
 );
