@@ -2,11 +2,7 @@ services:
   - type: web
     name: fas-l450
     env: node
-    buildCommand: |
-      npm install
-      npm run build
-      mkdir -p server/public
-      cp -r build/* server/public/
+    buildCommand: npm install && npm run build
     startCommand: npm start
     envVars:
       - key: NODE_ENV
