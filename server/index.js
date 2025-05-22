@@ -25,16 +25,13 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(cors({
-  origin: [
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'https://trantuananh2004.github.io',
-    'https://fas-l450.onrender.com'
-  ],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  origin: process.env.NODE_ENV === 'production' 
+    ? 'https://fas-l450.onrender.com'
+    : 'http://localhost:3000',
+  credentials: true
 }));
 
 // Logging middleware
@@ -43,11 +40,14 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json());
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'your-secret-key',
+  secret: process.env.SESSION_SECRET,
   resave: false,
-  saveUninitialized: false
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  }
 }));
 
 // Initialize Passport
@@ -357,10 +357,9 @@ app.get('/api/test', (req, res) => {
 // OAuth Routes
 app.get('/api/auth/google',
   (req, res, next) => {
-    const redirectUri = req.query.redirect_uri;
-    if (!redirectUri) {
-      return res.status(400).json({ error: 'Redirect URI is required' });
-    }
+    const redirectUri = req.query.redirect_uri || (process.env.NODE_ENV === 'production' 
+      ? 'https://fas-l450.onrender.com'
+      : 'http://localhost:3000');
     passport.authenticate('google', { 
       scope: ['profile', 'email'],
       state: redirectUri
@@ -371,7 +370,9 @@ app.get('/api/auth/google',
 app.get('/api/auth/google/callback',
   passport.authenticate('google', { failureRedirect: '/login' }),
   (req, res) => {
-    const redirectUri = req.query.state || process.env.CLIENT_URL;
+    const redirectUri = req.query.state || (process.env.NODE_ENV === 'production' 
+      ? 'https://fas-l450.onrender.com'
+      : 'http://localhost:3000');
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
@@ -382,22 +383,15 @@ app.get('/api/auth/google/callback',
 );
 
 app.get('/api/auth/microsoft',
-  (req, res, next) => {
-    const redirectUri = req.query.redirect_uri;
-    if (!redirectUri) {
-      return res.status(400).json({ error: 'Redirect URI is required' });
-    }
-    passport.authenticate('microsoft', { 
-      scope: ['user.read'],
-      state: redirectUri
-    })(req, res, next);
-  }
+  passport.authenticate('microsoft', { scope: ['user.read'] })
 );
 
 app.get('/api/auth/microsoft/callback',
   passport.authenticate('microsoft', { failureRedirect: '/login' }),
   (req, res) => {
-    const redirectUri = req.query.state || process.env.CLIENT_URL;
+    const redirectUri = process.env.NODE_ENV === 'production' 
+      ? 'https://fas-l450.onrender.com'
+      : 'http://localhost:3000';
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
@@ -406,6 +400,12 @@ app.get('/api/auth/microsoft/callback',
     res.redirect(`${redirectUri}?token=${token}`);
   }
 );
+
+app.get('/auth/logout', (req, res) => {
+  req.logout(() => {
+    res.redirect('/');
+  });
+});
 
 // WebAuthn routes
 app.post('/api/webauthn/register', authenticateToken, getRegistrationOptions);
