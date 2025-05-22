@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const passport = require('./config/passport');
 const session = require('express-session');
+const path = require('path');
 const { 
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -53,6 +54,9 @@ app.use(session({
 // Initialize Passport
 app.use(passport.initialize());
 app.use(passport.session());
+
+// Serve static files from the React app
+app.use(express.static(path.join(__dirname, '../build')));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -412,6 +416,11 @@ app.post('/api/webauthn/register', authenticateToken, getRegistrationOptions);
 app.post('/api/webauthn/verify-registration', authenticateToken, verifyRegistration);
 app.post('/api/webauthn/authenticate', authenticateToken, getAuthenticationOptions);
 app.post('/api/webauthn/verify-authentication', authenticateToken, verifyAuthentication);
+
+// Handle React routing, return all requests to React app
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, '../build', 'index.html'));
+});
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
