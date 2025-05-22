@@ -2,11 +2,17 @@ services:
   - type: web
     name: fas-l450
     env: node
-    buildCommand: mkdir -p server/public && npm install && npm run build
+    buildCommand: |
+      mkdir -p server/public
+      npm install
+      npm run build
+      cp -r build/* server/public/
     startCommand: npm start
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: 10000
       - key: MICROSOFT_CLIENT_ID
         value: dbc2ee07-0496-4343-b9ef-1ebc8521cb3d
       - key: MICROSOFT_CLIENT_SECRET
