@@ -32,7 +32,7 @@
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build",
     "start": "node server/index.js",
-    "build": "react-scripts build && cp -r build/* server/public/",
+    "build": "react-scripts build && copyfiles -u 1 build/**/* server/public",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "dev": "react-scripts start",
@@ -58,6 +58,7 @@
     ]
   },
   "devDependencies": {
+    "copyfiles": "^2.4.1",
     "gh-pages": "^6.1.1"
   }
 }
