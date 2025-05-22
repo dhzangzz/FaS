@@ -9,6 +9,8 @@ services:
         value: production
       - key: PORT
         value: 10000
+      - key: MONGODB_URI
+        value: mongodb+srv://FaSDB:FaSDB-Nhom40@fasdb.daingfd.mongodb.net/
       - key: MICROSOFT_CLIENT_ID
         value: dbc2ee07-0496-4343-b9ef-1ebc8521cb3d
       - key: MICROSOFT_CLIENT_SECRET
