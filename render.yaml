@@ -4,8 +4,7 @@ services:
     env: node
     buildCommand: |
       npm install
-      cd client && npm install && npm run build
-      cd ..
+      npm run build
     startCommand: npm start
     envVars:
       - key: NODE_ENV
@@ -13,14 +12,14 @@ services:
       - key: PORT
         value: 10000
       - key: MONGODB_URI
-        value: mongodb+srv://FaSDB:FaSDB-Nhom40@fasdb.daingfd.mongodb.net/
+        value: mongodb+srv://tuananh:1234567890@cluster0.8jqgq.mongodb.net/fas?retryWrites=true&w=majority
       - key: MICROSOFT_CLIENT_ID
-        value: dbc2ee07-0496-4343-b9ef-1ebc8521cb3d
+        value: 8c8c8c8c-8c8c-8c8c-8c8c-8c8c8c8c8c8c
       - key: MICROSOFT_CLIENT_SECRET
-        value: e142b134-8645-4229-9c9a-34d981010613
+        value: 8c8c8c8c-8c8c-8c8c-8c8c-8c8c8c8c8c8c
       - key: MICROSOFT_TENANT_ID
-        value: 0aa16d8a-a396-4e21-aa14-2a68a45786bc
+        value: 8c8c8c8c-8c8c-8c8c-8c8c-8c8c8c8c8c8c
       - key: SESSION_SECRET
-        value: 678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c
+        value: your-session-secret
       - key: JWT_SECRET
-        value: your-jwt-secret-key-here 
+        value: your-jwt-secret 
