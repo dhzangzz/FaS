@@ -1,34 +1,44 @@
 import React, { useState } from 'react';
 import { Box, Typography, TextField, Button, Container, Link, Divider, Alert } from '@mui/material';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import WebAuthnButton from '../components/WebAuthn/WebAuthnButton';
 
 const Register = () => {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullname, setFullname] = useState('');
   const [error, setError] = useState('');
-  const { registerWithWebAuthn } = useAuth();
+  const [success, setSuccess] = useState('');
+  const { register } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-
-    if (!email) {
-      setError('Please enter your email address');
-      return;
-    }
+    setSuccess('');
 
     try {
-      const result = await registerWithWebAuthn(email);
+      const result = await register(email, password, fullname);
       if (result.success) {
-        navigate('/dashboard');
+        setSuccess('Đăng ký thành công! Bạn có thể đăng ký passkey ngay bây giờ.');
       } else {
-        setError(result.error || 'Registration failed');
+        setError(result.error || 'Đăng ký thất bại');
       }
     } catch (err) {
-      setError('An error occurred during registration');
+      setError('Có lỗi xảy ra khi đăng ký');
     }
+  };
+
+  const handleWebAuthnSuccess = (result) => {
+    setSuccess('Passkey đã được đăng ký thành công!');
+    setTimeout(() => {
+      navigate('/login');
+    }, 2000);
+  };
+
+  const handleWebAuthnError = (error) => {
+    setError(error);
   };
 
   return (
@@ -49,7 +59,7 @@ const Register = () => {
             fontWeight: 600,
           }}
         >
-          Create your account
+          Đăng ký tài khoản
         </Typography>
 
         <Typography
@@ -57,7 +67,7 @@ const Register = () => {
           color="text.secondary"
           sx={{ mb: 4, textAlign: 'center' }}
         >
-          Get started with our platform
+          Tạo tài khoản mới để bắt đầu
         </Typography>
 
         {error && (
@@ -66,18 +76,75 @@ const Register = () => {
           </Alert>
         )}
 
+        {success && (
+          <Alert severity="success" sx={{ width: '100%', mb: 2 }}>
+            {success}
+          </Alert>
+        )}
+
         <Box component="form" sx={{ width: '100%' }} onSubmit={handleSubmit}>
           <TextField
             margin="normal"
             required
             fullWidth
+            id="fullname"
+            label="Họ và tên"
+            name="fullname"
+            autoComplete="name"
+            autoFocus
+            value={fullname}
+            onChange={(e) => setFullname(e.target.value)}
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: 'rgba(255, 255, 255, 0.2)',
+                },
+                '&:hover fieldset': {
+                  borderColor: 'rgba(255, 255, 255, 0.3)',
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: 'white',
+                },
+              },
+            }}
+          />
+
+          <TextField
+            margin="normal"
+            required
+            fullWidth
             id="email"
-            label="Email address"
+            label="Email"
             name="email"
             autoComplete="email"
-            autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: 'rgba(255, 255, 255, 0.2)',
+                },
+                '&:hover fieldset': {
+                  borderColor: 'rgba(255, 255, 255, 0.3)',
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: 'white',
+                },
+              },
+            }}
+          />
+
+          <TextField
+            margin="normal"
+            required
+            fullWidth
+            id="password"
+            label="Mật khẩu"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             sx={{
               '& .MuiOutlinedInput-root': {
                 '& fieldset': {
@@ -103,25 +170,24 @@ const Register = () => {
               py: 1.5,
             }}
           >
-            Register with WebAuthn
+            Đăng ký
           </Button>
 
-          <Divider sx={{ my: 3, color: 'text.secondary' }}>or</Divider>
-
-          <Button
-            fullWidth
-            variant="outlined"
-            sx={{
-              mb: 2,
-              py: 1.5,
-            }}
-          >
-            Register with Email
-          </Button>
+          {success && (
+            <>
+              <Divider sx={{ my: 3, color: 'text.secondary' }}>Đăng ký Passkey</Divider>
+              <WebAuthnButton
+                type="register"
+                email={email}
+                onSuccess={handleWebAuthnSuccess}
+                onError={handleWebAuthnError}
+              />
+            </>
+          )}
 
           <Box sx={{ textAlign: 'center', mt: 3 }}>
             <Typography variant="body2" color="text.secondary">
-              Already have an account?{' '}
+              Đã có tài khoản?{' '}
               <Link
                 component={RouterLink}
                 to="/login"
@@ -133,7 +199,7 @@ const Register = () => {
                   },
                 }}
               >
-                Sign in
+                Đăng nhập
               </Link>
             </Typography>
           </Box>

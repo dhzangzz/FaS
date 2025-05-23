@@ -3,9 +3,14 @@ const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 const User = require('./models/User');
 const Credential = require('./models/Credential');
 
-const rpName = 'FaS Authentication';
-const rpID = process.env.RP_ID || 'fas-l450.onrender.com';
-const origin = process.env.ORIGIN || `https://fas-l450.onrender.com`;
+// Cấu hình WebAuthn
+const rpName = 'FaS';
+const rpID = process.env.NODE_ENV === 'production' 
+  ? 'fas-l450.onrender.com' 
+  : 'localhost';
+const origin = process.env.NODE_ENV === 'production'
+  ? 'https://fas-l450.onrender.com'
+  : 'http://localhost:3000';
 
 const getRegistrationOptions = async (req, res) => {
   try {

@@ -12,77 +12,88 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    checkAuth();
+    // Kiểm tra token khi component mount
+    const token = localStorage.getItem('token');
+    if (token) {
+      fetchUserData(token);
+    } else {
+      setLoading(false);
+    }
   }, []);
 
-  const checkAuth = async () => {
+  const fetchUserData = async (token) => {
     try {
-      const token = localStorage.getItem('authToken');
-      if (token) {
-        const response = await fetch(`${API_BASE_URL}/api/me`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        
-        if (response.ok) {
-          const userData = await response.json();
-          setUser(userData);
-        } else {
-          localStorage.removeItem('authToken');
+      const response = await fetch('/api/me', {
+        headers: {
+          'Authorization': `Bearer ${token}`
         }
+      });
+      
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+      } else {
+        localStorage.removeItem('token');
       }
     } catch (error) {
-      console.error('Auth check failed:', error);
+      console.error('Error fetching user data:', error);
+      localStorage.removeItem('token');
     } finally {
       setLoading(false);
     }
   };
 
-  const login = async (email, password) => {
+  const register = async (email, password, fullname) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+      const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, fullname })
       });
 
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Login failed');
+      
+      if (response.ok) {
+        return { success: true };
+      } else {
+        return { success: false, error: data.error };
       }
-
-      localStorage.setItem('authToken', data.token);
-      setUser(data.user);
-      return { success: true };
     } catch (error) {
-      return { success: false, error: error.message };
+      console.error('Registration error:', error);
+      return { success: false, error: 'Có lỗi xảy ra khi đăng ký' };
     }
   };
 
-  const register = async (email, password, fullname) => {
+  const login = async (email, password) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+      const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email, password, fullname }),
+        body: JSON.stringify({ email, password })
       });
 
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Registration failed');
+      
+      if (response.ok) {
+        localStorage.setItem('token', data.token);
+        setUser(data.user);
+        return { success: true };
+      } else {
+        return { success: false, error: data.error };
       }
-
-      return { success: true };
     } catch (error) {
-      return { success: false, error: error.message };
+      console.error('Login error:', error);
+      return { success: false, error: 'Có lỗi xảy ra khi đăng nhập' };
     }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setUser(null);
   };
 
   const loginWithGoogle = () => {
@@ -109,11 +120,6 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
       return false;
     }
-  };
-
-  const logout = () => {
-    localStorage.removeItem('authToken');
-    setUser(null);
   };
 
   const registerPasskey = async () => {
@@ -206,8 +212,8 @@ export const AuthProvider = ({ children }) => {
     user,
     loading,
     error,
-    login,
     register,
+    login,
     logout,
     loginWithGoogle,
     loginWithMicrosoft,
@@ -218,7 +224,11 @@ export const AuthProvider = ({ children }) => {
     loginWithPasskey
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {!loading && children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {
