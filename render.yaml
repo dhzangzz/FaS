@@ -5,6 +5,7 @@ services:
     buildCommand: |
       npm install
       npm run build
+      cp -r build/* public/
     startCommand: npm start
     envVars:
       - key: NODE_ENV
