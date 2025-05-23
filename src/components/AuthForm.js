@@ -34,12 +34,12 @@ const AuthForm = ({ type }) => {
       if (isLogin) {
         result = await login(formData.email, formData.password);
         if (result.success) {
-          navigate('/dashboard');
+          navigate('/projects');
         }
       } else {
         result = await register(formData.email, formData.password, formData.fullname);
         if (result.success) {
-          navigate('/dashboard');
+          navigate('/projects');
         }
       }
 
@@ -67,7 +67,7 @@ const AuthForm = ({ type }) => {
         if (!verification.success) {
           throw new Error(verification.error);
         }
-        navigate('/dashboard');
+        navigate('/projects');
       } else {
         // Đăng ký Passkey mới
         const options = await registerPasskey();
@@ -77,7 +77,7 @@ const AuthForm = ({ type }) => {
         if (!verification.success) {
           throw new Error(verification.error);
         }
-        navigate('/dashboard');
+        navigate('/projects');
       }
     } catch (err) {
       setError(err.message || 'Có lỗi xảy ra khi xử lý Passkey');
