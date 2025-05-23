@@ -8,8 +8,8 @@ import Dashboard from './components/Dashboard';
 import LandingPage from './components/LandingPage';
 import Navbar from './components/Navbar';
 import OAuthCallback from './pages/OAuthCallback';
-import Projects from './components/Projects';
-import ProjectDetail from './components/ProjectDetail';
+import Projects from './pages/Projects';
+import ProjectDetail from './pages/ProjectDetail';
 import './App.css';
 
 // Tạo theme tùy chỉnh
