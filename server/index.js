@@ -21,6 +21,7 @@ const {
   getAuthenticationOptions, 
   verifyAuthentication 
 } = require('./webauthn');
+const MongoStore = require('connect-mongo');
 
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
@@ -49,6 +50,10 @@ app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
+  store: MongoStore.create({
+    mongoUrl: process.env.MONGODB_URI,
+    collectionName: 'sessions'
+  }),
   cookie: {
     secure: process.env.NODE_ENV === 'production',
     maxAge: 24 * 60 * 60 * 1000 // 24 hours
