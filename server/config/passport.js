@@ -23,8 +23,8 @@ passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     callbackURL: process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com/oauth-callback'
-      : 'http://localhost:3000/oauth-callback'
+      ? 'https://fas-l450.onrender.com/api/auth/google/callback'
+      : 'http://localhost:3000/api/auth/google/callback'
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
@@ -60,8 +60,8 @@ passport.use(new MicrosoftStrategy({
     clientID: process.env.MICROSOFT_CLIENT_ID,
     clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
     callbackURL: process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com/oauth-callback'
-      : 'http://localhost:3000/oauth-callback',
+      ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
+      : 'http://localhost:3000/api/auth/microsoft/callback',
     scope: ['user.read']
   },
   async (accessToken, refreshToken, profile, done) => {
