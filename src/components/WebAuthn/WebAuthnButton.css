@@ -1,0 +1,28 @@
+.webauthn-button {
+  background-color: #4CAF50;
+  color: white;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  margin: 10px 0;
+  transition: background-color 0.3s;
+}
+
+.webauthn-button:hover {
+  background-color: #45a049;
+}
+
+.webauthn-button:disabled {
+  background-color: #cccccc;
+  cursor: not-allowed;
+}
+
+.webauthn-button.error {
+  background-color: #f44336;
+}
+
+.webauthn-button.success {
+  background-color: #4CAF50;
+} 

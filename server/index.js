@@ -22,6 +22,10 @@ const {
   verifyAuthentication 
 } = require('./webauthn');
 
+// Import routes
+const webauthnRoutes = require('./routes/webauthn');
+const projectRoutes = require('./routes/project');
+
 const app = express();
 const PORT = process.env.PORT || 10000;
 
@@ -416,6 +420,10 @@ app.post('/api/webauthn/register', authenticateToken, getRegistrationOptions);
 app.post('/api/webauthn/verify-registration', authenticateToken, verifyRegistration);
 app.post('/api/webauthn/authenticate', authenticateToken, getAuthenticationOptions);
 app.post('/api/webauthn/verify-authentication', authenticateToken, verifyAuthentication);
+
+// Add routes
+app.use('/api/webauthn', webauthnRoutes);
+app.use('/api/projects', projectRoutes);
 
 // Handle React routing, return all requests to React app
 app.get('*', (req, res) => {

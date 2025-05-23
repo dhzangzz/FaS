@@ -41,6 +41,50 @@ const Register = () => {
     setError(error);
   };
 
+  // Đăng ký tài khoản mới chỉ bằng passkey
+  const handleRegisterWithPasskey = async () => {
+    setError('');
+    setSuccess('');
+    try {
+      if (!email || !fullname) {
+        setError('Vui lòng nhập đầy đủ họ tên và email');
+        return;
+      }
+      // Lấy registration options từ backend
+      const optionsRes = await fetch('/api/webauthn/passkey-register/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, fullname })
+      });
+      if (!optionsRes.ok) {
+        const err = await optionsRes.json();
+        throw new Error(err.error || 'Không lấy được registration options');
+      }
+      const options = await optionsRes.json();
+      // Gọi WebAuthn API
+      const attestationResponse = await window.startRegistration(options);
+      // Gửi kết quả về backend
+      const verifyRes = await fetch('/api/webauthn/passkey-register/finish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, credential: attestationResponse })
+      });
+      if (!verifyRes.ok) {
+        const err = await verifyRes.json();
+        throw new Error(err.error || 'Xác thực đăng ký thất bại');
+      }
+      const verify = await verifyRes.json();
+      // Lưu token và chuyển hướng
+      localStorage.setItem('token', verify.token);
+      setSuccess('Đăng ký tài khoản bằng Passkey thành công!');
+      setTimeout(() => {
+        navigate('/login');
+      }, 2000);
+    } catch (err) {
+      setError(err.message || 'Có lỗi xảy ra khi đăng ký bằng passkey');
+    }
+  };
+
   return (
     <Container maxWidth="sm">
       <Box
@@ -184,6 +228,15 @@ const Register = () => {
               />
             </>
           )}
+
+          <Button
+            fullWidth
+            variant="outlined"
+            sx={{ mb: 2, py: 1.5 }}
+            onClick={handleRegisterWithPasskey}
+          >
+            Đăng ký bằng Passkey
+          </Button>
 
           <Box sx={{ textAlign: 'center', mt: 3 }}>
             <Typography variant="body2" color="text.secondary">
