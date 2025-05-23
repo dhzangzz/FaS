@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import './AuthForm.css';
 
 const AuthForm = ({ type }) => {
   const isLogin = type === 'login';
+  const navigate = useNavigate();
   const { login, register, loginWithGoogle, loginWithMicrosoft, registerPasskey, authenticateWithPasskey, loginWithPasskey, verifyPasskeyRegistration } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
@@ -32,8 +33,14 @@ const AuthForm = ({ type }) => {
       let result;
       if (isLogin) {
         result = await login(formData.email, formData.password);
+        if (result.success) {
+          navigate('/dashboard');
+        }
       } else {
         result = await register(formData.email, formData.password, formData.fullname);
+        if (result.success) {
+          navigate('/dashboard');
+        }
       }
 
       if (!result.success) {
@@ -60,6 +67,7 @@ const AuthForm = ({ type }) => {
         if (!verification.success) {
           throw new Error(verification.error);
         }
+        navigate('/dashboard');
       } else {
         // Đăng ký Passkey mới
         const options = await registerPasskey();
@@ -69,6 +77,7 @@ const AuthForm = ({ type }) => {
         if (!verification.success) {
           throw new Error(verification.error);
         }
+        navigate('/dashboard');
       }
     } catch (err) {
       setError(err.message || 'Có lỗi xảy ra khi xử lý Passkey');
