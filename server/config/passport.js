@@ -5,10 +5,13 @@ const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
+// Serialize user to session
 passport.serializeUser((user, done) => {
-  done(null, user.id);
+  // Store user ID in session
+  done(null, user._id || user.id);
 });
 
+// Deserialize user from session
 passport.deserializeUser(async (id, done) => {
   try {
     const user = await User.findById(id);
@@ -39,6 +42,11 @@ passport.use(new GoogleStrategy({
           googleId: profile.id,
           avatar: profile.photos[0].value
         });
+      } else {
+        // Cập nhật thông tin nếu user đã tồn tại
+        user.googleId = profile.id;
+        user.avatar = profile.photos[0].value;
+        await user.save();
       }
 
       // Tạo JWT token
@@ -48,7 +56,8 @@ passport.use(new GoogleStrategy({
         { expiresIn: '24h' }
       );
 
-      return done(null, { user, token });
+      // Trả về user object và token
+      return done(null, user);
     } catch (error) {
       return done(error, null);
     }
@@ -77,6 +86,11 @@ passport.use(new MicrosoftStrategy({
           microsoftId: profile.id,
           avatar: profile.photos[0].value
         });
+      } else {
+        // Cập nhật thông tin nếu user đã tồn tại
+        user.microsoftId = profile.id;
+        user.avatar = profile.photos[0].value;
+        await user.save();
       }
 
       // Tạo JWT token
@@ -86,7 +100,8 @@ passport.use(new MicrosoftStrategy({
         { expiresIn: '24h' }
       );
 
-      return done(null, { user, token });
+      // Trả về user object và token
+      return done(null, user);
     } catch (error) {
       return done(error, null);
     }

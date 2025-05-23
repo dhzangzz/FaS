@@ -23,4 +23,4 @@ services:
       - key: SESSION_SECRET
         value: your-session-secret
       - key: JWT_SECRET
-        value: your-jwt-secret 
+        value: b6e478bfa5fb936ac853fc0cb5b7a0872d6080b4775987c0d499bf02db63059b6132f467c4a80a760d4218ca88a59edb027a5501f6c84bc67f111f2740621d98 

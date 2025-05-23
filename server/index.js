@@ -387,17 +387,19 @@ app.get('/api/auth/google',
 );
 
 app.get('/api/auth/google/callback',
-  passport.authenticate('google', { failureRedirect: '/login' }),
+  passport.authenticate('google', { session: false }),
   (req, res) => {
-    const redirectUri = process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com/oauth-callback'
-      : 'http://localhost:3000/oauth-callback';
+    // Tạo JWT token
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );
-    res.redirect(`${redirectUri}?token=${token}`);
+
+    // Redirect to frontend with token
+    res.redirect(`${process.env.NODE_ENV === 'production' 
+      ? 'https://fas-l450.onrender.com' 
+      : 'http://localhost:3000'}/oauth-callback?token=${token}`);
   }
 );
 
@@ -406,17 +408,19 @@ app.get('/api/auth/microsoft',
 );
 
 app.get('/api/auth/microsoft/callback',
-  passport.authenticate('microsoft', { failureRedirect: '/login' }),
+  passport.authenticate('microsoft', { session: false }),
   (req, res) => {
-    const redirectUri = process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com/oauth-callback'
-      : 'http://localhost:3000/oauth-callback';
+    // Tạo JWT token
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );
-    res.redirect(`${redirectUri}?token=${token}`);
+
+    // Redirect to frontend with token
+    res.redirect(`${process.env.NODE_ENV === 'production' 
+      ? 'https://fas-l450.onrender.com' 
+      : 'http://localhost:3000'}/oauth-callback?token=${token}`);
   }
 );
 
