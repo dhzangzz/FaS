@@ -21,7 +21,10 @@ const Register = () => {
     try {
       const result = await register(email, password, fullname);
       if (result.success) {
-        setSuccess('Đăng ký thành công! Bạn có thể đăng ký passkey ngay bây giờ.');
+        setSuccess('Đăng ký thành công!');
+        setTimeout(() => {
+          navigate('/projects');
+        }, 1000);
       } else {
         setError(result.error || 'Đăng ký thất bại');
       }
@@ -33,8 +36,8 @@ const Register = () => {
   const handleWebAuthnSuccess = (result) => {
     setSuccess('Passkey đã được đăng ký thành công!');
     setTimeout(() => {
-      navigate('/login');
-    }, 2000);
+      navigate('/projects');
+    }, 1000);
   };
 
   const handleWebAuthnError = (error) => {
@@ -78,7 +81,7 @@ const Register = () => {
       localStorage.setItem('token', verify.token);
       setSuccess('Đăng ký tài khoản bằng Passkey thành công!');
       setTimeout(() => {
-        navigate('/login');
+        navigate('/projects');
       }, 2000);
     } catch (err) {
       setError(err.message || 'Có lỗi xảy ra khi đăng ký bằng passkey');
