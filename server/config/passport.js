@@ -2,6 +2,7 @@ const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const MicrosoftStrategy = require('passport-microsoft').Strategy;
 const User = require('../models/User');
+const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 passport.serializeUser((user, done) => {
@@ -22,8 +23,8 @@ passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     callbackURL: process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com/auth/google/callback'
-      : 'http://localhost:3000/auth/google/callback'
+      ? 'https://fas-l450.onrender.com/api/auth/google/callback'
+      : 'http://localhost:3000/api/auth/google/callback'
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
@@ -40,7 +41,14 @@ passport.use(new GoogleStrategy({
         });
       }
 
-      return done(null, user);
+      // Tạo JWT token
+      const token = jwt.sign(
+        { userId: user._id, email: user.email },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      return done(null, { user, token });
     } catch (error) {
       return done(error, null);
     }
@@ -52,8 +60,8 @@ passport.use(new MicrosoftStrategy({
     clientID: process.env.MICROSOFT_CLIENT_ID,
     clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
     callbackURL: process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com/auth/microsoft/callback'
-      : 'http://localhost:3000/auth/microsoft/callback',
+      ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
+      : 'http://localhost:3000/api/auth/microsoft/callback',
     scope: ['user.read']
   },
   async (accessToken, refreshToken, profile, done) => {
@@ -71,7 +79,14 @@ passport.use(new MicrosoftStrategy({
         });
       }
 
-      return done(null, user);
+      // Tạo JWT token
+      const token = jwt.sign(
+        { userId: user._id, email: user.email },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      return done(null, { user, token });
     } catch (error) {
       return done(error, null);
     }

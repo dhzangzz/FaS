@@ -110,7 +110,6 @@ export const AuthProvider = ({ children }) => {
       if (response.data?.token) {
         localStorage.setItem('token', response.data.token);
         setUser(response.data.user);
-        window.location.href = '/projects';
         return { success: true };
       } else {
         return { success: false, error: 'Đăng nhập thất bại' };

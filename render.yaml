@@ -2,7 +2,10 @@ services:
   - type: web
     name: fas-l450
     env: node
-    buildCommand: npm install && npm run build
+    buildCommand: |
+      npm install
+      cd client && npm install && npm run build
+      cd ..
     startCommand: npm start
     envVars:
       - key: NODE_ENV
@@ -18,4 +21,6 @@ services:
       - key: MICROSOFT_TENANT_ID
         value: 0aa16d8a-a396-4e21-aa14-2a68a45786bc
       - key: SESSION_SECRET
-        value: 678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c 
+        value: 678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c
+      - key: JWT_SECRET
+        value: your-jwt-secret-key-here 

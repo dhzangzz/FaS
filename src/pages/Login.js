@@ -53,7 +53,7 @@ const Login = () => {
       
       if (result.success) {
         setSuccess('Đăng nhập thành công!');
-        navigate('/dashboard');
+        navigate('/projects');
       } else {
         setError(result.error || 'Xác thực thất bại');
       }
