@@ -12,7 +12,7 @@ const Navbar = () => {
       <div className="nav-menu">
         {user ? (
           <>
-            <Link to="/dashboard" className="nav-link">Dashboard</Link>
+            <Link to="/projects" className="nav-link">Projects</Link>
             <span className="nav-user">Xin chào, {user.fullname}</span>
             <button onClick={logout} className="nav-button logout">
               Đăng xuất

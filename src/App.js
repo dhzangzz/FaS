@@ -107,14 +107,6 @@ function App() {
                 <Route path="/register" element={<AuthForm type="register" />} />
                 <Route path="/oauth-callback" element={<OAuthCallback />} />
                 <Route
-                  path="/dashboard"
-                  element={
-                    <ProtectedRoute>
-                      <Dashboard />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
                   path="/projects"
                   element={
                     <ProtectedRoute>
