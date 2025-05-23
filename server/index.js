@@ -378,9 +378,7 @@ app.get('/api/auth/google',
 app.get('/api/auth/google/callback',
   passport.authenticate('google', { failureRedirect: '/login' }),
   (req, res) => {
-    const redirectUri = req.query.state || (process.env.NODE_ENV === 'production' 
-      ? 'https://fas-l450.onrender.com'
-      : 'http://localhost:3000');
+    const redirectUri = 'https://fas-l450.onrender.com/oauth-callback';
     const token = jwt.sign(
       { userId: req.user._id, email: req.user.email },
       process.env.JWT_SECRET,
