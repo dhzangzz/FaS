@@ -159,6 +159,7 @@ app.post('/api/auth/login', async (req, res) => {
       { expiresIn: '24h' }
     );
 
+    // Đảm bảo trả về đúng định dạng
     res.json({
       token,
       user: {

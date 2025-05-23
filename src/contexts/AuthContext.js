@@ -38,6 +38,11 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
+  useEffect(() => {
+    console.log('User context:', user);
+    console.log('Token in localStorage:', localStorage.getItem('token'));
+  }, [user]);
+
   const fetchUserData = async (token) => {
     try {
       const response = await axios.get('/api/me');
