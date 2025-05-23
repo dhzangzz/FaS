@@ -12,172 +12,121 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const { loginWithWebAuthn } = useAuth();
+  const { login, loginWithPasskey, authenticateWithPasskey } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
 
-    if (!email) {
-      setError('Please enter your email address');
+    if (!email || !password) {
+      setError('Vui lòng nhập đầy đủ thông tin');
       return;
     }
 
     try {
-      const result = await loginWithWebAuthn(email);
+      const result = await login(email, password);
       if (result.success) {
-        navigate('/dashboard');
+        setSuccess('Đăng nhập thành công!');
+        navigate('/projects');
       } else {
-        setError(result.error || 'Authentication failed');
+        setError(result.error || 'Đăng nhập thất bại');
       }
     } catch (err) {
-      setError('An error occurred during authentication');
+      setError('Có lỗi xảy ra khi đăng nhập');
     }
   };
 
-  const handleWebAuthnSuccess = (result) => {
-    setSuccess('Login successful!');
-    navigate('/dashboard');
-  };
+  const handlePasskeyAuth = async () => {
+    try {
+      setError('');
+      setSuccess('');
 
-  const handleWebAuthnError = (error) => {
-    setError(error);
+      if (!email) {
+        setError('Vui lòng nhập email');
+        return;
+      }
+
+      const options = await authenticateWithPasskey();
+      const result = await loginWithPasskey(options);
+      
+      if (result.success) {
+        setSuccess('Đăng nhập thành công!');
+        navigate('/dashboard');
+      } else {
+        setError(result.error || 'Xác thực thất bại');
+      }
+    } catch (err) {
+      setError('Có lỗi xảy ra khi xác thực');
+    }
   };
 
   return (
     <Container maxWidth="sm">
-      <Box
-        sx={{
-          mt: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }}
-      >
-        <Typography
-          component="h1"
-          variant="h4"
-          sx={{
-            mb: 3,
-            fontWeight: 600,
-          }}
-        >
-          Welcome back
-        </Typography>
-
-        <Typography
-          variant="body1"
-          color="text.secondary"
-          sx={{ mb: 4, textAlign: 'center' }}
-        >
-          Sign in to your account to continue
+      <Box sx={{ mt: 8, mb: 4 }}>
+        <Typography variant="h4" component="h1" align="center" gutterBottom>
+          Đăng nhập
         </Typography>
 
         {error && (
-          <Alert severity="error" sx={{ width: '100%', mb: 2 }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
             {error}
           </Alert>
         )}
 
         {success && (
-          <Alert severity="success" sx={{ width: '100%', mb: 2 }}>
+          <Alert severity="success" sx={{ mb: 2 }}>
             {success}
           </Alert>
         )}
 
-        <Box component="form" sx={{ width: '100%' }} onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit}>
           <TextField
             margin="normal"
             required
             fullWidth
             id="email"
-            label="Email address"
+            label="Email"
             name="email"
             autoComplete="email"
             autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.2)',
-                },
-                '&:hover fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.3)',
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: 'white',
-                },
-              },
-            }}
           />
-
           <TextField
             margin="normal"
             required
             fullWidth
-            id="password"
-            label="Password"
             name="password"
+            label="Mật khẩu"
+            type="password"
+            id="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.2)',
-                },
-                '&:hover fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.3)',
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: 'white',
-                },
-              },
-            }}
           />
-
           <Button
             type="submit"
             fullWidth
             variant="contained"
-            sx={{
-              mt: 3,
-              mb: 2,
-              py: 1.5,
-            }}
+            sx={{ mt: 3, mb: 2 }}
           >
-            Login
+            Đăng nhập
           </Button>
+        </form>
 
-          <Divider sx={{ my: 3, color: 'text.secondary' }}>or</Divider>
+        <Divider sx={{ my: 2 }}>Hoặc</Divider>
 
-          <WebAuthnButton
-            type="authenticate"
-            email={email}
-            onSuccess={handleWebAuthnSuccess}
-            onError={handleWebAuthnError}
-          />
+        <WebAuthnButton
+          onSuccess={handlePasskeyAuth}
+          onError={(error) => setError(error)}
+        />
 
-          <Box sx={{ textAlign: 'center', mt: 3 }}>
-            <Typography variant="body2" color="text.secondary">
-              Don't have an account?{' '}
-              <Link
-                component={RouterLink}
-                to="/register"
-                sx={{
-                  color: 'white',
-                  textDecoration: 'none',
-                  '&:hover': {
-                    textDecoration: 'underline',
-                  },
-                }}
-              >
-                Sign up
-              </Link>
-            </Typography>
-          </Box>
+        <Box sx={{ mt: 2, textAlign: 'center' }}>
+          <Link component={RouterLink} to="/register" variant="body2">
+            Chưa có tài khoản? Đăng ký ngay
+          </Link>
         </Box>
       </Box>
     </Container>

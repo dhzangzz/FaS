@@ -8,6 +8,8 @@ import Dashboard from './components/Dashboard';
 import LandingPage from './components/LandingPage';
 import Navbar from './components/Navbar';
 import OAuthCallback from './pages/OAuthCallback';
+import Projects from './components/Projects';
+import ProjectDetail from './components/ProjectDetail';
 import './App.css';
 
 // Tạo theme tùy chỉnh
@@ -109,6 +111,22 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <Dashboard />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/projects"
+                  element={
+                    <ProtectedRoute>
+                      <Projects />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/projects/:id"
+                  element={
+                    <ProtectedRoute>
+                      <ProjectDetail />
                     </ProtectedRoute>
                   }
                 />

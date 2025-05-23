@@ -17,6 +17,7 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 
 const Dashboard = () => {
   const { user, logout, setUser } = useAuth();
@@ -30,29 +31,15 @@ const Dashboard = () => {
 
   const handleDeleteCredential = async (credentialId) => {
     try {
-      const response = await fetch('/api/webauthn/credentials', {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
-        },
-        body: JSON.stringify({ credentialId })
+      await axios.delete('/api/webauthn/credentials', {
+        data: { credentialId }
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to delete credential');
-      }
 
       // Refresh user data
-      const userResponse = await fetch('/api/me', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
-        }
-      });
-      const userData = await userResponse.json();
-      setUser(userData);
+      const response = await axios.get('/api/me');
+      setUser(response.data.user);
     } catch (err) {
-      setError('Failed to delete credential');
+      setError('Không thể xóa thông tin xác thực');
     }
   };
 
@@ -63,10 +50,10 @@ const Dashboard = () => {
   return (
     <Container maxWidth="lg">
       <Box sx={{ mt: 4, mb: 4 }}>
-        <Typography variant="h4" gutterBottom>
+        <Typography variant="h4" component="h1" gutterBottom>
           Dashboard
         </Typography>
-
+        
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -76,51 +63,54 @@ const Dashboard = () => {
         <Card sx={{ mb: 4 }}>
           <CardContent>
             <Typography variant="h6" gutterBottom>
-              Profile Information
+              Thông tin người dùng
             </Typography>
-            <Typography variant="body1">
-              Email: {user.email}
-            </Typography>
+            <Typography>Email: {user.email}</Typography>
+            <Typography>Tên: {user.fullname}</Typography>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent>
             <Typography variant="h6" gutterBottom>
-              Authentication Methods
+              Thông tin xác thực
             </Typography>
-            <List>
-              {user.credentials?.map((credential) => (
-                <React.Fragment key={credential.id}>
-                  <ListItem>
-                    <ListItemText
-                      primary={credential.name || 'Security Key'}
-                      secondary={`Added on ${new Date(credential.createdAt).toLocaleDateString()}`}
-                    />
-                    <ListItemSecondaryAction>
-                      <IconButton
-                        edge="end"
-                        aria-label="delete"
-                        onClick={() => handleDeleteCredential(credential.id)}
-                      >
-                        <DeleteIcon />
-                      </IconButton>
-                    </ListItemSecondaryAction>
-                  </ListItem>
-                  <Divider />
-                </React.Fragment>
-              ))}
-            </List>
+            {user.credentials && user.credentials.length > 0 ? (
+              <List>
+                {user.credentials.map((credential) => (
+                  <React.Fragment key={credential._id}>
+                    <ListItem>
+                      <ListItemText
+                        primary={credential.name || 'Không tên'}
+                        secondary={`ID: ${credential.credentialID}`}
+                      />
+                      <ListItemSecondaryAction>
+                        <IconButton
+                          edge="end"
+                          aria-label="delete"
+                          onClick={() => handleDeleteCredential(credential._id)}
+                        >
+                          <DeleteIcon />
+                        </IconButton>
+                      </ListItemSecondaryAction>
+                    </ListItem>
+                    <Divider />
+                  </React.Fragment>
+                ))}
+              </List>
+            ) : (
+              <Typography>Chưa có thông tin xác thực nào</Typography>
+            )}
           </CardContent>
         </Card>
 
-        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'flex-end' }}>
+        <Box sx={{ mt: 4 }}>
           <Button
-            variant="outlined"
-            color="error"
+            variant="contained"
+            color="primary"
             onClick={handleLogout}
           >
-            Logout
+            Đăng xuất
           </Button>
         </Box>
       </Box>
