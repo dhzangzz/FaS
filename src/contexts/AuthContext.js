@@ -132,12 +132,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/FaS/#/oauth-callback');
+    const redirectUri = encodeURIComponent('https://fas-l450.onrender.com/oauth-callback');
     window.location.href = `${API_BASE_URL}/api/auth/google?redirect_uri=${redirectUri}`;
   };
 
   const loginWithMicrosoft = () => {
-    const redirectUri = encodeURIComponent('https://trantuananh2004.github.io/FaS/#/oauth-callback');
+    const redirectUri = encodeURIComponent('https://fas-l450.onrender.com/oauth-callback');
     window.location.href = `${API_BASE_URL}/api/auth/microsoft?redirect_uri=${redirectUri}`;
   };
 
