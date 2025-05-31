@@ -21,9 +21,9 @@ app.use(session({
     autoRemove: 'native' // Default
   }),
   cookie: {
-    secure: true, // Required for production
+    secure: process.env.NODE_ENV === 'production',
     httpOnly: true, // Prevents client side JS from reading the cookie 
-    sameSite: 'none', // Required for cross-origin
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     maxAge: 24 * 60 * 60 * 1000 // 24 hours
   }
 }));

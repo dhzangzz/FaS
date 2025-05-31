@@ -200,7 +200,7 @@ router.get('/google/callback',
       // Tạo refresh token
       const refreshToken = await generateRefreshToken(user, req);
 
-      // Redirect về frontend với tokens
+      // Redirect về client với token
       const redirectUrl = process.env.NODE_ENV === 'production'
         ? `https://fas-l450.onrender.com/auth/callback?token=${token}&refreshToken=${refreshToken}`
         : `http://localhost:3000/auth/callback?token=${token}&refreshToken=${refreshToken}`;
@@ -208,7 +208,7 @@ router.get('/google/callback',
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Google callback error:', error);
-      res.redirect('/login?error=auth_failed');
+      res.redirect('/auth/error');
     }
   }
 );
@@ -216,7 +216,7 @@ router.get('/google/callback',
 // Microsoft OAuth routes
 router.get('/microsoft',
   passport.authenticate('microsoft', { 
-    scope: ['user.read', 'user.read.all'] 
+    scope: ['user.read', 'user.read.all']
   })
 );
 
@@ -240,7 +240,7 @@ router.get('/microsoft/callback',
       // Tạo refresh token
       const refreshToken = await generateRefreshToken(user, req);
 
-      // Redirect về frontend với tokens
+      // Redirect về client với token
       const redirectUrl = process.env.NODE_ENV === 'production'
         ? `https://fas-l450.onrender.com/auth/callback?token=${token}&refreshToken=${refreshToken}`
         : `http://localhost:3000/auth/callback?token=${token}&refreshToken=${refreshToken}`;
@@ -248,7 +248,7 @@ router.get('/microsoft/callback',
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Microsoft callback error:', error);
-      res.redirect('/login?error=auth_failed');
+      res.redirect('/auth/error');
     }
   }
 );
