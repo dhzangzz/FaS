@@ -9,13 +9,13 @@ const {
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const projectAuth = require('../middleware/projectAuth');
-const { apiLimiter } = require('../middleware/projectAuth');
-const Project = require('../models/Project');
-const Credential = require('../models/Credential');
 const { 
+  apiLimiter,
   webauthnRegistrationLimiter, 
   webauthnAuthLimiter 
 } = require('../middleware/rateLimiter');
+const Project = require('../models/Project');
+const Credential = require('../models/Credential');
 const { logger } = require('../utils/logger');
 const crypto = require('crypto');
 const RefreshToken = require('../models/RefreshToken');
