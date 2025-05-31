@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
-import jwt from 'jwt-decode';
+import { jwtDecode } from 'jwt-decode';
 
 // Sử dụng backend server thực tế
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
@@ -119,7 +119,7 @@ export const AuthProvider = ({ children }) => {
     if (token) {
       try {
         // Verify token format
-        const decoded = jwt.decode(token);
+        const decoded = jwtDecode(token);
         if (!decoded || !decoded.userId || Date.now() >= decoded.exp * 1000) {
           throw new Error('Invalid or expired token');
         }
