@@ -8,7 +8,7 @@ const {
 } = require('../webauthn');
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
-const projectAuth = require('../middleware/projectAuth');
+const { projectAuth } = require('../middleware/projectAuth');
 const { 
   apiLimiter,
   webauthnRegistrationLimiter, 
