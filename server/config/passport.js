@@ -4,10 +4,17 @@ const MicrosoftStrategy = require('passport-microsoft').Strategy;
 const User = require('../models/User');
 require('dotenv').config();
 
+// Load environment variables
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const FRONTEND_URL = process.env.NODE_ENV === 'production' 
+  ? 'https://fas-l450.onrender.com'
+  : 'http://localhost:3000';
+
 // Serialize user to session
 passport.serializeUser((user, done) => {
   // Store user ID in session
-  done(null, user._id || user.id);
+  done(null, user.id);
 });
 
 // Deserialize user from session
@@ -16,92 +23,59 @@ passport.deserializeUser(async (id, done) => {
     const user = await User.findById(id);
     done(null, user);
   } catch (error) {
-    done(error, null);
+    done(error);
   }
 });
 
 // Google OAuth Strategy
 passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: process.env.NODE_ENV === 'production'
-      ? 'https://fas-l450.onrender.com/api/auth/google/callback'
-      : 'http://localhost:5000/api/auth/google/callback',
-    scope: ['profile', 'email']
+    clientID: GOOGLE_CLIENT_ID,
+    clientSecret: GOOGLE_CLIENT_SECRET,
+    callbackURL: '/api/auth/google/callback',
+    proxy: true
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      // Validate profile data
-      if (!profile || !profile.id) {
-        console.error('Invalid profile data from Google');
-        return done(new Error('Invalid profile data from Google'));
-      }
+      // Log the OAuth process
+      console.log('Google OAuth callback received:', { 
+        id: profile.id,
+        email: profile.emails[0].value
+      });
 
-      if (!profile.emails || !profile.emails[0] || !profile.emails[0].value) {
-        console.error('No email provided from Google');
-        return done(new Error('No email provided from Google'));
-      }
-
-      // Check if user exists
-      let user;
-      try {
-        user = await User.findOne({ 
-          $or: [
-            { googleId: profile.id },
-            { email: profile.emails[0].value }
-          ]
-        });
-      } catch (dbError) {
-        console.error('Database error when finding user:', dbError);
-        return done(dbError);
-      }
+      // Find or create user
+      let user = await User.findOne({ 
+        $or: [
+          { googleId: profile.id },
+          { email: profile.emails[0].value }
+        ]
+      });
 
       if (!user) {
         // Create new user
-        try {
-          user = await User.create({
-            email: profile.emails[0].value,
-            fullname: profile.displayName || 'Google User',
-            googleId: profile.id,
-            avatar: profile.photos?.[0]?.value,
-            type: 'user',
-            status: 'active',
-            emailVerified: true,
-            registrationCompleted: true,
-            createdAt: new Date(),
-            lastLogin: new Date()
-          });
-          console.log(`Created new user via Google: ${user.email}`);
-        } catch (createError) {
-          console.error('Error creating new user:', createError);
-          return done(createError);
-        }
+        user = new User({
+          email: profile.emails[0].value,
+          fullname: profile.displayName,
+          googleId: profile.id,
+          avatar: profile.photos[0]?.value,
+          emailVerified: true,
+          type: 'user'
+        });
+        await user.save();
+        console.log('New user created from Google OAuth');
       } else if (!user.googleId) {
         // Link Google account to existing user
-        try {
-          user.googleId = profile.id;
-          user.avatar = user.avatar || profile.photos?.[0]?.value;
-          user.lastLogin = new Date();
-          await user.save();
-          console.log(`Linked Google account to existing user: ${user.email}`);
-        } catch (updateError) {
-          console.error('Error updating existing user:', updateError);
-          return done(updateError);
+        user.googleId = profile.id;
+        user.emailVerified = true;
+        if (!user.avatar && profile.photos[0]?.value) {
+          user.avatar = profile.photos[0].value;
         }
-      } else {
-        // Update last login
-        try {
-          user.lastLogin = new Date();
-          await user.save();
-        } catch (loginError) {
-          console.error('Error updating last login:', loginError);
-          return done(loginError);
-        }
+        await user.save();
+        console.log('Linked Google account to existing user');
       }
 
       return done(null, user);
     } catch (error) {
-      console.error('Google OAuth error:', error);
+      console.error('Google strategy error:', error);
       return done(error);
     }
   }

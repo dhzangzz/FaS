@@ -207,9 +207,25 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loginWithGoogle = () => {
-    // Use current domain for callback
-    const redirectUri = encodeURIComponent(`${CURRENT_DOMAIN}/oauth-callback`);
-    window.location.href = `${API_BASE_URL}/api/auth/google?redirect_uri=${redirectUri}`;
+    try {
+      // Get current URL for redirect
+      const currentURL = window.location.origin;
+      const destination = '/projects'; // Default destination after login
+      
+      // Build the OAuth URL with proper parameters
+      const params = new URLSearchParams({
+        redirect_uri: `${currentURL}/oauth-callback`,
+        destination: destination
+      });
+
+      // Redirect to Google OAuth endpoint
+      const googleAuthURL = `${API_BASE_URL}/api/auth/google?${params.toString()}`;
+      console.log('Redirecting to:', googleAuthURL);
+      window.location.href = googleAuthURL;
+    } catch (error) {
+      console.error('Google login error:', error);
+      setError('Không thể kết nối với Google. Vui lòng thử lại.');
+    }
   };
 
   const loginWithMicrosoft = () => {
