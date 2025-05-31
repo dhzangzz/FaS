@@ -144,6 +144,17 @@ const theme = createTheme({
   },
 });
 
+// Login Route Component
+const LoginRoute = () => {
+  const location = useLocation();
+  return (
+    <AuthForm 
+      type="login" 
+      redirectPath={location?.state?.from?.pathname || '/projects'} 
+    />
+  );
+};
+
 function App() {
   return (
     <ThemeProvider theme={theme}>
@@ -157,15 +168,7 @@ function App() {
                 <main className="main-content">
                   <Routes>
                     <Route path="/" element={<LandingPage />} />
-                    <Route 
-                      path="/login" 
-                      element={
-                        <AuthForm 
-                          type="login" 
-                          redirectPath={location?.state?.from?.pathname || '/projects'} 
-                        />
-                      } 
-                    />
+                    <Route path="/login" element={<LoginRoute />} />
                     <Route path="/register" element={<AuthForm type="register" />} />
                     <Route path="/oauth-callback" element={<OAuthCallback />} />
                     <Route
