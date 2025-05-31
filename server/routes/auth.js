@@ -181,37 +181,95 @@ router.get('/google',
 );
 
 router.get('/google/callback',
-  passport.authenticate('google', { session: false }),
+  passport.authenticate('google', { 
+    session: false,
+    failureRedirect: '/login?error=google_auth_failed'
+  }),
   async (req, res) => {
     try {
       const user = req.user;
       
-      // Tạo JWT token
-      const token = jwt.sign(
-        { 
-          userId: user._id, 
-          email: user.email,
-          type: user.type
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
+      // Validate user data
+      if (!user || !user._id) {
+        console.error('Invalid user data in Google callback');
+        return res.redirect('/login?error=invalid_user_data');
+      }
+
+      // Get redirect URL from session or use default
+      const redirectURL = req.session?.redirectURL || (
+        process.env.NODE_ENV === 'production'
+          ? 'https://fas-l450.onrender.com'
+          : 'http://localhost:3000'
       );
 
-      // Tạo refresh token
-      const refreshToken = await generateRefreshToken(user, req);
+      // Clear session data
+      if (req.session) {
+        delete req.session.redirectURL;
+      }
 
-      // Redirect về client với token
-      const redirectUrl = process.env.NODE_ENV === 'production'
-        ? `https://fas-l450.onrender.com/auth/callback?token=${token}&refreshToken=${refreshToken}`
-        : `http://localhost:3000/auth/callback?token=${token}&refreshToken=${refreshToken}`;
+      try {
+        // Generate tokens
+        const [accessToken, refreshToken] = await Promise.all([
+          // Generate JWT token
+          jwt.sign(
+            { 
+              userId: user._id, 
+              email: user.email,
+              type: user.type
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: '24h' }
+          ),
+          // Generate refresh token
+          generateRefreshToken(user, req)
+        ]);
 
-      res.redirect(redirectUrl);
+        // Log successful authentication
+        console.log(`Successful Google OAuth login for user: ${user.email}`);
+
+        // Build redirect URL with tokens and destination
+        const destination = req.session?.destination || '/projects';
+        const redirectParams = new URLSearchParams({
+          token: accessToken,
+          refreshToken: refreshToken,
+          destination: destination
+        });
+
+        // Redirect to frontend with tokens
+        res.redirect(`${redirectURL}/oauth-callback?${redirectParams.toString()}`);
+      } catch (tokenError) {
+        console.error('Token generation error:', tokenError);
+        return res.redirect('/login?error=token_generation_failed');
+      }
     } catch (error) {
       console.error('Google callback error:', error);
-      res.redirect('/auth/error');
+      // Log detailed error for debugging
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        user: req.user ? { 
+          id: req.user._id,
+          email: req.user.email 
+        } : null
+      });
+      
+      // Redirect to login with specific error
+      const errorCode = error.code || 'unknown';
+      res.redirect(`/login?error=auth_failed&code=${errorCode}`);
     }
   }
 );
+
+// Store redirect URL and destination in session
+router.get('/google', (req, res, next) => {
+  if (req.query.redirect_uri) {
+    req.session.redirectURL = decodeURIComponent(req.query.redirect_uri);
+  }
+  if (req.query.destination) {
+    req.session.destination = decodeURIComponent(req.query.destination);
+  }
+  next();
+}, passport.authenticate('google', { scope: ['profile', 'email'] }));
 
 // Microsoft OAuth routes
 router.get('/microsoft',
@@ -237,18 +295,15 @@ router.get('/microsoft/callback',
         { expiresIn: '24h' }
       );
 
-      // Tạo refresh token
-      const refreshToken = await generateRefreshToken(user, req);
+      // Redirect về frontend với token
+      const frontendURL = process.env.NODE_ENV === 'production'
+        ? 'https://fas-l450.onrender.com'
+        : 'http://localhost:3000';
 
-      // Redirect về client với token
-      const redirectUrl = process.env.NODE_ENV === 'production'
-        ? `https://fas-l450.onrender.com/auth/callback?token=${token}&refreshToken=${refreshToken}`
-        : `http://localhost:3000/auth/callback?token=${token}&refreshToken=${refreshToken}`;
-
-      res.redirect(redirectUrl);
+      res.redirect(`${frontendURL}/oauth-callback?token=${token}`);
     } catch (error) {
       console.error('Microsoft callback error:', error);
-      res.redirect('/auth/error');
+      res.redirect('/login?error=auth_failed');
     }
   }
 );

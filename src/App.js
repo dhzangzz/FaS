@@ -1,21 +1,85 @@
-import React from 'react';
-import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense } from 'react';
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { Box, CircularProgress, Typography, Alert } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import AuthForm from './components/AuthForm';
-import Dashboard from './pages/Dashboard';
-import LandingPage from './components/LandingPage';
-import Navbar from './components/Navbar';
-import OAuthCallback from './pages/OAuthCallback';
-import Projects from './pages/Projects';
-import ProjectDetail from './pages/ProjectDetail';
-import Demo from './pages/Demo';
-import Profile from './pages/Profile';
-import Trash from './pages/Trash';
-import './App.css';
+import ErrorBoundary from './components/ErrorBoundary';
 
-// Tạo theme tùy chỉnh
+// Lazy load components
+const AuthForm = React.lazy(() => import('./components/AuthForm'));
+const Dashboard = React.lazy(() => import('./pages/Dashboard'));
+const LandingPage = React.lazy(() => import('./components/LandingPage'));
+const Navbar = React.lazy(() => import('./components/Navbar'));
+const OAuthCallback = React.lazy(() => import('./pages/OAuthCallback'));
+const Projects = React.lazy(() => import('./pages/Projects'));
+const ProjectDetail = React.lazy(() => import('./pages/ProjectDetail'));
+const Demo = React.lazy(() => import('./pages/Demo'));
+const Profile = React.lazy(() => import('./pages/Profile'));
+const Trash = React.lazy(() => import('./pages/Trash'));
+
+// Loading component
+const LoadingScreen = () => (
+  <Box 
+    sx={{ 
+      display: 'flex', 
+      flexDirection: 'column',
+      alignItems: 'center', 
+      justifyContent: 'center',
+      minHeight: '100vh',
+      gap: 2
+    }}
+  >
+    <CircularProgress />
+    <Typography>
+      Đang tải...
+    </Typography>
+  </Box>
+);
+
+// Error screen
+const ErrorScreen = ({ error }) => (
+  <Box 
+    sx={{ 
+      display: 'flex', 
+      flexDirection: 'column',
+      alignItems: 'center', 
+      justifyContent: 'center',
+      minHeight: '100vh',
+      p: 2
+    }}
+  >
+    <Alert severity="error" sx={{ mb: 2 }}>
+      {error?.message || 'Có lỗi xảy ra'}
+    </Alert>
+    <Typography color="text.secondary">
+      Vui lòng thử lại sau
+    </Typography>
+  </Box>
+);
+
+// Protected Route Component
+const ProtectedRoute = ({ children }) => {
+  const { user, loading, error } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  if (error) {
+    return <ErrorScreen error={error} />;
+  }
+
+  if (!user) {
+    // Save the attempted URL for redirecting after login
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  return children;
+};
+
+// Theme configuration
 const theme = createTheme({
   palette: {
     mode: 'dark',
@@ -80,81 +144,80 @@ const theme = createTheme({
   },
 });
 
-// Protected Route Component
-const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return <div>Loading...</div>;
-  }
-
-  if (!user) {
-    return <Navigate to="/login" />;
-  }
-
-  return children;
-};
-
 function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <AuthProvider>
-        <Router>
-          <div className="app">
-            <Navbar />
-            <main className="main-content">
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/login" element={<AuthForm type="login" />} />
-                <Route path="/register" element={<AuthForm type="register" />} />
-                <Route path="/oauth-callback" element={<OAuthCallback />} />
-                <Route
-                  path="/projects"
-                  element={
-                    <ProtectedRoute>
-                      <Projects />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/projects/:id"
-                  element={
-                    <ProtectedRoute>
-                      <ProjectDetail />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/profile"
-                  element={
-                    <ProtectedRoute>
-                      <Profile />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/demo" element={<Demo />} />
-                <Route
-                  path="/trash"
-                  element={
-                    <ProtectedRoute>
-                      <Trash />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/dashboard"
-                  element={
-                    <ProtectedRoute>
-                      <Dashboard />
-                    </ProtectedRoute>
-                  }
-                />
-              </Routes>
-            </main>
-          </div>
-        </Router>
-      </AuthProvider>
+      <ErrorBoundary fallback={<ErrorScreen />}>
+        <AuthProvider>
+          <Router>
+            <Suspense fallback={<LoadingScreen />}>
+              <div className="app">
+                <Navbar />
+                <main className="main-content">
+                  <Routes>
+                    <Route path="/" element={<LandingPage />} />
+                    <Route 
+                      path="/login" 
+                      element={
+                        <AuthForm 
+                          type="login" 
+                          redirectPath={location?.state?.from?.pathname || '/projects'} 
+                        />
+                      } 
+                    />
+                    <Route path="/register" element={<AuthForm type="register" />} />
+                    <Route path="/oauth-callback" element={<OAuthCallback />} />
+                    <Route
+                      path="/projects"
+                      element={
+                        <ProtectedRoute>
+                          <Projects />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/projects/:id"
+                      element={
+                        <ProtectedRoute>
+                          <ProjectDetail />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/profile"
+                      element={
+                        <ProtectedRoute>
+                          <Profile />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route path="/demo" element={<Demo />} />
+                    <Route
+                      path="/trash"
+                      element={
+                        <ProtectedRoute>
+                          <Trash />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/dashboard"
+                      element={
+                        <ProtectedRoute>
+                          <Dashboard />
+                        </ProtectedRoute>
+                      }
+                    />
+                    {/* Catch all route */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </main>
+              </div>
+            </Suspense>
+          </Router>
+        </AuthProvider>
+      </ErrorBoundary>
     </ThemeProvider>
   );
 }

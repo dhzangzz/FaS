@@ -31,46 +31,78 @@ passport.use(new GoogleStrategy({
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
+      // Validate profile data
+      if (!profile || !profile.id) {
+        console.error('Invalid profile data from Google');
+        return done(new Error('Invalid profile data from Google'));
+      }
+
+      if (!profile.emails || !profile.emails[0] || !profile.emails[0].value) {
+        console.error('No email provided from Google');
+        return done(new Error('No email provided from Google'));
+      }
+
       // Check if user exists
-      let user = await User.findOne({ 
-        $or: [
-          { googleId: profile.id },
-          { email: profile.emails[0].value }
-        ]
-      });
+      let user;
+      try {
+        user = await User.findOne({ 
+          $or: [
+            { googleId: profile.id },
+            { email: profile.emails[0].value }
+          ]
+        });
+      } catch (dbError) {
+        console.error('Database error when finding user:', dbError);
+        return done(dbError);
+      }
 
       if (!user) {
         // Create new user
-        user = await User.create({
-          email: profile.emails[0].value,
-          fullname: profile.displayName,
-          googleId: profile.id,
-          avatar: profile.photos[0].value,
-          type: 'user',
-          status: 'active',
-          emailVerified: true,
-          registrationCompleted: true,
-          createdAt: new Date(),
-          lastLogin: new Date()
-        });
-        console.log(`Created new user via Google: ${user.email}`);
+        try {
+          user = await User.create({
+            email: profile.emails[0].value,
+            fullname: profile.displayName || 'Google User',
+            googleId: profile.id,
+            avatar: profile.photos?.[0]?.value,
+            type: 'user',
+            status: 'active',
+            emailVerified: true,
+            registrationCompleted: true,
+            createdAt: new Date(),
+            lastLogin: new Date()
+          });
+          console.log(`Created new user via Google: ${user.email}`);
+        } catch (createError) {
+          console.error('Error creating new user:', createError);
+          return done(createError);
+        }
       } else if (!user.googleId) {
         // Link Google account to existing user
-        user.googleId = profile.id;
-        user.avatar = user.avatar || profile.photos[0].value;
-        user.lastLogin = new Date();
-        await user.save();
-        console.log(`Linked Google account to existing user: ${user.email}`);
+        try {
+          user.googleId = profile.id;
+          user.avatar = user.avatar || profile.photos?.[0]?.value;
+          user.lastLogin = new Date();
+          await user.save();
+          console.log(`Linked Google account to existing user: ${user.email}`);
+        } catch (updateError) {
+          console.error('Error updating existing user:', updateError);
+          return done(updateError);
+        }
       } else {
         // Update last login
-        user.lastLogin = new Date();
-        await user.save();
+        try {
+          user.lastLogin = new Date();
+          await user.save();
+        } catch (loginError) {
+          console.error('Error updating last login:', loginError);
+          return done(loginError);
+        }
       }
 
       return done(null, user);
     } catch (error) {
       console.error('Google OAuth error:', error);
-      return done(error, null);
+      return done(error);
     }
   }
 ));
