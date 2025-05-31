@@ -2,11 +2,8 @@ services:
   - type: web
     name: fas-l450
     env: node
-    buildCommand: |
-      npm install
-      npm run build
-      cp -r build/* public/
-    startCommand: npm start
+    buildCommand: npm install && npm run build
+    startCommand: node server/server.js
     envVars:
       - key: NODE_ENV
         value: production
@@ -14,13 +11,25 @@ services:
         value: 10000
       - key: MONGODB_URI
         value: mongodb+srv://tuananh:1234567890@cluster0.8jqgq.mongodb.net/fas?retryWrites=true&w=majority
-      - key: MICROSOFT_CLIENT_ID
-        value: 8c8c8c8c-8c8c-8c8c-8c8c-8c8c8c8c8c8c
-      - key: MICROSOFT_CLIENT_SECRET
-        value: 8c8c8c8c-8c8c-8c8c-8c8c-8c8c8c8c8c8c
-      - key: MICROSOFT_TENANT_ID
-        value: 8c8c8c8c-8c8c-8c8c-8c8c-8c8c8c8c8c8c
       - key: SESSION_SECRET
-        value: your-session-secret
+        value: 678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c
       - key: JWT_SECRET
-        value: b6e478bfa5fb936ac853fc0cb5b7a0872d6080b4775987c0d499bf02db63059b6132f467c4a80a760d4218ca88a59edb027a5501f6c84bc67f111f2740621d98 
+        value: b6e478bfa5fb936ac853fc0cb5b7a0872d6080b4775987c0d499bf02db63059b6132f467c4a80a760d4218ca88a59edb027a5501f6c84bc67f111f2740621d98
+      - key: RP_NAME
+        value: FaS
+      - key: RP_ID
+        value: fas-l450.onrender.com
+      - key: ORIGIN
+        value: https://fas-l450.onrender.com
+      # Google OAuth
+      - key: GOOGLE_CLIENT_ID
+        value: your-google-client-id
+      - key: GOOGLE_CLIENT_SECRET
+        value: your-google-client-secret
+      # Microsoft OAuth
+      - key: MICROSOFT_CLIENT_ID
+        value: your-microsoft-client-id
+      - key: MICROSOFT_CLIENT_SECRET
+        value: your-microsoft-client-secret
+      - key: MICROSOFT_TENANT_ID
+        value: your-microsoft-tenant-id 

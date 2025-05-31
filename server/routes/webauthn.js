@@ -17,6 +17,8 @@ const {
   webauthnAuthLimiter 
 } = require('../middleware/rateLimiter');
 const { logger } = require('../utils/logger');
+const crypto = require('crypto');
+const RefreshToken = require('../models/RefreshToken');
 
 // Middleware xác thực
 const authenticateToken = (req, res, next) => {
@@ -61,6 +63,10 @@ router.post('/register/start',
       }
 
       const options = await getRegistrationOptions(user);
+      
+      // Lưu challenge vào session
+      req.session.currentChallenge = options.challenge;
+
       logger.logWebAuthnEvent('registration_start', {
         userId: req.user.userId,
         deviceInfo: req.headers['user-agent']
@@ -86,7 +92,12 @@ router.post('/register/finish',
         return res.status(404).json({ error: 'User not found' });
       }
 
-      const verified = await verifyRegistration(user, req.body);
+      const challenge = req.session.currentChallenge;
+      if (!challenge) {
+        return res.status(400).json({ error: 'No challenge found' });
+      }
+
+      const verified = await verifyRegistration(user, req.body, challenge);
       if (verified) {
         logger.logWebAuthnEvent('registration_success', {
           userId: req.user.userId,
@@ -119,6 +130,10 @@ router.post('/authenticate/start',
       }
 
       const options = await getAuthenticationOptions(user);
+      
+      // Lưu challenge vào session
+      req.session.currentChallenge = options.challenge;
+
       logger.logWebAuthnEvent('authentication_start', {
         userId: req.user.userId,
         deviceInfo: req.headers['user-agent']
@@ -145,12 +160,18 @@ router.post('/authenticate/finish',
         return res.status(404).json({ error: 'User not found' });
       }
 
-      const verified = await verifyAuthentication(user, credential);
+      const challenge = req.session.currentChallenge;
+      if (!challenge) {
+        return res.status(400).json({ error: 'No challenge found' });
+      }
+
+      const verified = await verifyAuthentication(user, credential, challenge);
       if (verified) {
         logger.logWebAuthnEvent('authentication_success', {
           userId: req.user.userId,
           deviceInfo: req.headers['user-agent']
         });
+
         // Cập nhật lastLogin
         user.lastLogin = new Date();
         await user.save();
@@ -183,6 +204,216 @@ router.post('/authenticate/finish',
     }
   }
 );
+
+// Đăng ký bằng passkey
+router.post('/passkey-register/start', async (req, res) => {
+  try {
+    const { email, fullname } = req.body;
+    if (!email || !fullname) {
+      return res.status(400).json({ error: 'Email và họ tên là bắt buộc' });
+    }
+
+    // Kiểm tra user đã tồn tại chưa
+    let user = await User.findOne({ email });
+    if (user && user.registrationCompleted) {
+      return res.status(400).json({ error: 'Email đã được sử dụng' });
+    }
+
+    if (!user) {
+      // Tạo user tạm thời
+      user = new User({ 
+        email, 
+        fullname,
+        status: 'pending',
+        registrationCompleted: false
+      });
+      await user.save();
+    }
+
+    const options = await getRegistrationOptions(user);
+    
+    // Lưu challenge và user ID vào session
+    req.session.currentChallenge = options.challenge;
+    req.session.registrationUserId = user._id;
+
+    res.json(options);
+  } catch (error) {
+    console.error('Passkey register start error:', error);
+    res.status(500).json({ error: 'Failed to start passkey registration' });
+  }
+});
+
+router.post('/passkey-register/finish', async (req, res) => {
+  try {
+    const { email, credential } = req.body;
+    if (!email || !credential) {
+      return res.status(400).json({ error: 'Email và credential là bắt buộc' });
+    }
+
+    // Lấy user từ session
+    const userId = req.session.registrationUserId;
+    if (!userId) {
+      return res.status(400).json({ error: 'Invalid registration session' });
+    }
+
+    let user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const challenge = req.session.currentChallenge;
+    if (!challenge) {
+      return res.status(400).json({ error: 'No challenge found' });
+    }
+
+    const verified = await verifyRegistration(user, credential, challenge);
+    if (verified) {
+      // Cập nhật trạng thái user
+      user.status = 'active';
+      user.emailVerified = true;
+      user.registrationCompleted = true;
+      user.lastLogin = new Date();
+      await user.save();
+
+      // Tạo JWT token
+      const token = jwt.sign(
+        { userId: user._id, email: user.email },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      // Tạo refresh token
+      const refreshToken = crypto.randomBytes(40).toString('hex');
+      await RefreshToken.create({
+        token: refreshToken,
+        user: user._id,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days
+      });
+
+      // Xóa dữ liệu session
+      delete req.session.currentChallenge;
+      delete req.session.registrationUserId;
+
+      res.json({ 
+        success: true, 
+        message: 'Đăng ký passkey thành công',
+        token,
+        refreshToken,
+        user: {
+          id: user._id,
+          email: user.email,
+          fullname: user.fullname,
+          status: user.status,
+          emailVerified: user.emailVerified,
+          registrationCompleted: user.registrationCompleted,
+          lastLogin: user.lastLogin
+        }
+      });
+    } else {
+      res.status(400).json({ error: 'Registration verification failed' });
+    }
+  } catch (error) {
+    console.error('Passkey register finish error:', error);
+    res.status(500).json({ error: 'Failed to finish passkey registration' });
+  }
+});
+
+// Đăng nhập bằng passkey
+router.post('/passkey-authenticate/start', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'Email là bắt buộc' });
+    }
+
+    const user = await User.findOne({ email, registrationCompleted: true });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found or registration not completed' });
+    }
+
+    const options = await getAuthenticationOptions(user);
+    
+    // Lưu challenge và user ID vào session
+    req.session.currentChallenge = options.challenge;
+    req.session.authenticationUserId = user._id;
+
+    res.json(options);
+  } catch (error) {
+    console.error('Passkey authenticate start error:', error);
+    res.status(500).json({ error: 'Failed to start passkey authentication' });
+  }
+});
+
+router.post('/passkey-authenticate/finish', async (req, res) => {
+  try {
+    const { email, credential } = req.body;
+    if (!email || !credential) {
+      return res.status(400).json({ error: 'Email và credential là bắt buộc' });
+    }
+
+    // Lấy user từ session
+    const userId = req.session.authenticationUserId;
+    if (!userId) {
+      return res.status(400).json({ error: 'Invalid authentication session' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const challenge = req.session.currentChallenge;
+    if (!challenge) {
+      return res.status(400).json({ error: 'No challenge found' });
+    }
+
+    const verified = await verifyAuthentication(user, credential, challenge);
+    if (verified) {
+      // Cập nhật last login
+      user.lastLogin = new Date();
+      await user.save();
+
+      // Tạo JWT token
+      const token = jwt.sign(
+        { userId: user._id, email: user.email },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      // Tạo refresh token
+      const refreshToken = crypto.randomBytes(40).toString('hex');
+      await RefreshToken.create({
+        token: refreshToken,
+        user: user._id,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days
+      });
+
+      // Xóa dữ liệu session
+      delete req.session.currentChallenge;
+      delete req.session.authenticationUserId;
+
+      res.json({
+        success: true,
+        message: 'Đăng nhập thành công',
+        token,
+        refreshToken,
+        user: {
+          id: user._id,
+          email: user.email,
+          fullname: user.fullname,
+          status: user.status,
+          emailVerified: user.emailVerified,
+          lastLogin: user.lastLogin
+        }
+      });
+    } else {
+      res.status(400).json({ error: 'Authentication failed' });
+    }
+  } catch (error) {
+    console.error('Passkey authenticate finish error:', error);
+    res.status(500).json({ error: 'Failed to finish passkey authentication' });
+  }
+});
 
 // Đăng ký tài khoản mới bằng passkey (không cần JWT)
 router.post('/passkey-register/start', async (req, res) => {
@@ -256,6 +487,12 @@ router.post('/public-register/start', projectAuth, async (req, res) => {
     }
 
     const options = await getRegistrationOptions(user);
+    
+    // Lưu challenge vào session
+    req.session.currentChallenge = options.challenge;
+    // Lưu user ID vào session để dùng trong bước finish
+    req.session.registrationUserId = user._id;
+
     res.json(options);
   } catch (error) {
     console.error('Public passkey register start error:', error);
@@ -270,14 +507,32 @@ router.post('/public-register/finish', projectAuth, async (req, res) => {
       return res.status(400).json({ error: 'Email và credential là bắt buộc' });
     }
 
-    let user = await User.findOne({ email, project: req.project._id });
+    // Lấy user từ session
+    const userId = req.session.registrationUserId;
+    if (!userId) {
+      return res.status(400).json({ error: 'Invalid registration session' });
+    }
+
+    let user = await User.findOne({ _id: userId, project: req.project._id });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const verified = await verifyRegistration(user, credential);
+    const challenge = req.session.currentChallenge;
+    if (!challenge) {
+      return res.status(400).json({ error: 'No challenge found' });
+    }
+
+    const verified = await verifyRegistration(user, credential, challenge);
     if (verified) {
-      // Tạo JWT token cho user cuối
+      // Cập nhật trạng thái user
+      user.emailVerified = true;
+      user.lastLogin = new Date();
+      user.status = 'active';
+      user.registrationCompleted = true;
+      await user.save();
+
+      // Tạo JWT token cho user
       const token = jwt.sign(
         { 
           userId: user._id, 
@@ -289,14 +544,36 @@ router.post('/public-register/finish', projectAuth, async (req, res) => {
         { expiresIn: '24h' }
       );
 
-      console.log(`User ${email} registered passkey for project ${req.project._id}`);
+      // Tạo refresh token
+      const refreshToken = crypto.randomBytes(40).toString('hex');
+      await RefreshToken.create({
+        token: refreshToken,
+        user: user._id,
+        project: req.project._id,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days
+      });
+
+      // Xóa dữ liệu đăng ký khỏi session
+      delete req.session.currentChallenge;
+      delete req.session.registrationUserId;
+
+      // Log event
+      console.log(`User ${email} registered successfully for project ${req.project._id}`);
+      
+      // Trả về thông tin đầy đủ
       res.json({ 
         success: true, 
-        token, 
+        message: 'Đăng ký thành công',
+        token,
+        refreshToken, 
         user: { 
           id: user._id, 
           email: user.email, 
-          fullname: user.fullname 
+          fullname: user.fullname,
+          emailVerified: user.emailVerified,
+          status: user.status,
+          registrationCompleted: user.registrationCompleted,
+          lastLogin: user.lastLogin
         } 
       });
     } else {

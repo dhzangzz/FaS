@@ -30,6 +30,19 @@ const userSchema = new mongoose.Schema({
   avatar: {
     type: String
   },
+  status: {
+    type: String,
+    enum: ['pending', 'active', 'suspended'],
+    default: 'pending'
+  },
+  emailVerified: {
+    type: Boolean,
+    default: false
+  },
+  registrationCompleted: {
+    type: Boolean,
+    default: false
+  },
   lastLogin: {
     type: Date,
     default: Date.now
@@ -37,6 +50,19 @@ const userSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now
+  },
+  project: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    required: function() {
+      // Chỉ yêu cầu project ID cho user của project
+      return this.type === 'project_user';
+    }
+  },
+  type: {
+    type: String,
+    enum: ['admin', 'user', 'project_user'],
+    default: 'user'
   },
   currentChallenge: {
     type: String,

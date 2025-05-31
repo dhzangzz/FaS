@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const passport = require('passport');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const User = require('../models/User');
@@ -173,5 +174,83 @@ router.post('/logout-all', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Không thể đăng xuất tất cả thiết bị' });
   }
 });
+
+// Google OAuth routes
+router.get('/google',
+  passport.authenticate('google', { scope: ['profile', 'email'] })
+);
+
+router.get('/google/callback',
+  passport.authenticate('google', { session: false }),
+  async (req, res) => {
+    try {
+      const user = req.user;
+      
+      // Tạo JWT token
+      const token = jwt.sign(
+        { 
+          userId: user._id, 
+          email: user.email,
+          type: user.type
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      // Tạo refresh token
+      const refreshToken = await generateRefreshToken(user, req);
+
+      // Redirect về frontend với tokens
+      const redirectUrl = process.env.NODE_ENV === 'production'
+        ? `https://fas-l450.onrender.com/auth/callback?token=${token}&refreshToken=${refreshToken}`
+        : `http://localhost:3000/auth/callback?token=${token}&refreshToken=${refreshToken}`;
+
+      res.redirect(redirectUrl);
+    } catch (error) {
+      console.error('Google callback error:', error);
+      res.redirect('/login?error=auth_failed');
+    }
+  }
+);
+
+// Microsoft OAuth routes
+router.get('/microsoft',
+  passport.authenticate('microsoft', { 
+    scope: ['user.read', 'user.read.all'] 
+  })
+);
+
+router.get('/microsoft/callback',
+  passport.authenticate('microsoft', { session: false }),
+  async (req, res) => {
+    try {
+      const user = req.user;
+      
+      // Tạo JWT token
+      const token = jwt.sign(
+        { 
+          userId: user._id, 
+          email: user.email,
+          type: user.type
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      // Tạo refresh token
+      const refreshToken = await generateRefreshToken(user, req);
+
+      // Redirect về frontend với tokens
+      const redirectUrl = process.env.NODE_ENV === 'production'
+        ? `https://fas-l450.onrender.com/auth/callback?token=${token}&refreshToken=${refreshToken}`
+        : `http://localhost:3000/auth/callback?token=${token}&refreshToken=${refreshToken}`;
+
+      res.redirect(redirectUrl);
+    } catch (error) {
+      console.error('Microsoft callback error:', error);
+      res.redirect('/login?error=auth_failed');
+    }
+  }
+);
 
 module.exports = router; 

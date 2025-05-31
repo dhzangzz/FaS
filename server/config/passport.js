@@ -2,7 +2,6 @@ const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const MicrosoftStrategy = require('passport-microsoft').Strategy;
 const User = require('../models/User');
-const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 // Serialize user to session
@@ -21,88 +20,112 @@ passport.deserializeUser(async (id, done) => {
   }
 });
 
-// Google Strategy
+// Google OAuth Strategy
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: process.env.NODE_ENV === 'production' 
+    callbackURL: process.env.NODE_ENV === 'production'
       ? 'https://fas-l450.onrender.com/api/auth/google/callback'
-      : 'http://localhost:3000/api/auth/google/callback'
+      : 'http://localhost:5000/api/auth/google/callback',
+    scope: ['profile', 'email']
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      // Kiểm tra xem user đã tồn tại chưa
-      let user = await User.findOne({ email: profile.emails[0].value });
+      // Check if user exists
+      let user = await User.findOne({ 
+        $or: [
+          { googleId: profile.id },
+          { email: profile.emails[0].value }
+        ]
+      });
 
       if (!user) {
-        // Tạo user mới nếu chưa tồn tại
+        // Create new user
         user = await User.create({
           email: profile.emails[0].value,
           fullname: profile.displayName,
           googleId: profile.id,
-          avatar: profile.photos[0].value
+          avatar: profile.photos[0].value,
+          type: 'user',
+          status: 'active',
+          emailVerified: true,
+          registrationCompleted: true,
+          createdAt: new Date(),
+          lastLogin: new Date()
         });
-      } else {
-        // Cập nhật thông tin nếu user đã tồn tại
+        console.log(`Created new user via Google: ${user.email}`);
+      } else if (!user.googleId) {
+        // Link Google account to existing user
         user.googleId = profile.id;
-        user.avatar = profile.photos[0].value;
+        user.avatar = user.avatar || profile.photos[0].value;
+        user.lastLogin = new Date();
+        await user.save();
+        console.log(`Linked Google account to existing user: ${user.email}`);
+      } else {
+        // Update last login
+        user.lastLogin = new Date();
         await user.save();
       }
 
-      // Tạo JWT token
-      const token = jwt.sign(
-        { userId: user._id, email: user.email },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
-      );
-
-      // Trả về user object và token
       return done(null, user);
     } catch (error) {
+      console.error('Google OAuth error:', error);
       return done(error, null);
     }
   }
 ));
 
-// Microsoft Strategy
+// Microsoft OAuth Strategy
 passport.use(new MicrosoftStrategy({
     clientID: process.env.MICROSOFT_CLIENT_ID,
     clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-    callbackURL: process.env.NODE_ENV === 'production' 
+    callbackURL: process.env.NODE_ENV === 'production'
       ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
-      : 'http://localhost:3000/api/auth/microsoft/callback',
-    scope: ['user.read']
+      : 'http://localhost:5000/api/auth/microsoft/callback',
+    scope: ['user.read', 'user.read.all'],
+    tenant: process.env.MICROSOFT_TENANT_ID
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      // Kiểm tra xem user đã tồn tại chưa
-      let user = await User.findOne({ email: profile.emails[0].value });
+      // Check if user exists
+      let user = await User.findOne({ 
+        $or: [
+          { microsoftId: profile.id },
+          { email: profile.emails[0].value }
+        ]
+      });
 
       if (!user) {
-        // Tạo user mới nếu chưa tồn tại
+        // Create new user
         user = await User.create({
           email: profile.emails[0].value,
           fullname: profile.displayName,
           microsoftId: profile.id,
-          avatar: profile.photos[0].value
+          avatar: profile._json.photo,
+          type: 'user',
+          status: 'active',
+          emailVerified: true,
+          registrationCompleted: true,
+          createdAt: new Date(),
+          lastLogin: new Date()
         });
-      } else {
-        // Cập nhật thông tin nếu user đã tồn tại
+        console.log(`Created new user via Microsoft: ${user.email}`);
+      } else if (!user.microsoftId) {
+        // Link Microsoft account to existing user
         user.microsoftId = profile.id;
-        user.avatar = profile.photos[0].value;
+        user.avatar = user.avatar || profile._json.photo;
+        user.lastLogin = new Date();
+        await user.save();
+        console.log(`Linked Microsoft account to existing user: ${user.email}`);
+      } else {
+        // Update last login
+        user.lastLogin = new Date();
         await user.save();
       }
 
-      // Tạo JWT token
-      const token = jwt.sign(
-        { userId: user._id, email: user.email },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h' }
-      );
-
-      // Trả về user object và token
       return done(null, user);
     } catch (error) {
+      console.error('Microsoft OAuth error:', error);
       return done(error, null);
     }
   }
