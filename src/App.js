@@ -4,12 +4,15 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import AuthForm from './components/AuthForm';
-import Dashboard from './components/Dashboard';
+import Dashboard from './pages/Dashboard';
 import LandingPage from './components/LandingPage';
 import Navbar from './components/Navbar';
 import OAuthCallback from './pages/OAuthCallback';
 import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
+import Demo from './pages/Demo';
+import Profile from './pages/Profile';
+import Trash from './pages/Trash';
 import './App.css';
 
 // Tạo theme tùy chỉnh
@@ -119,6 +122,31 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <ProjectDetail />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute>
+                      <Profile />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/demo" element={<Demo />} />
+                <Route
+                  path="/trash"
+                  element={
+                    <ProtectedRoute>
+                      <Trash />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/dashboard"
+                  element={
+                    <ProtectedRoute>
+                      <Dashboard />
                     </ProtectedRoute>
                   }
                 />

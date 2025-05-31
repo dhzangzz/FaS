@@ -1,0 +1,177 @@
+const express = require('express');
+const router = express.Router();
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const User = require('../models/User');
+const RefreshToken = require('../models/RefreshToken');
+const { authLimiter } = require('../middleware/rateLimiter');
+const authenticateToken = require('../middleware/auth');
+
+// Tạo refresh token
+const generateRefreshToken = async (user, req) => {
+  const token = crypto.randomBytes(40).toString('hex');
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + 30); // 30 ngày
+
+  const refreshToken = new RefreshToken({
+    token,
+    user: user._id,
+    expiresAt,
+    deviceInfo: {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip
+    }
+  });
+
+  await refreshToken.save();
+  return token;
+};
+
+// Đăng ký
+router.post('/register', authLimiter, async (req, res) => {
+  try {
+    const { email, password, fullname } = req.body;
+
+    // Kiểm tra email đã tồn tại
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ error: 'Email đã được sử dụng' });
+    }
+
+    // Tạo user mới
+    const user = new User({ email, password, fullname });
+    await user.save();
+
+    // Tạo tokens
+    const accessToken = jwt.sign(
+      { userId: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    const refreshToken = await generateRefreshToken(user, req);
+
+    res.status(201).json({
+      message: 'Đăng ký thành công',
+      accessToken,
+      refreshToken,
+      user: {
+        id: user._id,
+        email: user.email,
+        fullname: user.fullname
+      }
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ error: 'Đăng ký thất bại' });
+  }
+});
+
+// Đăng nhập
+router.post('/login', authLimiter, async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // Tìm user
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng' });
+    }
+
+    // Kiểm tra mật khẩu
+    const isValid = await user.comparePassword(password);
+    if (!isValid) {
+      return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng' });
+    }
+
+    // Tạo tokens
+    const accessToken = jwt.sign(
+      { userId: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    const refreshToken = await generateRefreshToken(user, req);
+
+    res.json({
+      message: 'Đăng nhập thành công',
+      accessToken,
+      refreshToken,
+      user: {
+        id: user._id,
+        email: user.email,
+        fullname: user.fullname
+      }
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'Đăng nhập thất bại' });
+  }
+});
+
+// Refresh token
+router.post('/refresh-token', async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+      return res.status(400).json({ error: 'Refresh token là bắt buộc' });
+    }
+
+    // Tìm và kiểm tra refresh token
+    const token = await RefreshToken.findValidToken(refreshToken);
+    if (!token) {
+      return res.status(401).json({ error: 'Refresh token không hợp lệ' });
+    }
+
+    // Tạo access token mới
+    const accessToken = jwt.sign(
+      { userId: token.user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    // Tạo refresh token mới
+    const newRefreshToken = await generateRefreshToken(token.user, req);
+
+    // Thu hồi refresh token cũ
+    await token.revoke(newRefreshToken);
+
+    res.json({
+      accessToken,
+      refreshToken: newRefreshToken
+    });
+  } catch (error) {
+    console.error('Refresh token error:', error);
+    res.status(500).json({ error: 'Không thể refresh token' });
+  }
+});
+
+// Đăng xuất
+router.post('/logout', authenticateToken, async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+    if (refreshToken) {
+      // Thu hồi refresh token
+      const token = await RefreshToken.findOne({ token: refreshToken });
+      if (token) {
+        await token.revoke();
+      }
+    }
+
+    res.json({ message: 'Đăng xuất thành công' });
+  } catch (error) {
+    console.error('Logout error:', error);
+    res.status(500).json({ error: 'Đăng xuất thất bại' });
+  }
+});
+
+// Đăng xuất tất cả thiết bị
+router.post('/logout-all', authenticateToken, async (req, res) => {
+  try {
+    await RefreshToken.revokeAllUserTokens(req.user.userId);
+    res.json({ message: 'Đã đăng xuất tất cả thiết bị' });
+  } catch (error) {
+    console.error('Logout all error:', error);
+    res.status(500).json({ error: 'Không thể đăng xuất tất cả thiết bị' });
+  }
+});
+
+module.exports = router; 

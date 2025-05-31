@@ -10,6 +10,8 @@ const Register = () => {
   const [fullname, setFullname] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -17,6 +19,7 @@ const Register = () => {
     e.preventDefault();
     setError('');
     setSuccess('');
+    setIsLoading(true);
 
     try {
       const result = await register(email, password, fullname);
@@ -29,7 +32,10 @@ const Register = () => {
         setError(result.error || 'Đăng ký thất bại');
       }
     } catch (err) {
+      console.error('Registration error:', err);
       setError('Có lỗi xảy ra khi đăng ký');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -41,13 +47,15 @@ const Register = () => {
   };
 
   const handleWebAuthnError = (error) => {
-    setError(error);
+    console.error('WebAuthn error:', error);
+    setError(error || 'Có lỗi xảy ra khi đăng ký passkey');
   };
 
   // Đăng ký tài khoản mới chỉ bằng passkey
   const handleRegisterWithPasskey = async () => {
     setError('');
     setSuccess('');
+    setIsPasskeyLoading(true);
     try {
       if (!email || !fullname) {
         setError('Vui lòng nhập đầy đủ họ tên và email');
@@ -84,7 +92,10 @@ const Register = () => {
         navigate('/projects');
       }, 2000);
     } catch (err) {
+      console.error('Passkey registration error:', err);
       setError(err.message || 'Có lỗi xảy ra khi đăng ký bằng passkey');
+    } finally {
+      setIsPasskeyLoading(false);
     }
   };
 
@@ -141,6 +152,7 @@ const Register = () => {
             autoFocus
             value={fullname}
             onChange={(e) => setFullname(e.target.value)}
+            disabled={isLoading || isPasskeyLoading}
             sx={{
               '& .MuiOutlinedInput-root': {
                 '& fieldset': {
@@ -166,6 +178,7 @@ const Register = () => {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={isLoading || isPasskeyLoading}
             sx={{
               '& .MuiOutlinedInput-root': {
                 '& fieldset': {
@@ -192,6 +205,7 @@ const Register = () => {
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            disabled={isLoading || isPasskeyLoading}
             sx={{
               '& .MuiOutlinedInput-root': {
                 '& fieldset': {
@@ -211,13 +225,14 @@ const Register = () => {
             type="submit"
             fullWidth
             variant="contained"
+            disabled={isLoading || isPasskeyLoading}
             sx={{
               mt: 3,
               mb: 2,
               py: 1.5,
             }}
           >
-            Đăng ký
+            {isLoading ? 'Đang đăng ký...' : 'Đăng ký'}
           </Button>
 
           {success && (
@@ -235,10 +250,11 @@ const Register = () => {
           <Button
             fullWidth
             variant="outlined"
-            sx={{ mb: 2, py: 1.5 }}
+            disabled={isLoading || isPasskeyLoading}
             onClick={handleRegisterWithPasskey}
+            sx={{ mb: 2, py: 1.5 }}
           >
-            Đăng ký bằng Passkey
+            {isPasskeyLoading ? 'Đang xử lý...' : 'Đăng ký bằng Passkey'}
           </Button>
 
           <Box sx={{ textAlign: 'center', mt: 3 }}>

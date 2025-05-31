@@ -108,11 +108,13 @@ const authenticateToken = (req, res, next) => {
 // Routes
 app.post('/api/auth/register', async (req, res) => {
   try {
+    console.log('Registration request received:', req.body);
     const { email, password, fullname } = req.body;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
+      console.log('Email already registered:', email);
       return res.status(400).json({ error: 'Email already registered' });
     }
 
@@ -124,11 +126,28 @@ app.post('/api/auth/register', async (req, res) => {
     });
 
     await user.save();
+    console.log('User created successfully:', user._id);
 
-    res.status(201).json({ message: 'Registration successful' });
+    // Generate token
+    const token = jwt.sign(
+      { userId: user._id, email: user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    // Return user data and token
+    res.status(201).json({
+      message: 'Registration successful',
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        fullname: user.fullname
+      }
+    });
   } catch (error) {
     console.error('Registration error:', error);
-    res.status(500).json({ error: 'Registration failed' });
+    res.status(500).json({ error: 'Registration failed', details: error.message });
   }
 });
 

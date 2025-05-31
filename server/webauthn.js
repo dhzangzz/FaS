@@ -2,6 +2,7 @@ const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthent
 const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 const User = require('./models/User');
 const Credential = require('./models/Credential');
+const { logger } = require('./utils/logger');
 
 // Cấu hình WebAuthn
 const rpName = 'FaS';
@@ -13,9 +14,11 @@ const origin = process.env.NODE_ENV === 'production'
   : 'http://localhost:3000';
 
 const getRegistrationOptions = async (req, res) => {
+  const startTime = Date.now();
   try {
     const user = await User.findById(req.user.userId);
     if (!user) {
+      logger.warn('Registration attempt for non-existent user', { userId: req.user.userId });
       return res.status(404).json({ error: 'User not found' });
     }
 
@@ -34,25 +37,47 @@ const getRegistrationOptions = async (req, res) => {
       excludeCredentials,
       attestationType: 'none',
       authenticatorSelection: {
-        userVerification: 'preferred',
-        residentKey: 'preferred',
+        userVerification: 'required',
+        residentKey: 'required',
+        authenticatorAttachment: 'platform'
       },
+      extensions: {
+        credProps: true
+      }
     });
 
     // Lưu challenge vào session
     req.session.currentChallenge = options.challenge;
 
+    logger.info('Registration options generated', {
+      userId: user._id,
+      duration: Date.now() - startTime,
+      deviceInfo: req.headers['user-agent']
+    });
+
     res.json(options);
   } catch (error) {
-    console.error('Registration options error:', error);
+    logger.error('Registration options error', {
+      error: error.message,
+      duration: Date.now() - startTime,
+      userId: req.user?.userId
+    });
     res.status(500).json({ error: 'Failed to generate registration options' });
   }
 };
 
 const verifyRegistration = async (req, res) => {
+  const startTime = Date.now();
   try {
     const { credential } = req.body;
     const expectedChallenge = req.session.currentChallenge;
+
+    if (!expectedChallenge) {
+      logger.warn('Registration verification without challenge', {
+        userId: req.user.userId
+      });
+      return res.status(400).json({ error: 'No challenge found' });
+    }
 
     const verification = await verifyRegistrationResponse({
       credential,
@@ -62,7 +87,7 @@ const verifyRegistration = async (req, res) => {
     });
 
     if (verification.verified) {
-      const { credentialID, credentialPublicKey, counter } = verification.registrationInfo;
+      const { credentialID, credentialPublicKey, counter, credentialBackedUp } = verification.registrationInfo;
 
       // Lưu credential vào database
       await Credential.create({
@@ -71,22 +96,49 @@ const verifyRegistration = async (req, res) => {
         credentialPublicKey: isoBase64URL.fromBuffer(credentialPublicKey),
         counter,
         transports: credential.transports || [],
+        deviceType: credential.response.attestationObject ? 'platform' : 'cross-platform',
+        backupEligible: credentialBackedUp,
+        backupState: credentialBackedUp
+      });
+
+      logger.info('Registration verified successfully', {
+        userId: req.user.userId,
+        duration: Date.now() - startTime,
+        deviceInfo: req.headers['user-agent']
       });
 
       res.json({ success: true });
     } else {
+      logger.warn('Registration verification failed', {
+        userId: req.user.userId,
+        duration: Date.now() - startTime
+      });
       res.status(400).json({ error: 'Verification failed' });
     }
   } catch (error) {
-    console.error('Registration verification error:', error);
+    logger.error('Registration verification error', {
+      error: error.message,
+      duration: Date.now() - startTime,
+      userId: req.user?.userId
+    });
+
+    if (error.name === 'InvalidStateError') {
+      return res.status(400).json({ error: 'Credential đã tồn tại' });
+    }
+    if (error.name === 'NotAllowedError') {
+      return res.status(400).json({ error: 'Người dùng từ chối đăng ký' });
+    }
+
     res.status(500).json({ error: 'Failed to verify registration' });
   }
 };
 
 const getAuthenticationOptions = async (req, res) => {
+  const startTime = Date.now();
   try {
     const user = await User.findById(req.user.userId);
     if (!user) {
+      logger.warn('Authentication attempt for non-existent user', { userId: req.user.userId });
       return res.status(404).json({ error: 'User not found' });
     }
 
@@ -100,29 +152,53 @@ const getAuthenticationOptions = async (req, res) => {
     const options = await generateAuthenticationOptions({
       rpID,
       allowCredentials,
-      userVerification: 'preferred',
+      userVerification: 'required',
+      extensions: {
+        appid: true
+      }
     });
 
     // Lưu challenge vào session
     req.session.currentChallenge = options.challenge;
 
+    logger.info('Authentication options generated', {
+      userId: user._id,
+      duration: Date.now() - startTime,
+      deviceInfo: req.headers['user-agent']
+    });
+
     res.json(options);
   } catch (error) {
-    console.error('Authentication options error:', error);
+    logger.error('Authentication options error', {
+      error: error.message,
+      duration: Date.now() - startTime,
+      userId: req.user?.userId
+    });
     res.status(500).json({ error: 'Failed to generate authentication options' });
   }
 };
 
 const verifyAuthentication = async (req, res) => {
+  const startTime = Date.now();
   try {
     const { credential } = req.body;
     const expectedChallenge = req.session.currentChallenge;
+
+    if (!expectedChallenge) {
+      logger.warn('Authentication verification without challenge', {
+        userId: req.user.userId
+      });
+      return res.status(400).json({ error: 'No challenge found' });
+    }
 
     const userCredential = await Credential.findOne({
       credentialID: credential.id,
     });
 
     if (!userCredential) {
+      logger.warn('Authentication attempt with unknown credential', {
+        credentialId: credential.id
+      });
       return res.status(400).json({ error: 'Credential not found' });
     }
 
@@ -140,8 +216,7 @@ const verifyAuthentication = async (req, res) => {
 
     if (verification.verified) {
       // Cập nhật counter
-      userCredential.counter = verification.authenticationInfo.newCounter;
-      await userCredential.save();
+      await userCredential.updateCounter(verification.authenticationInfo.newCounter);
 
       // Cập nhật lastLogin
       const user = await User.findById(userCredential.user);
@@ -155,6 +230,12 @@ const verifyAuthentication = async (req, res) => {
         { expiresIn: '24h' }
       );
 
+      logger.info('Authentication verified successfully', {
+        userId: user._id,
+        duration: Date.now() - startTime,
+        deviceInfo: req.headers['user-agent']
+      });
+
       res.json({
         success: true,
         token,
@@ -165,10 +246,26 @@ const verifyAuthentication = async (req, res) => {
         }
       });
     } else {
+      logger.warn('Authentication verification failed', {
+        userId: req.user.userId,
+        duration: Date.now() - startTime
+      });
       res.status(400).json({ error: 'Verification failed' });
     }
   } catch (error) {
-    console.error('Authentication verification error:', error);
+    logger.error('Authentication verification error', {
+      error: error.message,
+      duration: Date.now() - startTime,
+      userId: req.user?.userId
+    });
+
+    if (error.name === 'InvalidStateError') {
+      return res.status(400).json({ error: 'Credential không hợp lệ' });
+    }
+    if (error.name === 'NotAllowedError') {
+      return res.status(400).json({ error: 'Người dùng từ chối xác thực' });
+    }
+
     res.status(500).json({ error: 'Failed to verify authentication' });
   }
 };

@@ -1,0 +1,111 @@
+const express = require('express');
+const router = express.Router();
+const User = require('../models/User');
+const auth = require('../middleware/auth');
+const { validateObjectId } = require('../utils/validation');
+
+// Get user profile
+router.get('/profile', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json(user);
+  } catch (error) {
+    console.error('Error fetching user profile:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Update user profile
+router.put('/profile', auth, async (req, res) => {
+  try {
+    const { fullname, email } = req.body;
+    
+    // Validate input
+    if (!fullname || !email) {
+      return res.status(400).json({ message: 'Please provide all required fields' });
+    }
+
+    // Check if email is already taken by another user
+    const existingUser = await User.findOne({ email, _id: { $ne: req.user.id } });
+    if (existingUser) {
+      return res.status(400).json({ message: 'Email is already taken' });
+    }
+
+    // Update user
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { fullname, email },
+      { new: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json(user);
+  } catch (error) {
+    console.error('Error updating user profile:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Delete user account
+router.delete('/profile', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Delete user's credentials
+    await Credential.deleteMany({ user: req.user.id });
+
+    // Delete user
+    await user.remove();
+
+    res.json({ message: 'User account deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting user account:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get user's credentials
+router.get('/credentials', auth, async (req, res) => {
+  try {
+    const credentials = await Credential.find({ user: req.user.id });
+    res.json(credentials);
+  } catch (error) {
+    console.error('Error fetching user credentials:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Delete a specific credential
+router.delete('/credentials/:id', auth, async (req, res) => {
+  try {
+    if (!validateObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid credential ID' });
+    }
+
+    const credential = await Credential.findOne({
+      _id: req.params.id,
+      user: req.user.id
+    });
+
+    if (!credential) {
+      return res.status(404).json({ message: 'Credential not found' });
+    }
+
+    await credential.remove();
+    res.json({ message: 'Credential deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting credential:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+module.exports = router; 

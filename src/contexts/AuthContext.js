@@ -86,12 +86,13 @@ export const AuthProvider = ({ children }) => {
         fullname
       });
 
-      if (response.data?.token) {
+      if (response.data?.token && response.data?.user) {
         localStorage.setItem('token', response.data.token);
         setUser(response.data.user);
-        return { success: true };
+        return { success: true, user: response.data.user };
       } else {
-        return { success: false, error: 'Đăng ký thất bại' };
+        console.error('Invalid registration response:', response.data);
+        return { success: false, error: 'Đăng ký thất bại - Dữ liệu không hợp lệ' };
       }
     } catch (error) {
       console.error('Registration error:', error);

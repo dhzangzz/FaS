@@ -1,0 +1,34 @@
+const rateLimit = require('express-rate-limit');
+
+// Rate limiter cho đăng nhập/đăng ký
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 phút
+  max: 5, // 5 lần thử
+  message: {
+    error: 'Quá nhiều yêu cầu, vui lòng thử lại sau 15 phút'
+  }
+});
+
+// Rate limiter cho API chung
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 phút
+  max: 60, // 60 request/phút
+  message: {
+    error: 'Quá nhiều yêu cầu, vui lòng thử lại sau'
+  }
+});
+
+// Rate limiter cho WebAuthn
+const webauthnLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 phút
+  max: 10, // 10 lần thử
+  message: {
+    error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau 5 phút'
+  }
+});
+
+module.exports = {
+  authLimiter,
+  apiLimiter,
+  webauthnLimiter
+}; 
