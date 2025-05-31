@@ -176,9 +176,27 @@ router.post('/logout-all', authenticateToken, async (req, res) => {
 });
 
 // Google OAuth routes
-router.get('/google',
-  passport.authenticate('google', { scope: ['profile', 'email'] })
-);
+router.get('/google', (req, res, next) => {
+  // Store the redirect_uri and destination in session
+  if (req.query.redirect_uri) {
+    req.session.redirectURL = decodeURIComponent(req.query.redirect_uri);
+  }
+  if (req.query.destination) {
+    req.session.destination = decodeURIComponent(req.query.destination);
+  }
+  
+  // Log the OAuth initiation
+  console.log('Initiating Google OAuth flow', {
+    session: req.session,
+    query: req.query
+  });
+
+  // Call Google OAuth with proper scope
+  passport.authenticate('google', { 
+    scope: ['profile', 'email'],
+    prompt: 'select_account'
+  })(req, res, next);
+});
 
 router.get('/google/callback',
   passport.authenticate('google', { 
@@ -259,17 +277,6 @@ router.get('/google/callback',
     }
   }
 );
-
-// Store redirect URL and destination in session
-router.get('/google', (req, res, next) => {
-  if (req.query.redirect_uri) {
-    req.session.redirectURL = decodeURIComponent(req.query.redirect_uri);
-  }
-  if (req.query.destination) {
-    req.session.destination = decodeURIComponent(req.query.destination);
-  }
-  next();
-}, passport.authenticate('google', { scope: ['profile', 'email'] }));
 
 // Microsoft OAuth routes
 router.get('/microsoft',

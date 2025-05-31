@@ -31,7 +31,9 @@ passport.deserializeUser(async (id, done) => {
 passport.use(new GoogleStrategy({
     clientID: GOOGLE_CLIENT_ID,
     clientSecret: GOOGLE_CLIENT_SECRET,
-    callbackURL: '/api/auth/google/callback',
+    callbackURL: process.env.NODE_ENV === 'production'
+      ? 'https://fas-l450.onrender.com/api/auth/google/callback'
+      : 'http://localhost:5000/api/auth/google/callback',
     proxy: true
   },
   async (accessToken, refreshToken, profile, done) => {
@@ -39,7 +41,8 @@ passport.use(new GoogleStrategy({
       // Log the OAuth process
       console.log('Google OAuth callback received:', { 
         id: profile.id,
-        email: profile.emails[0].value
+        email: profile.emails[0].value,
+        accessToken: accessToken ? 'present' : 'missing'
       });
 
       // Find or create user

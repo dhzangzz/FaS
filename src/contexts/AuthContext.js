@@ -215,12 +215,17 @@ export const AuthProvider = ({ children }) => {
       // Build the OAuth URL with proper parameters
       const params = new URLSearchParams({
         redirect_uri: `${currentURL}/oauth-callback`,
-        destination: destination
+        destination: destination,
+        timestamp: Date.now() // Prevent caching
       });
 
-      // Redirect to Google OAuth endpoint
+      // Build the full Google OAuth URL
       const googleAuthURL = `${API_BASE_URL}/api/auth/google?${params.toString()}`;
-      console.log('Redirecting to:', googleAuthURL);
+      
+      // Log the redirect
+      console.log('Redirecting to Google OAuth:', googleAuthURL);
+      
+      // Perform the redirect
       window.location.href = googleAuthURL;
     } catch (error) {
       console.error('Google login error:', error);
