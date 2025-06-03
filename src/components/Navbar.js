@@ -10,10 +10,10 @@ import {
   MenuItem,
   Avatar,
   Box,
+  Container,
 } from '@mui/material';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import { useAuth } from '../contexts/AuthContext';
-import './Navbar.css';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -34,190 +34,156 @@ const Navbar = () => {
 
   return (
     <AppBar 
-      position="static" 
+      position="fixed" 
       sx={{
-        background: 'linear-gradient(to right, #000000, #1a1a1a)',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+        background: 'transparent',
+        boxShadow: 'none',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+        backdropFilter: 'blur(10px)',
       }}
     >
-      <Toolbar sx={{ minHeight: '70px' }}>
-        <Typography 
-          variant="h5" 
-          component={RouterLink} 
-          to="/" 
-          sx={{ 
-            flexGrow: 1, 
-            textDecoration: 'none', 
-            color: '#ffffff',
-            fontWeight: 700,
-            letterSpacing: '1px',
-            fontSize: '28px',
-            textShadow: '2px 2px 4px rgba(0,0,0,0.3)',
-            '&:hover': {
-              color: '#e0e0e0',
-              transform: 'scale(1.02)',
-              transition: 'all 0.3s ease'
-            }
-          }}
-        >
-          FaS
-        </Typography>
-        {user ? (
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Button
-              color="inherit"
-              component={RouterLink}
-              to="/projects"
-              sx={{ 
-                mr: 2,
-                fontSize: '1rem',
-                fontWeight: 500,
-                '&:hover': {
-                  backgroundColor: 'rgba(255,255,255,0.1)'
-                }
-              }}
-            >
-              Projects
-            </Button>
-            <Button
-              color="inherit"
-              component={RouterLink}
-              to="/trash"
-              sx={{ 
-                mr: 2,
-                fontSize: '1rem',
-                fontWeight: 500,
-                '&:hover': {
-                  backgroundColor: 'rgba(255,255,255,0.1)'
-                }
-              }}
-            >
-              Thùng rác
-            </Button>
-            <Button
-              color="inherit"
-              component={RouterLink}
-              to="/dashboard"
-              sx={{ 
-                mr: 2,
-                fontSize: '1rem',
-                fontWeight: 500,
-                '&:hover': {
-                  backgroundColor: 'rgba(255,255,255,0.1)'
-                }
-              }}
-            >
-              Dashboard
-            </Button>
-            <IconButton
-              size="large"
-              aria-label="account of current user"
-              aria-controls="menu-appbar"
-              aria-haspopup="true"
-              onClick={handleMenu}
-              color="inherit"
-              sx={{
-                '&:hover': {
-                  backgroundColor: 'rgba(255,255,255,0.1)'
-                }
-              }}
-            >
-              <Avatar sx={{ 
-                width: 35, 
-                height: 35,
-                bgcolor: '#2196f3',
-                fontWeight: 600
-              }}>
-                {user.fullname?.charAt(0) || user.email?.charAt(0)}
-              </Avatar>
-            </IconButton>
-            <Menu
-              id="menu-appbar"
-              anchorEl={anchorEl}
-              anchorOrigin={{
-                vertical: 'bottom',
-                horizontal: 'right',
-              }}
-              keepMounted
-              transformOrigin={{
-                vertical: 'top',
-                horizontal: 'right',
-              }}
-              open={Boolean(anchorEl)}
-              onClose={handleClose}
-              PaperProps={{
-                sx: {
-                  mt: 1,
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
-                }
-              }}
-            >
-              <MenuItem 
-                component={RouterLink} 
-                to="/profile" 
-                onClick={handleClose}
-                sx={{
+      <Container maxWidth="lg">
+        <Toolbar sx={{ justifyContent: 'space-between', minHeight: '72px' }}>
+          <Typography 
+            variant="h6" 
+            component={RouterLink} 
+            to="/" 
+            sx={{ 
+              textDecoration: 'none', 
+              color: '#ffffff',
+              fontWeight: 700,
+              fontSize: '24px',
+              letterSpacing: '-0.5px',
+              '&:hover': {
+                color: '#ffffff',
+              }
+            }}
+          >
+            FaS
+          </Typography>
+
+          {user ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+              <Button
+                color="inherit"
+                component={RouterLink}
+                to="/projects"
+                sx={{ 
+                  fontSize: '0.9rem',
+                  fontWeight: 500,
+                  textTransform: 'none',
+                  opacity: 0.9,
                   '&:hover': {
-                    backgroundColor: 'rgba(255,255,255,0.1)'
+                    opacity: 1,
+                    background: 'transparent'
                   }
                 }}
               >
-                Profile
-              </MenuItem>
-              <MenuItem 
-                onClick={handleLogout}
-                sx={{
+                Projects
+              </Button>
+              <Button
+                color="inherit"
+                component={RouterLink}
+                to="/dashboard"
+                sx={{ 
+                  fontSize: '0.9rem',
+                  fontWeight: 500,
+                  textTransform: 'none',
+                  opacity: 0.9,
                   '&:hover': {
-                    backgroundColor: 'rgba(255,255,255,0.1)'
+                    opacity: 1,
+                    background: 'transparent'
                   }
                 }}
               >
-                Đăng xuất
-              </MenuItem>
-            </Menu>
-          </Box>
-        ) : (
-          <Box sx={{ display: 'flex', gap: 2 }}>
+                Dashboard
+              </Button>
+              <IconButton
+                onClick={handleMenu}
+                sx={{
+                  '&:hover': {
+                    background: 'rgba(255,255,255,0.1)'
+                  }
+                }}
+              >
+                <Avatar sx={{ 
+                  width: 32, 
+                  height: 32,
+                  bgcolor: '#2196f3',
+                  fontSize: '0.9rem',
+                  fontWeight: 600
+                }}>
+                  {user.fullname?.charAt(0) || user.email?.charAt(0)}
+                </Avatar>
+              </IconButton>
+              <Menu
+                anchorEl={anchorEl}
+                open={Boolean(anchorEl)}
+                onClose={handleClose}
+                anchorOrigin={{
+                  vertical: 'bottom',
+                  horizontal: 'right',
+                }}
+                transformOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                PaperProps={{
+                  sx: {
+                    mt: 1,
+                    background: '#1a1a1a',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+                  }
+                }}
+              >
+                <MenuItem 
+                  component={RouterLink} 
+                  to="/profile" 
+                  onClick={handleClose}
+                  sx={{
+                    fontSize: '0.9rem',
+                    '&:hover': {
+                      background: 'rgba(255,255,255,0.1)'
+                    }
+                  }}
+                >
+                  Profile
+                </MenuItem>
+                <MenuItem 
+                  onClick={handleLogout}
+                  sx={{
+                    fontSize: '0.9rem',
+                    '&:hover': {
+                      background: 'rgba(255,255,255,0.1)'
+                    }
+                  }}
+                >
+                  Đăng xuất
+                </MenuItem>
+              </Menu>
+            </Box>
+          ) : (
             <Button 
               color="inherit" 
               component={RouterLink} 
               to="/login"
               sx={{
-                fontSize: '1rem',
+                fontSize: '0.9rem',
                 fontWeight: 500,
-                padding: '8px 24px',
-                borderRadius: '8px',
-                border: '1px solid rgba(255,255,255,0.3)',
+                textTransform: 'none',
+                opacity: 0.9,
                 '&:hover': {
-                  backgroundColor: 'rgba(255,255,255,0.1)',
-                  borderColor: '#ffffff'
+                  opacity: 1,
+                  background: 'transparent'
                 }
               }}
             >
               Đăng nhập
             </Button>
-            <Button 
-              component={RouterLink} 
-              to="/register"
-              sx={{
-                fontSize: '1rem',
-                fontWeight: 500,
-                padding: '8px 24px',
-                borderRadius: '8px',
-                backgroundColor: '#2196f3',
-                color: '#ffffff',
-                '&:hover': {
-                  backgroundColor: '#1976d2'
-                }
-              }}
-            >
-              Đăng ký
-            </Button>
-          </Box>
-        )}
-      </Toolbar>
+          )}
+        </Toolbar>
+      </Container>
     </AppBar>
   );
 };

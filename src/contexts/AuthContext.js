@@ -214,7 +214,7 @@ export const AuthProvider = ({ children }) => {
       
       // Build the OAuth URL with proper parameters
       const params = new URLSearchParams({
-        redirect_uri: `${currentURL}/oauth-callback`,
+        redirect_uri: `${API_BASE_URL}/api/auth/google/callback`,
         destination: destination,
         timestamp: Date.now() // Prevent caching
       });

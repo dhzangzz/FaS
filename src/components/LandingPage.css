@@ -127,19 +127,66 @@
   transform: translateY(-2px);
 }
 
-.features-section,
+.features-section {
+  padding: 6rem 0;
+}
+
+.features-section h2 {
+  text-align: center;
+  font-size: 2.5rem;
+  margin-bottom: 3rem;
+  background: linear-gradient(45deg, #ffffff 30%, #888888 90%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+  padding: 0 1rem;
+}
+
+.feature-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 2rem;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-5px);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.feature-icon {
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
+}
+
+.feature-card h3 {
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+  color: #ffffff;
+}
+
+.feature-card p {
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.6;
+}
+
 .security-section {
   padding: 4rem 0;
 }
 
-.features-section h2,
 .security-section h2 {
   text-align: center;
   font-size: 2.5rem;
   margin-bottom: 3rem;
 }
 
-.features-grid,
 .security-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -147,7 +194,6 @@
   padding: 0 1rem;
 }
 
-.feature-card,
 .security-card {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -157,26 +203,22 @@
   transition: all 0.3s ease;
 }
 
-.feature-card:hover,
 .security-card:hover {
   transform: translateY(-5px);
   background: rgba(255, 255, 255, 0.08);
 }
 
-.feature-icon,
 .security-icon {
   font-size: 2.5rem;
   margin-bottom: 1rem;
 }
 
-.feature-card h3,
 .security-card h3 {
   font-size: 1.5rem;
   margin-bottom: 1rem;
   color: #ffffff;
 }
 
-.feature-card p,
 .security-card p {
   color: #888888;
   line-height: 1.6;
@@ -198,8 +240,7 @@
     font-size: 1.1rem;
   }
 
-  .features-grid,
-  .security-grid {
+  .features-grid {
     grid-template-columns: 1fr;
   }
 

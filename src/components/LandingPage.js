@@ -1,23 +1,86 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Container, Typography, Box, Button } from '@mui/material';
 import './LandingPage.css';
 
 const LandingPage = () => {
   return (
     <div className="landing-container">
-      <main className="landing-main">
-        <div className="hero-section">
-          <h1>Chào mừng đến với FaS</h1>
-          <p className="hero-subtitle">
-            Nền tảng xác thực hiện đại với công nghệ bảo mật tiên tiến
-          </p>
-          <div className="hero-buttons">
-            <Link to="/register" className="hero-button primary">
-              Bắt đầu ngay
-            </Link>
-          </div>
-        </div>
+      <Container maxWidth="lg">
+        <Box 
+          className="hero-section"
+          sx={{
+            pt: { xs: 15, md: 20 },
+            pb: { xs: 10, md: 15 },
+            textAlign: 'center'
+          }}
+        >
+          <Typography
+            variant="h1"
+            sx={{
+              fontSize: { xs: '2.5rem', md: '3.5rem' },
+              fontWeight: 700,
+              mb: 3,
+              letterSpacing: '-0.02em',
+              background: 'linear-gradient(45deg, #ffffff 30%, #888888 90%)',
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              textAlign: 'center',
+              maxWidth: '800px',
+              mx: 'auto'
+            }}
+          >
+            Xác thực hiện đại cho ứng dụng hiện đại
+          </Typography>
 
+          <Typography
+            variant="h5"
+            sx={{
+              color: 'rgba(255, 255, 255, 0.7)',
+              fontSize: { xs: '1.1rem', md: '1.25rem' },
+              lineHeight: 1.6,
+              mb: 6,
+              maxWidth: '600px',
+              mx: 'auto'
+            }}
+          >
+            Tùy chỉnh, nhẹ nhàng, mã nguồn mở. Tích hợp nhanh chóng API và Web Components để có được xác thực người dùng an toàn và hiện đại cho ứng dụng của bạn.
+          </Typography>
+
+          <Box 
+            sx={{ 
+              display: 'flex', 
+              gap: 2, 
+              justifyContent: 'center',
+              flexWrap: 'wrap'
+            }}
+          >
+            <Button
+              component={Link}
+              to="/login"
+              variant="contained"
+              sx={{
+                py: 1.5,
+                px: 4,
+                fontSize: '1rem',
+                fontWeight: 600,
+                textTransform: 'none',
+                borderRadius: 2,
+                background: '#ffffff',
+                color: '#000000',
+                '&:hover': {
+                  background: '#f0f0f0'
+                }
+              }}
+            >
+              Bắt đầu miễn phí
+            </Button>
+          </Box>
+        </Box>
+      </Container>
+
+      <main className="landing-main">
         <div className="features-section">
           <h2>Tính năng bảo mật</h2>
           <div className="features-grid">
