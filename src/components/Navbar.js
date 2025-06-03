@@ -173,9 +173,14 @@ const Navbar = () => {
                 fontWeight: 500,
                 textTransform: 'none',
                 opacity: 0.9,
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                borderRadius: '8px',
+                px: 2.5,
+                py: 0.8,
                 '&:hover': {
                   opacity: 1,
-                  background: 'transparent'
+                  background: 'transparent',
+                  borderColor: '#ffffff'
                 }
               }}
             >
