@@ -209,12 +209,13 @@ export const AuthProvider = ({ children }) => {
   const loginWithGoogle = () => {
     try {
       // Get current URL for redirect
-      const currentURL = window.location.origin;
-      const destination = '/projects'; // Default destination after login
+      const currentURL = window.location.origin + window.location.pathname;
+      // Get the intended destination from URL state or use default
+      const destination = window.location.pathname === '/login' ? '/projects' : window.location.pathname;
       
       // Build the OAuth URL with proper parameters
       const params = new URLSearchParams({
-        redirect_uri: `${API_BASE_URL}/api/auth/google/callback`,
+        redirect_uri: `${currentURL}#/oauth-callback`,
         destination: destination,
         timestamp: Date.now() // Prevent caching
       });
