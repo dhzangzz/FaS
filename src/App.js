@@ -17,6 +17,8 @@ const ProjectDetail = React.lazy(() => import('./pages/ProjectDetail'));
 const Demo = React.lazy(() => import('./pages/Demo'));
 const Profile = React.lazy(() => import('./pages/Profile'));
 const Trash = React.lazy(() => import('./pages/Trash'));
+const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));
+const VerifyEmail = React.lazy(() => import('./pages/VerifyEmail'));
 
 // Loading component
 const LoadingScreen = () => (
@@ -58,8 +60,8 @@ const ErrorScreen = ({ error }) => (
   </Box>
 );
 
-// Protected Route Component
-const ProtectedRoute = ({ children }) => {
+// Protected Layout Component
+const ProtectedLayout = ({ children }) => {
   const { user, loading, error } = useAuth();
   const location = useLocation();
 
@@ -76,7 +78,52 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  return (
+    <>
+      <Navbar />
+      <main className="main-content">
+        {children}
+      </main>
+    </>
+  );
+};
+
+// Public Layout Component
+const PublicLayout = ({ children }) => {
+  const { user } = useAuth();
+  const location = useLocation();
+
+  // Redirect authenticated users away from auth pages
+  if (user && ['/login', '/register'].includes(location.pathname)) {
+    return <Navigate to="/projects" replace />;
+  }
+
   return children;
+};
+
+// Auth Route Components
+const LoginRoute = () => {
+  const location = useLocation();
+  return (
+    <PublicLayout>
+      <AuthForm 
+        type="login" 
+        redirectPath={location?.state?.from?.pathname || '/projects'} 
+      />
+    </PublicLayout>
+  );
+};
+
+const RegisterRoute = () => {
+  const location = useLocation();
+  return (
+    <PublicLayout>
+      <AuthForm 
+        type="register" 
+        redirectPath={location?.state?.from?.pathname || '/projects'} 
+      />
+    </PublicLayout>
+  );
 };
 
 // Theme configuration
@@ -144,17 +191,6 @@ const theme = createTheme({
   },
 });
 
-// Login Route Component
-const LoginRoute = () => {
-  const location = useLocation();
-  return (
-    <AuthForm 
-      type="login" 
-      redirectPath={location?.state?.from?.pathname || '/projects'} 
-    />
-  );
-};
-
 function App() {
   return (
     <ThemeProvider theme={theme}>
@@ -163,60 +199,29 @@ function App() {
         <AuthProvider>
           <Router>
             <Suspense fallback={<LoadingScreen />}>
-              <div className="app">
-                <Navbar />
-                <main className="main-content">
-                  <Routes>
-                    <Route path="/" element={<LandingPage />} />
-                    <Route path="/login" element={<LoginRoute />} />
-                    <Route path="/register" element={<AuthForm type="register" />} />
-                    <Route path="/oauth-callback" element={<OAuthCallback />} />
-                    <Route
-                      path="/projects"
-                      element={
-                        <ProtectedRoute>
-                          <Projects />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="/projects/:id"
-                      element={
-                        <ProtectedRoute>
-                          <ProjectDetail />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="/profile"
-                      element={
-                        <ProtectedRoute>
-                          <Profile />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route path="/demo" element={<Demo />} />
-                    <Route
-                      path="/trash"
-                      element={
-                        <ProtectedRoute>
-                          <Trash />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="/dashboard"
-                      element={
-                        <ProtectedRoute>
-                          <Dashboard />
-                        </ProtectedRoute>
-                      }
-                    />
-                    {/* Catch all route */}
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </main>
-              </div>
+              <Routes>
+                {/* Public routes */}
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginRoute />} />
+                <Route path="/register" element={<RegisterRoute />} />
+                <Route path="/oauth-callback/:provider" element={<OAuthCallback />} />
+                <Route path="/oauth-callback" element={<OAuthCallback />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/demo" element={<Demo />} />
+
+                {/* Protected routes */}
+                <Route element={<ProtectedLayout />}>
+                  <Route path="/projects" element={<Projects />} />
+                  <Route path="/projects/:id" element={<ProjectDetail />} />
+                  <Route path="/profile" element={<Profile />} />
+                  <Route path="/trash" element={<Trash />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                </Route>
+
+                {/* Catch all route */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
             </Suspense>
           </Router>
         </AuthProvider>

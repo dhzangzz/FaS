@@ -87,6 +87,13 @@ router.post('/register/verify',
       }
 
       const expectedChallenge = req.session.challenge;
+      if (!expectedChallenge) {
+        return res.status(400).json({ 
+          error: 'Challenge not found',
+          code: 'INVALID_CHALLENGE'
+        });
+      }
+
       const verification = await verifyRegistrationResponse({
         response: attestationResponse,
         expectedChallenge: `${expectedChallenge}`,
@@ -160,6 +167,14 @@ router.post('/login/verify',
     const { assertionResponse } = req.body;
 
     try {
+      const expectedChallenge = req.session.challenge;
+      if (!expectedChallenge) {
+        return res.status(400).json({ 
+          error: 'Challenge not found',
+          code: 'INVALID_CHALLENGE'
+        });
+      }
+
       const authenticator = await Authenticator.findOne({
         credentialID: Buffer.from(
           base64url.toBuffer(assertionResponse.id)
@@ -175,7 +190,6 @@ router.post('/login/verify',
         return res.status(400).json({ error: 'User not found' });
       }
 
-      const expectedChallenge = req.session.challenge;
       const verification = await verifyAuthenticationResponse({
         response: assertionResponse,
         expectedChallenge: `${expectedChallenge}`,

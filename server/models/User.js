@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
   password: {
     type: String,
     required: function() {
-      return !this.googleId && !this.microsoftId;
+      return !this.googleId && !this.microsoftId && !this.hasPasskey;
     }
   },
   fullname: {
@@ -64,9 +64,13 @@ const userSchema = new mongoose.Schema({
     enum: ['admin', 'user', 'project_user'],
     default: 'user'
   },
+  hasPasskey: {
+    type: Boolean,
+    default: false
+  },
   currentChallenge: {
     type: String,
-    default: null
+    select: false
   }
 });
 
