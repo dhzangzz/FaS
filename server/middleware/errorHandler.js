@@ -1,48 +1,53 @@
+const { WebAuthnError } = require('../utils/errors');
+
 const errorHandler = (err, req, res, next) => {
-  console.error('Error:', err);
+  console.error('Error:', {
+    name: err.name,
+    message: err.message,
+    code: err.code,
+    stack: err.stack
+  });
 
-  // Log lỗi chi tiết
-  const errorDetails = {
-    timestamp: new Date().toISOString(),
-    path: req.path,
-    method: req.method,
-    error: err.message,
-    stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
-  };
+  if (err instanceof WebAuthnError) {
+    return res.status(400).json({
+      error: err.message,
+      code: err.code
+    });
+  }
 
-  // Ghi log lỗi
-  console.error('Error details:', errorDetails);
-
-  // Xử lý các loại lỗi khác nhau
   if (err.name === 'ValidationError') {
     return res.status(400).json({
-      error: 'Dữ liệu không hợp lệ',
+      error: 'Validation Error',
       details: Object.values(err.errors).map(e => e.message)
     });
   }
 
+  if (err.name === 'MongoError' || err.name === 'MongoServerError') {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        error: 'Duplicate Entry',
+        details: 'A record with this information already exists'
+      });
+    }
+  }
+
+  // Xử lý các lỗi JWT
   if (err.name === 'JsonWebTokenError') {
     return res.status(401).json({
-      error: 'Token không hợp lệ'
+      error: 'Invalid token'
     });
   }
 
   if (err.name === 'TokenExpiredError') {
     return res.status(401).json({
-      error: 'Token đã hết hạn'
-    });
-  }
-
-  if (err.code === 11000) {
-    return res.status(400).json({
-      error: 'Dữ liệu đã tồn tại'
+      error: 'Token expired'
     });
   }
 
   // Lỗi mặc định
-  res.status(err.status || 500).json({
-    error: err.message || 'Đã có lỗi xảy ra',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+  res.status(500).json({
+    error: 'Internal Server Error',
+    message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
   });
 };
 
