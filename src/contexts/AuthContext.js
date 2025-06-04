@@ -289,6 +289,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const verifyEmail = async (token) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/auth/verify-email`, { token });
+      return response.data;
+    } catch (error) {
+      console.error('Email verification error:', error);
+      throw error;
+    }
+  };
+
   const value = {
     user,
     loading,
@@ -302,6 +312,7 @@ export const AuthProvider = ({ children }) => {
     verifyPasskeyRegistration,
     authenticateWithPasskey,
     loginWithPasskey,
+    verifyEmail,
   };
 
   return (
