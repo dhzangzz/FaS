@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import './AuthForm.css';
 
-const AuthForm = ({ type }) => {
+const AuthForm = ({ type, redirectPath }) => {
   const isLogin = type === 'login';
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, register, loginWithGoogle, loginWithMicrosoft, registerPasskey, authenticateWithPasskey, loginWithPasskey, verifyPasskeyRegistration } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
@@ -15,6 +16,9 @@ const AuthForm = ({ type }) => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  // Lấy đường dẫn chuyển hướng từ state hoặc prop
+  const finalRedirectPath = redirectPath || location?.state?.from?.pathname || '/projects';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -34,12 +38,12 @@ const AuthForm = ({ type }) => {
       if (isLogin) {
         result = await login(formData.email, formData.password);
         if (result.success) {
-          navigate('/projects');
+          navigate(finalRedirectPath);
         }
       } else {
         result = await register(formData.email, formData.password, formData.fullname);
         if (result.success) {
-          navigate('/projects');
+          navigate(finalRedirectPath);
         }
       }
 
@@ -67,7 +71,7 @@ const AuthForm = ({ type }) => {
         if (!verification.success) {
           throw new Error(verification.error);
         }
-        navigate('/projects');
+        navigate(finalRedirectPath);
       } else {
         // Đăng ký Passkey mới
         const options = await registerPasskey();
@@ -77,7 +81,7 @@ const AuthForm = ({ type }) => {
         if (!verification.success) {
           throw new Error(verification.error);
         }
-        navigate('/projects');
+        navigate(finalRedirectPath);
       }
     } catch (err) {
       setError(err.message || 'Có lỗi xảy ra khi xử lý Passkey');

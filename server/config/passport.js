@@ -11,18 +11,25 @@ const FRONTEND_URL = process.env.NODE_ENV === 'production'
   ? 'https://fas-l450.onrender.com'
   : 'http://localhost:3000';
 
+console.log('Passport configuration loading...');
+console.log('Environment:', process.env.NODE_ENV);
+console.log('Google Client ID exists:', !!GOOGLE_CLIENT_ID);
+console.log('Google Client Secret exists:', !!GOOGLE_CLIENT_SECRET);
+
 // Serialize user to session
 passport.serializeUser((user, done) => {
-  // Store user ID in session
+  console.log('Serializing user:', user.id);
   done(null, user.id);
 });
 
 // Deserialize user from session
 passport.deserializeUser(async (id, done) => {
+  console.log('Deserializing user:', id);
   try {
     const user = await User.findById(id);
     done(null, user);
   } catch (error) {
+    console.error('Deserialize error:', error);
     done(error);
   }
 });
@@ -38,11 +45,12 @@ passport.use(new GoogleStrategy({
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      // Log the OAuth process
       console.log('Google OAuth callback received:', { 
         id: profile.id,
         email: profile.emails[0].value,
-        accessToken: accessToken ? 'present' : 'missing'
+        name: profile.displayName,
+        accessToken: accessToken ? 'present' : 'missing',
+        refreshToken: refreshToken ? 'present' : 'missing'
       });
 
       // Find or create user
@@ -53,27 +61,40 @@ passport.use(new GoogleStrategy({
         ]
       });
 
+      console.log('Existing user found:', !!user);
+
       if (!user) {
         // Create new user
-        user = new User({
-          email: profile.emails[0].value,
-          fullname: profile.displayName,
-          googleId: profile.id,
-          avatar: profile.photos[0]?.value,
-          emailVerified: true,
-          type: 'user'
-        });
-        await user.save();
-        console.log('New user created from Google OAuth');
+        try {
+          user = new User({
+            email: profile.emails[0].value,
+            fullname: profile.displayName,
+            googleId: profile.id,
+            avatar: profile.photos[0]?.value,
+            emailVerified: true,
+            type: 'user',
+            status: 'active'
+          });
+          await user.save();
+          console.log('New user created from Google OAuth:', user.email);
+        } catch (createError) {
+          console.error('Error creating new user:', createError);
+          return done(createError);
+        }
       } else if (!user.googleId) {
         // Link Google account to existing user
-        user.googleId = profile.id;
-        user.emailVerified = true;
-        if (!user.avatar && profile.photos[0]?.value) {
-          user.avatar = profile.photos[0].value;
+        try {
+          user.googleId = profile.id;
+          user.emailVerified = true;
+          if (!user.avatar && profile.photos[0]?.value) {
+            user.avatar = profile.photos[0].value;
+          }
+          await user.save();
+          console.log('Linked Google account to existing user:', user.email);
+        } catch (updateError) {
+          console.error('Error updating existing user:', updateError);
+          return done(updateError);
         }
-        await user.save();
-        console.log('Linked Google account to existing user');
       }
 
       return done(null, user);
@@ -91,45 +112,70 @@ passport.use(new MicrosoftStrategy({
     callbackURL: process.env.NODE_ENV === 'production'
       ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
       : 'http://localhost:5000/api/auth/microsoft/callback',
-    scope: ['user.read', 'user.read.all'],
+    scope: ['email', 'offline_access', 'openid', 'profile'],
     tenant: process.env.MICROSOFT_TENANT_ID
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
+      console.log('Microsoft OAuth profile received:', {
+        id: profile.id,
+        email: profile.emails?.[0]?.value,
+        name: profile.displayName,
+        accessToken: accessToken ? 'present' : 'missing',
+        refreshToken: refreshToken ? 'present' : 'missing'
+      });
+
       // Check if user exists
       let user = await User.findOne({ 
         $or: [
           { microsoftId: profile.id },
-          { email: profile.emails[0].value }
+          { email: profile.emails?.[0]?.value }
         ]
       });
 
+      console.log('Existing user found:', !!user);
+
       if (!user) {
         // Create new user
-        user = await User.create({
-          email: profile.emails[0].value,
-          fullname: profile.displayName,
-          microsoftId: profile.id,
-          avatar: profile._json.photo,
-          type: 'user',
-          status: 'active',
-          emailVerified: true,
-          registrationCompleted: true,
-          createdAt: new Date(),
-          lastLogin: new Date()
-        });
-        console.log(`Created new user via Microsoft: ${user.email}`);
+        try {
+          user = new User({
+            email: profile.emails[0].value,
+            fullname: profile.displayName,
+            microsoftId: profile.id,
+            avatar: profile._json.photo,
+            type: 'user',
+            status: 'active',
+            emailVerified: true,
+            registrationCompleted: true,
+            createdAt: new Date(),
+            lastLogin: new Date()
+          });
+          await user.save();
+          console.log('New user created from Microsoft OAuth:', user.email);
+        } catch (createError) {
+          console.error('Error creating new user:', createError);
+          return done(createError);
+        }
       } else if (!user.microsoftId) {
         // Link Microsoft account to existing user
-        user.microsoftId = profile.id;
-        user.avatar = user.avatar || profile._json.photo;
-        user.lastLogin = new Date();
-        await user.save();
-        console.log(`Linked Microsoft account to existing user: ${user.email}`);
+        try {
+          user.microsoftId = profile.id;
+          user.emailVerified = true;
+          if (!user.avatar && profile._json.photo) {
+            user.avatar = profile._json.photo;
+          }
+          user.lastLogin = new Date();
+          await user.save();
+          console.log('Linked Microsoft account to existing user:', user.email);
+        } catch (updateError) {
+          console.error('Error updating existing user:', updateError);
+          return done(updateError);
+        }
       } else {
         // Update last login
         user.lastLogin = new Date();
         await user.save();
+        console.log('Existing user logged in via Microsoft:', user.email);
       }
 
       return done(null, user);

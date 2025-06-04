@@ -141,7 +141,9 @@ router.post('/login', authLimiter, async (req, res) => {
 // Google OAuth routes
 router.get('/google',
   (req, res, next) => {
+    console.log('Starting Google OAuth flow...');
     const { destination, client_origin } = req.query;
+    console.log('OAuth params:', { destination, client_origin });
     req.session.oauth = { destination, client_origin };
     next();
   },
@@ -151,10 +153,20 @@ router.get('/google',
 );
 
 router.get('/google/callback',
+  (req, res, next) => {
+    console.log('Google callback received');
+    console.log('Query params:', req.query);
+    console.log('Session:', req.session);
+    next();
+  },
   passport.authenticate('google', { session: false }),
   (req, res) => {
     try {
+      console.log('Google authentication successful');
+      console.log('User:', req.user);
+      
       const { destination = '/projects', client_origin } = req.session.oauth || {};
+      console.log('OAuth session data:', { destination, client_origin });
       
       // Generate token
       const token = jwt.sign(
@@ -170,15 +182,19 @@ router.get('/google/callback',
         { expiresIn: '7d' }
       );
 
+      console.log('Tokens generated successfully');
+
       // Clear oauth session data
       delete req.session.oauth;
 
       // Redirect with tokens
       const redirectUrl = `${client_origin}${destination}?token=${token}&refreshToken=${refreshToken}`;
+      console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Google callback error:', error);
-      res.redirect(`${client_origin}/login?error=auth_failed`);
+      console.error('Error stack:', error.stack);
+      res.redirect(`${client_origin || '/'}/login?error=auth_failed`);
     }
   }
 );
@@ -186,20 +202,33 @@ router.get('/google/callback',
 // Microsoft OAuth routes
 router.get('/microsoft',
   (req, res, next) => {
+    console.log('Starting Microsoft OAuth flow...');
     const { destination, client_origin } = req.query;
+    console.log('OAuth params:', { destination, client_origin });
     req.session.oauth = { destination, client_origin };
     next();
   },
   passport.authenticate('microsoft', {
-    scope: ['user.read', 'profile', 'email']
+    scope: ['openid', 'profile', 'email', 'User.Read', 'User.ReadBasic.All'],
+    prompt: 'select_account'
   })
 );
 
 router.get('/microsoft/callback',
+  (req, res, next) => {
+    console.log('Microsoft callback received');
+    console.log('Query params:', req.query);
+    console.log('Session:', req.session);
+    next();
+  },
   passport.authenticate('microsoft', { session: false }),
   (req, res) => {
     try {
+      console.log('Microsoft authentication successful');
+      console.log('User:', req.user);
+      
       const { destination = '/projects', client_origin } = req.session.oauth || {};
+      console.log('OAuth session data:', { destination, client_origin });
       
       // Generate token
       const token = jwt.sign(
@@ -215,15 +244,19 @@ router.get('/microsoft/callback',
         { expiresIn: '7d' }
       );
 
+      console.log('Tokens generated successfully');
+
       // Clear oauth session data
       delete req.session.oauth;
 
       // Redirect with tokens
       const redirectUrl = `${client_origin}${destination}?token=${token}&refreshToken=${refreshToken}`;
+      console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Microsoft callback error:', error);
-      res.redirect(`${client_origin}/login?error=auth_failed`);
+      console.error('Error stack:', error.stack);
+      res.redirect(`${client_origin || '/'}/login?error=auth_failed`);
     }
   }
 );

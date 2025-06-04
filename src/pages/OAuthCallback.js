@@ -17,11 +17,13 @@ const OAuthCallback = () => {
         setLoading(true);
         setError(null);
 
-        // Get token from URL params
+        // Get params from URL
         const token = searchParams.get('token');
         const refreshToken = searchParams.get('refreshToken');
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');
+        const state = searchParams.get('state');
+        const provider = searchParams.get('provider') || 'unknown';
 
         // Check for error in URL
         if (error || errorCode) {
@@ -36,18 +38,36 @@ const OAuthCallback = () => {
           throw new Error('Không tìm thấy token trong URL');
         }
 
-        // Get intended destination
-        const destination = searchParams.get('destination') || '/projects';
+        // Validate state to prevent CSRF
+        const savedState = sessionStorage.getItem('oauth_state');
+        if (state !== savedState) {
+          throw new Error('Invalid state parameter');
+        }
 
-        // Handle OAuth callback
-        const success = await handleOAuthCallback(token, refreshToken);
+        // Clear saved state
+        sessionStorage.removeItem('oauth_state');
+
+        // Get intended destination
+        let destination = searchParams.get('destination') || '/projects';
+
+        // Handle OAuth callback with provider info
+        const success = await handleOAuthCallback(token, refreshToken, provider);
         
         if (success) {
-          // Clear URL params before redirecting
+          // Add UTM parameters for tracking if needed
+          const utm = {
+            source: provider,
+            medium: 'oauth',
+            campaign: 'login'
+          };
+
+          // Clear URL params and redirect
           navigate(destination, { 
             replace: true,
             state: { 
               authenticated: true,
+              provider,
+              utm,
               timestamp: Date.now() 
             }
           });
