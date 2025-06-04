@@ -13,6 +13,7 @@ const MongoStore = require('connect-mongo');
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
 const projectRoutes = require('./routes/project');
+const authRoutes = require('./routes/auth');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -165,6 +166,7 @@ app.post('/api/auth/login', async (req, res) => {
 // Add routes
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/auth', authRoutes);
 
 // The "catch all" handler: for any request that doesn't
 // match one above, send back React's index.html file.

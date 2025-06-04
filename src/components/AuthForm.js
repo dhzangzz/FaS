@@ -168,31 +168,25 @@ const AuthForm = ({ type }) => {
           <span>hoặc</span>
         </div>
         <div className="auth-options">
-          <button 
-            onClick={handlePasskeyAuth} 
-            className="auth-option passkey"
-            disabled={isLoading}
-          >
+          <button onClick={handlePasskeyAuth} className="auth-option passkey">
             <span style={{display:'flex',alignItems:'center'}}>
-              <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10"/>
-                <path d="M12 15v2"/>
-                <path d="M8 7a4 4 0 018 0v4H8V7z"/>
+              <svg width="20" height="20" viewBox="0 0 24 24">
+                <path fill="currentColor" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12c5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12v4.7c0 4.54-2.77 8.62-7 10.19c-4.23-1.57-7-5.65-7-10.19v-4.7l7-3.12z"/>
               </svg>
             </span>
-            {isLogin ? 'Đăng nhập bằng Passkey' : 'Đăng ký Passkey'}
-          </button>
-          <button onClick={handleMicrosoftAuth} className="auth-option microsoft">
-            <span style={{display:'flex',alignItems:'center'}}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="2" width="9" height="9" fill="#F35325"/><rect x="13" y="2" width="9" height="9" fill="#81BC06"/><rect x="2" y="13" width="9" height="9" fill="#05A6F0"/><rect x="13" y="13" width="9" height="9" fill="#FFBA08"/></svg>
-            </span>
-            Đăng nhập với Microsoft
+            Đăng nhập bằng Passkey
           </button>
           <button onClick={handleGoogleAuth} className="auth-option google">
             <span style={{display:'flex',alignItems:'center'}}>
               <svg width="20" height="20" viewBox="0 0 24 24"><g><path fill="#4285F4" d="M21.805 10.023h-9.765v3.977h5.617c-.242 1.242-1.453 3.648-5.617 3.648-3.375 0-6.125-2.789-6.125-6.148 0-3.359 2.75-6.148 6.125-6.148 1.922 0 3.211.82 3.953 1.523l2.703-2.648c-1.703-1.57-3.898-2.523-6.656-2.523-5.523 0-10 4.477-10 10s4.477 10 10 10c5.742 0 9.547-4.016 9.547-9.664 0-.648-.07-1.148-.156-1.664z"/><path fill="#34A853" d="M3.545 7.545l3.273 2.402c.891-1.742 2.523-2.898 4.437-2.898 1.07 0 2.07.367 2.844 1.07l2.133-2.07c-1.297-1.203-2.953-1.949-4.977-1.949-3.828 0-6.953 3.125-6.953 6.953 0 1.102.242 2.148.672 3.07z"/><path fill="#FBBC05" d="M12 22c2.703 0 4.977-.891 6.617-2.422l-3.07-2.523c-.844.57-1.922.914-3.547.914-2.734 0-5.047-1.844-5.867-4.32l-3.242 2.5c1.672 3.32 5.203 5.851 9.109 5.851z"/><path fill="#EA4335" d="M21.805 10.023h-9.765v3.977h5.617c-.242 1.242-1.453 3.648-5.617 3.648-3.375 0-6.125-2.789-6.125-6.148 0-3.359 2.75-6.148 6.125-6.148 1.922 0 3.211.82 3.953 1.523l2.703-2.648c-1.703-1.57-3.898-2.523-6.656-2.523-5.523 0-10 4.477-10 10s4.477 10 10 10c5.742 0 9.547-4.016 9.547-9.664 0-.648-.07-1.148-.156-1.664z"/></g></svg>
             </span>
             Đăng nhập với Google
+          </button>
+          <button onClick={handleMicrosoftAuth} className="auth-option microsoft">
+            <span style={{display:'flex',alignItems:'center'}}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="2" width="9" height="9" fill="#F35325"/><rect x="13" y="2" width="9" height="9" fill="#81BC06"/><rect x="2" y="13" width="9" height="9" fill="#05A6F0"/><rect x="13" y="13" width="9" height="9" fill="#FFBA08"/></svg>
+            </span>
+            Đăng nhập với Microsoft
           </button>
         </div>
         {isLogin ? (

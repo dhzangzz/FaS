@@ -1,12 +1,14 @@
 const rateLimit = require('express-rate-limit');
 
-// Rate limiter cho đăng nhập/đăng ký
+// Giới hạn số lần đăng nhập/đăng ký
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: 5, // 5 lần thử
+  max: 5, // Giới hạn 5 lần thử trong 15 phút
   message: {
     error: 'Quá nhiều yêu cầu, vui lòng thử lại sau 15 phút'
-  }
+  },
+  standardHeaders: true,
+  legacyHeaders: false
 });
 
 // Rate limiter cho API chung

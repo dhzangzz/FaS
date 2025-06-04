@@ -19,6 +19,16 @@ const Credential = require('../models/Credential');
 const { logger } = require('../utils/logger');
 const crypto = require('crypto');
 const RefreshToken = require('../models/RefreshToken');
+const { authenticateToken } = require('../middleware/auth');
+const Authenticator = require('../models/Authenticator');
+const { 
+  webauthnConfig, 
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+  base64url
+} = require('../config/webauthn');
 
 // Middleware xác thực
 const authenticateToken = (req, res, next) => {
@@ -412,6 +422,178 @@ router.post('/credentials/:id/recovery', authenticateToken, async (req, res) => 
       credentialId: req.params.id
     });
     res.status(500).json({ error: 'Failed to add recovery option' });
+  }
+});
+
+// Đăng ký passkey mới
+router.post('/register/options', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+    }
+
+    // Lấy danh sách authenticator đã đăng ký
+    const authenticators = await Authenticator.find({ userId: user._id });
+    const excludeCredentials = authenticators.map(auth => ({
+      id: auth.credentialID,
+      type: 'public-key',
+      transports: auth.transports || [],
+    }));
+
+    const options = await generateRegistrationOptions({
+      rpName: webauthnConfig.rpName,
+      rpID: webauthnConfig.rpID,
+      userID: user._id.toString(),
+      userName: user.email,
+      userDisplayName: user.fullname || user.email,
+      excludeCredentials,
+      authenticatorSelection: webauthnConfig.authenticatorSelection,
+      supportedAlgorithmIDs: webauthnConfig.supportedAlgorithmIDs,
+      timeout: webauthnConfig.timeout,
+    });
+
+    // Lưu challenge để verify sau này
+    req.session.challenge = options.challenge;
+
+    res.json(options);
+  } catch (error) {
+    console.error('Registration options error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Xác minh đăng ký passkey
+router.post('/register/verify', authenticateToken, async (req, res) => {
+  const { attestationResponse } = req.body;
+
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+    }
+
+    const expectedChallenge = req.session.challenge;
+    const verification = await verifyRegistrationResponse({
+      response: attestationResponse,
+      expectedChallenge: `${expectedChallenge}`,
+      expectedOrigin: webauthnConfig.origin,
+      expectedRPID: webauthnConfig.rpID,
+      requireUserVerification: true,
+    });
+
+    const { verified, registrationInfo } = verification;
+    if (!verified) {
+      return res.status(400).json({ error: 'Verification failed' });
+    }
+
+    const {
+      credentialPublicKey,
+      credentialID,
+      counter,
+      credentialDeviceType,
+      credentialBackedUp,
+    } = registrationInfo;
+
+    // Lưu thông tin authenticator
+    const newAuthenticator = new Authenticator({
+      userId: user._id,
+      credentialID: Buffer.from(credentialID),
+      credentialPublicKey: Buffer.from(credentialPublicKey),
+      counter,
+      credentialDeviceType,
+      credentialBackedUp,
+      transports: attestationResponse.response.transports || [],
+    });
+
+    await newAuthenticator.save();
+    delete req.session.challenge;
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Registration verification error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Lấy options cho đăng nhập
+router.post('/login/options', async (req, res) => {
+  try {
+    const options = await generateAuthenticationOptions({
+      rpID: webauthnConfig.rpID,
+      allowCredentials: [],
+      userVerification: 'required',
+      timeout: webauthnConfig.timeout,
+    });
+
+    // Lưu challenge để verify sau này
+    req.session.challenge = options.challenge;
+
+    res.json(options);
+  } catch (error) {
+    console.error('Authentication options error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Xác minh đăng nhập
+router.post('/login/verify', async (req, res) => {
+  const { assertionResponse } = req.body;
+
+  try {
+    const authenticator = await Authenticator.findOne({
+      credentialID: Buffer.from(
+        base64url.toBuffer(assertionResponse.id)
+      ),
+    });
+
+    if (!authenticator) {
+      return res.status(400).json({ error: 'Authenticator not found' });
+    }
+
+    const user = await User.findById(authenticator.userId);
+    if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+    }
+
+    const expectedChallenge = req.session.challenge;
+    const verification = await verifyAuthenticationResponse({
+      response: assertionResponse,
+      expectedChallenge: `${expectedChallenge}`,
+      expectedOrigin: webauthnConfig.origin,
+      expectedRPID: webauthnConfig.rpID,
+      authenticator: {
+        credentialID: authenticator.credentialID,
+        credentialPublicKey: authenticator.credentialPublicKey,
+        counter: authenticator.counter,
+      },
+      requireUserVerification: true,
+    });
+
+    const { verified, authenticationInfo } = verification;
+    if (!verified) {
+      return res.status(400).json({ error: 'Verification failed' });
+    }
+
+    // Cập nhật counter
+    authenticator.counter = authenticationInfo.newCounter;
+    await authenticator.save();
+
+    // Tạo session cho user
+    req.session.userId = user._id;
+    delete req.session.challenge;
+
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        email: user.email,
+        fullname: user.fullname,
+      },
+    });
+  } catch (error) {
+    console.error('Authentication verification error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 

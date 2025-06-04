@@ -25,4 +25,26 @@
 
 .webauthn-button.success {
   background-color: #4CAF50;
+}
+
+.auth-option.passkey {
+  border-color: #4a90e2;
+  color: #4a90e2;
+  background: rgba(74, 144, 226, 0.1);
+  transition: all 0.2s ease;
+}
+
+.auth-option.passkey:hover {
+  background: #4a90e2;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.auth-option.passkey:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-option.passkey svg {
+  margin-right: 8px;
 } 

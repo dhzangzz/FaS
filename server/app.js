@@ -51,10 +51,12 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       connectSrc: ["'self'", 'https://fas-l450.onrender.com', 'https://accounts.google.com', 'https://login.microsoftonline.com'],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com', 'https://apis.google.com'],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", 'data:', 'https:'],
-      fontSrc: ["'self'", 'https:', 'data:']
+      imgSrc: ["'self'", 'data:', 'https:', 'https://accounts.google.com'],
+      fontSrc: ["'self'", 'https:', 'data:'],
+      frameSrc: ["'self'", 'https://accounts.google.com'],
+      webauthnSrc: ["'self'"]
     }
   }
 }));
