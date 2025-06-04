@@ -1,11 +1,12 @@
 const express = require('express');
 const passport = require('passport');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const router = express.Router();
 const User = require('../models/User');
 const RefreshToken = require('../models/RefreshToken');
 const { authLimiter } = require('../middleware/rateLimiter');
-const authenticateToken = require('../middleware/auth');
+const { authenticateToken } = require('../middleware/auth');
 
 // Middleware to check if user is authenticated
 const isAuthenticated = (req, res, next) => {
@@ -24,7 +25,7 @@ const isAuthenticated = (req, res, next) => {
 };
 
 // Get current user info
-router.get('/me', isAuthenticated, async (req, res) => {
+router.get('/me', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select('-password');
     if (!user) {
@@ -284,6 +285,9 @@ router.post('/logout', async (req, res) => {
 router.post('/logout-all', authenticateToken, async (req, res) => {
   try {
     await RefreshToken.revokeAllUserTokens(req.user.userId);
+    if (req.session) {
+      req.session.destroy();
+    }
     res.json({ message: 'Đã đăng xuất tất cả thiết bị' });
   } catch (error) {
     console.error('Logout all error:', error);

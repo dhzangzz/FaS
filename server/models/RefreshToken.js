@@ -30,6 +30,10 @@ const refreshTokenSchema = new mongoose.Schema({
   deviceInfo: {
     userAgent: String,
     ip: String
+  },
+  isRevoked: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -53,10 +57,10 @@ refreshTokenSchema.methods.revoke = function(replacedByToken = null) {
 };
 
 // Thu hồi tất cả token của user
-refreshTokenSchema.statics.revokeAllUserTokens = function(userId) {
+refreshTokenSchema.statics.revokeAllUserTokens = async function(userId) {
   return this.updateMany(
-    { user: userId, revokedAt: null },
-    { revokedAt: new Date() }
+    { user: userId, isRevoked: false },
+    { isRevoked: true }
   );
 };
 
