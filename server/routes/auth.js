@@ -160,27 +160,27 @@ router.get('/google/callback',
     next();
   },
   passport.authenticate('google', { session: false }),
-  (req, res) => {
+  async (req, res) => {
     try {
       console.log('Google authentication successful');
       console.log('User:', req.user);
       
-      const { destination = '/projects', client_origin } = req.session.oauth || {};
+      const { destination = '/projects' } = req.session.oauth || {};
+      const client_origin = process.env.NODE_ENV === 'production'
+        ? 'https://fas-l450.onrender.com'
+        : 'http://localhost:3000';
+      
       console.log('OAuth session data:', { destination, client_origin });
       
-      // Generate token
-      const token = jwt.sign(
+      // Generate access token
+      const accessToken = jwt.sign(
         { userId: req.user._id, email: req.user.email },
         process.env.JWT_SECRET,
-        { expiresIn: '24h' }
+        { expiresIn: '1h' }
       );
 
       // Generate refresh token
-      const refreshToken = jwt.sign(
-        { userId: req.user._id },
-        process.env.REFRESH_TOKEN_SECRET,
-        { expiresIn: '7d' }
-      );
+      const refreshToken = await generateRefreshToken(req.user, req);
 
       console.log('Tokens generated successfully');
 
@@ -188,13 +188,16 @@ router.get('/google/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${client_origin}${destination}?token=${token}&refreshToken=${refreshToken}`;
+      const redirectUrl = `${client_origin}${destination}?accessToken=${accessToken}&refreshToken=${refreshToken}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Google callback error:', error);
       console.error('Error stack:', error.stack);
-      res.redirect(`${client_origin || '/'}/login?error=auth_failed`);
+      const client_origin = process.env.NODE_ENV === 'production'
+        ? 'https://fas-l450.onrender.com'
+        : 'http://localhost:3000';
+      res.redirect(`${client_origin}/login?error=auth_failed`);
     }
   }
 );
