@@ -47,10 +47,8 @@ passport.use(new GoogleStrategy({
     try {
       console.log('Google OAuth callback received:', { 
         id: profile.id,
-        email: profile.emails[0].value,
-        name: profile.displayName,
-        accessToken: accessToken ? 'present' : 'missing',
-        refreshToken: refreshToken ? 'present' : 'missing'
+        email: profile.emails?.[0]?.value,
+        name: profile.displayName
       });
 
       // Find or create user
@@ -61,11 +59,18 @@ passport.use(new GoogleStrategy({
         ]
       });
 
-      console.log('Existing user found:', !!user);
+      console.log('Existing user found:', user ? 'yes' : 'no');
 
       if (!user) {
         // Create new user
         try {
+          console.log('Creating new user with data:', {
+            email: profile.emails[0].value,
+            fullname: profile.displayName,
+            googleId: profile.id,
+            hasAvatar: !!profile.photos?.[0]?.value
+          });
+
           user = new User({
             email: profile.emails[0].value,
             fullname: profile.displayName,
@@ -75,31 +80,80 @@ passport.use(new GoogleStrategy({
             type: 'user',
             status: 'active'
           });
-          await user.save();
-          console.log('New user created from Google OAuth:', user.email);
+
+          console.log('About to save new user...');
+          try {
+            await user.save();
+            console.log('New user saved successfully:', user.email);
+          } catch (saveError) {
+            if (saveError.code === 11000) {
+              // Duplicate key error - try to find the user again
+              console.log('Duplicate key error - trying to find existing user...');
+              user = await User.findOne({ email: profile.emails[0].value });
+              if (user) {
+                console.log('Found existing user after duplicate key error');
+                // Update Google info if needed
+                if (!user.googleId) {
+                  user.googleId = profile.id;
+                  user.emailVerified = true;
+                  if (!user.avatar && profile.photos[0]?.value) {
+                    user.avatar = profile.photos[0].value;
+                  }
+                  await user.save();
+                  console.log('Updated existing user with Google info');
+                }
+              } else {
+                console.error('Could not find user after duplicate key error');
+                throw saveError;
+              }
+            } else {
+              throw saveError;
+            }
+          }
         } catch (createError) {
-          console.error('Error creating new user:', createError);
+          console.error('Error creating new user:', {
+            error: createError.message,
+            code: createError.code,
+            stack: createError.stack
+          });
           return done(createError);
         }
       } else if (!user.googleId) {
         // Link Google account to existing user
         try {
+          console.log('Updating existing user with Google info:', user.email);
           user.googleId = profile.id;
           user.emailVerified = true;
           if (!user.avatar && profile.photos[0]?.value) {
             user.avatar = profile.photos[0].value;
           }
+
+          console.log('About to save updated user...');
           await user.save();
-          console.log('Linked Google account to existing user:', user.email);
+          console.log('User updated successfully:', user.email);
         } catch (updateError) {
-          console.error('Error updating existing user:', updateError);
+          console.error('Error updating existing user:', {
+            error: updateError.message,
+            code: updateError.code,
+            stack: updateError.stack
+          });
           return done(updateError);
         }
       }
 
+      if (!user) {
+        console.error('User object is null after operations');
+        return done(new Error('Failed to create or update user'));
+      }
+
+      console.log('Authentication successful for user:', user.email);
       return done(null, user);
     } catch (error) {
-      console.error('Google strategy error:', error);
+      console.error('Google strategy error:', {
+        error: error.message,
+        code: error.code,
+        stack: error.stack
+      });
       return done(error);
     }
   }
@@ -120,9 +174,7 @@ passport.use(new MicrosoftStrategy({
       console.log('Microsoft OAuth profile received:', {
         id: profile.id,
         email: profile.emails?.[0]?.value,
-        name: profile.displayName,
-        accessToken: accessToken ? 'present' : 'missing',
-        refreshToken: refreshToken ? 'present' : 'missing'
+        name: profile.displayName
       });
 
       // Check if user exists
@@ -133,16 +185,23 @@ passport.use(new MicrosoftStrategy({
         ]
       });
 
-      console.log('Existing user found:', !!user);
+      console.log('Existing user found:', user ? 'yes' : 'no');
 
       if (!user) {
         // Create new user
         try {
+          console.log('Creating new user with data:', {
+            email: profile.emails[0].value,
+            fullname: profile.displayName,
+            microsoftId: profile.id,
+            hasAvatar: !!profile._json?.photo
+          });
+
           user = new User({
             email: profile.emails[0].value,
             fullname: profile.displayName,
             microsoftId: profile.id,
-            avatar: profile._json.photo,
+            avatar: profile._json?.photo,
             type: 'user',
             status: 'active',
             emailVerified: true,
@@ -150,38 +209,98 @@ passport.use(new MicrosoftStrategy({
             createdAt: new Date(),
             lastLogin: new Date()
           });
-          await user.save();
-          console.log('New user created from Microsoft OAuth:', user.email);
+
+          console.log('About to save new user...');
+          try {
+            await user.save();
+            console.log('New user saved successfully:', user.email);
+          } catch (saveError) {
+            if (saveError.code === 11000) {
+              // Duplicate key error - try to find the user again
+              console.log('Duplicate key error - trying to find existing user...');
+              user = await User.findOne({ email: profile.emails[0].value });
+              if (user) {
+                console.log('Found existing user after duplicate key error');
+                // Update Microsoft info if needed
+                if (!user.microsoftId) {
+                  user.microsoftId = profile.id;
+                  user.emailVerified = true;
+                  if (!user.avatar && profile._json?.photo) {
+                    user.avatar = profile._json.photo;
+                  }
+                  user.lastLogin = new Date();
+                  await user.save();
+                  console.log('Updated existing user with Microsoft info');
+                }
+              } else {
+                console.error('Could not find user after duplicate key error');
+                throw saveError;
+              }
+            } else {
+              throw saveError;
+            }
+          }
         } catch (createError) {
-          console.error('Error creating new user:', createError);
+          console.error('Error creating new user:', {
+            error: createError.message,
+            code: createError.code,
+            stack: createError.stack
+          });
           return done(createError);
         }
       } else if (!user.microsoftId) {
         // Link Microsoft account to existing user
         try {
+          console.log('Updating existing user with Microsoft info:', user.email);
           user.microsoftId = profile.id;
           user.emailVerified = true;
-          if (!user.avatar && profile._json.photo) {
+          if (!user.avatar && profile._json?.photo) {
             user.avatar = profile._json.photo;
           }
           user.lastLogin = new Date();
+
+          console.log('About to save updated user...');
           await user.save();
-          console.log('Linked Microsoft account to existing user:', user.email);
+          console.log('User updated successfully:', user.email);
         } catch (updateError) {
-          console.error('Error updating existing user:', updateError);
+          console.error('Error updating existing user:', {
+            error: updateError.message,
+            code: updateError.code,
+            stack: updateError.stack
+          });
           return done(updateError);
         }
       } else {
         // Update last login
-        user.lastLogin = new Date();
-        await user.save();
-        console.log('Existing user logged in via Microsoft:', user.email);
+        try {
+          console.log('Updating last login for user:', user.email);
+          user.lastLogin = new Date();
+          await user.save();
+          console.log('Last login updated successfully');
+        } catch (updateError) {
+          console.error('Error updating last login:', {
+            error: updateError.message,
+            code: updateError.code,
+            stack: updateError.stack
+          });
+          return done(updateError);
+        }
       }
 
+      if (!user) {
+        console.error('User object is null after operations');
+        return done(new Error('Failed to create or update user'));
+      }
+
+      console.log('Authentication successful for user:', user.email);
       return done(null, user);
     } catch (error) {
-      console.error('Microsoft OAuth error:', error);
-      return done(error, null);
+      console.error('Microsoft OAuth error:', {
+        error: error.message,
+        code: error.code,
+        stack: error.stack
+      });
+      return done(error);
     }
   }
 ));

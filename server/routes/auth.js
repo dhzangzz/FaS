@@ -63,19 +63,53 @@ router.post('/register', authLimiter, async (req, res) => {
   try {
     const { email, password, fullname } = req.body;
 
+    if (!email || !password || !fullname) {
+      return res.status(400).json({ error: 'Vui lòng điền đầy đủ thông tin' });
+    }
+
     // Kiểm tra email đã tồn tại
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ 
+      $or: [
+        { email },
+        { googleId: { $exists: true } },
+        { microsoftId: { $exists: true } }
+      ]
+    });
+    
     if (existingUser) {
-      return res.status(400).json({ error: 'Email đã được sử dụng' });
+      if (existingUser.email === email) {
+        return res.status(400).json({ error: 'Email đã được sử dụng' });
+      }
+      return res.status(400).json({ error: 'Tài khoản đã tồn tại với phương thức đăng nhập khác' });
     }
 
     // Tạo user mới
-    const user = new User({ email, password, fullname });
-    await user.save();
+    const user = new User({ 
+      email, 
+      password,
+      fullname,
+      type: 'user',
+      status: 'active',
+      emailVerified: false,
+      registrationCompleted: true,
+      createdAt: new Date(),
+      lastLogin: new Date()
+    });
+
+    try {
+      await user.save();
+      console.log('User saved successfully:', user.email);
+    } catch (validationError) {
+      console.error('Validation error:', validationError);
+      if (validationError.code === 11000) {
+        return res.status(400).json({ error: 'Email đã được sử dụng' });
+      }
+      return res.status(400).json({ error: validationError.message });
+    }
 
     // Tạo tokens
     const accessToken = jwt.sign(
-      { userId: user._id },
+      { userId: user._id, email: user.email },
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );
@@ -88,7 +122,10 @@ router.post('/register', authLimiter, async (req, res) => {
       user: {
         id: user._id,
         email: user.email,
-        fullname: user.fullname
+        fullname: user.fullname,
+        status: user.status,
+        type: user.type,
+        emailVerified: user.emailVerified
       }
     });
   } catch (error) {
@@ -102,10 +139,22 @@ router.post('/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Vui lòng điền đầy đủ thông tin' });
+    }
+
     // Tìm user
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng' });
+    }
+
+    // Kiểm tra nếu user đăng ký bằng OAuth
+    if (!user.password && (user.googleId || user.microsoftId)) {
+      return res.status(400).json({ 
+        error: 'Tài khoản này sử dụng đăng nhập bằng Google/Microsoft',
+        authMethod: user.googleId ? 'google' : 'microsoft'
+      });
     }
 
     // Kiểm tra mật khẩu
@@ -113,6 +162,10 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!isValid) {
       return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng' });
     }
+
+    // Cập nhật lastLogin
+    user.lastLogin = new Date();
+    await user.save();
 
     // Tạo tokens
     const accessToken = jwt.sign(
@@ -129,7 +182,8 @@ router.post('/login', authLimiter, async (req, res) => {
       user: {
         id: user._id,
         email: user.email,
-        fullname: user.fullname
+        fullname: user.fullname,
+        status: user.status
       }
     });
   } catch (error) {
@@ -165,13 +219,18 @@ router.get('/google/callback',
       console.log('Google authentication successful');
       console.log('User:', req.user);
       
-      const { destination = '/projects' } = req.session.oauth || {};
-      const client_origin = process.env.NODE_ENV === 'production'
+      const { destination = '/projects', client_origin } = req.session.oauth || {};
+      const defaultClientOrigin = client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
-        : 'http://localhost:3000';
+        : 'http://localhost:3000');
       
-      console.log('OAuth session data:', { destination, client_origin });
+      console.log('OAuth session data:', { destination, client_origin: defaultClientOrigin });
       
+      if (!req.user) {
+        console.error('No user data after Google authentication');
+        return res.redirect(`${defaultClientOrigin}/login?error=no_user_data`);
+      }
+
       // Generate access token
       const accessToken = jwt.sign(
         { userId: req.user._id, email: req.user.email },
@@ -188,16 +247,16 @@ router.get('/google/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${client_origin}${destination}?accessToken=${accessToken}&refreshToken=${refreshToken}`;
+      const redirectUrl = `${defaultClientOrigin}${destination}?accessToken=${accessToken}&refreshToken=${refreshToken}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Google callback error:', error);
       console.error('Error stack:', error.stack);
-      const client_origin = process.env.NODE_ENV === 'production'
+      const defaultClientOrigin = req.session.oauth?.client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
-        : 'http://localhost:3000';
-      res.redirect(`${client_origin}/login?error=auth_failed`);
+        : 'http://localhost:3000');
+      res.redirect(`${defaultClientOrigin}/login?error=auth_failed`);
     }
   }
 );
@@ -225,27 +284,32 @@ router.get('/microsoft/callback',
     next();
   },
   passport.authenticate('microsoft', { session: false }),
-  (req, res) => {
+  async (req, res) => {
     try {
       console.log('Microsoft authentication successful');
       console.log('User:', req.user);
       
       const { destination = '/projects', client_origin } = req.session.oauth || {};
-      console.log('OAuth session data:', { destination, client_origin });
+      const defaultClientOrigin = client_origin || (process.env.NODE_ENV === 'production'
+        ? 'https://fas-l450.onrender.com'
+        : 'http://localhost:3000');
       
-      // Generate token
-      const token = jwt.sign(
+      console.log('OAuth session data:', { destination, client_origin: defaultClientOrigin });
+      
+      if (!req.user) {
+        console.error('No user data after Microsoft authentication');
+        return res.redirect(`${defaultClientOrigin}/login?error=no_user_data`);
+      }
+
+      // Generate access token
+      const accessToken = jwt.sign(
         { userId: req.user._id, email: req.user.email },
         process.env.JWT_SECRET,
-        { expiresIn: '24h' }
+        { expiresIn: '1h' }
       );
 
       // Generate refresh token
-      const refreshToken = jwt.sign(
-        { userId: req.user._id },
-        process.env.REFRESH_TOKEN_SECRET,
-        { expiresIn: '7d' }
-      );
+      const refreshToken = await generateRefreshToken(req.user, req);
 
       console.log('Tokens generated successfully');
 
@@ -253,13 +317,16 @@ router.get('/microsoft/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${client_origin}${destination}?token=${token}&refreshToken=${refreshToken}`;
+      const redirectUrl = `${defaultClientOrigin}${destination}?accessToken=${accessToken}&refreshToken=${refreshToken}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Microsoft callback error:', error);
       console.error('Error stack:', error.stack);
-      res.redirect(`${client_origin || '/'}/login?error=auth_failed`);
+      const defaultClientOrigin = req.session.oauth?.client_origin || (process.env.NODE_ENV === 'production'
+        ? 'https://fas-l450.onrender.com'
+        : 'http://localhost:3000');
+      res.redirect(`${defaultClientOrigin}/login?error=auth_failed`);
     }
   }
 );
@@ -272,30 +339,45 @@ router.post('/refresh-token', async (req, res) => {
   }
 
   try {
-    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
-    const user = await User.findById(decoded.userId).select('-password');
-    
+    // Kiểm tra refresh token trong database
+    const existingToken = await RefreshToken.findOne({ 
+      token: refreshToken,
+      expiresAt: { $gt: new Date() },
+      revokedAt: null
+    }).populate('user');
+
+    if (!existingToken) {
+      return res.status(401).json({ error: 'Invalid or expired refresh token' });
+    }
+
+    const user = existingToken.user;
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Generate new access token
-    const newToken = jwt.sign(
+    // Thu hồi token cũ
+    existingToken.revokedAt = new Date();
+    await existingToken.save();
+
+    // Tạo token mới
+    const accessToken = jwt.sign(
       { userId: user._id, email: user.email },
       process.env.JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: '1h' }
     );
 
-    // Generate new refresh token
-    const newRefreshToken = jwt.sign(
-      { userId: user._id },
-      process.env.REFRESH_TOKEN_SECRET,
-      { expiresIn: '7d' }
-    );
+    // Tạo refresh token mới
+    const newRefreshToken = await generateRefreshToken(user, req);
 
     res.json({
-      accessToken: newToken,
-      refreshToken: newRefreshToken
+      accessToken,
+      refreshToken: newRefreshToken,
+      user: {
+        id: user._id,
+        email: user.email,
+        fullname: user.fullname,
+        status: user.status
+      }
     });
   } catch (error) {
     console.error('Refresh token error:', error);
@@ -306,14 +388,30 @@ router.post('/refresh-token', async (req, res) => {
 // Đăng xuất
 router.post('/logout', async (req, res) => {
   try {
-    // Clear session if exists
-    if (req.session) {
-      req.session.destroy();
+    const { refreshToken } = req.body;
+    
+    // Thu hồi refresh token nếu có
+    if (refreshToken) {
+      await RefreshToken.findOneAndUpdate(
+        { token: refreshToken },
+        { revokedAt: new Date() }
+      );
+      console.log('Refresh token revoked:', refreshToken);
     }
+
+    // Xóa session
+    if (req.session) {
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Error destroying session:', err);
+        }
+      });
+    }
+
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout error:', error);
-    res.status(500).json({ error: 'Logout failed' });
+    res.status(500).json({ error: 'Error during logout' });
   }
 });
 

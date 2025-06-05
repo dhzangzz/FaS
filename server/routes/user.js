@@ -21,31 +21,64 @@ router.get('/profile', auth, async (req, res) => {
 // Update user profile
 router.put('/profile', auth, async (req, res) => {
   try {
-    const { fullname, email } = req.body;
+    const { fullname, email, currentPassword, newPassword } = req.body;
     
     // Validate input
     if (!fullname || !email) {
-      return res.status(400).json({ message: 'Please provide all required fields' });
+      return res.status(400).json({ message: 'Vui lòng điền đầy đủ thông tin' });
     }
 
-    // Check if email is already taken by another user
-    const existingUser = await User.findOne({ email, _id: { $ne: req.user.id } });
-    if (existingUser) {
-      return res.status(400).json({ message: 'Email is already taken' });
-    }
-
-    // Update user
-    const user = await User.findByIdAndUpdate(
-      req.user.id,
-      { fullname, email },
-      { new: true }
-    ).select('-password');
-
-    if (!user) {
+    // Lấy thông tin user hiện tại
+    const currentUser = await User.findById(req.user.id);
+    if (!currentUser) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    res.json(user);
+    // Check if email is already taken by another user
+    const existingUser = await User.findOne({ 
+      email, 
+      _id: { $ne: req.user.id }
+    });
+    if (existingUser) {
+      return res.status(400).json({ message: 'Email đã được sử dụng' });
+    }
+
+    // Xử lý thay đổi mật khẩu
+    if (newPassword) {
+      // Nếu là tài khoản OAuth, không cho phép đặt mật khẩu
+      if (currentUser.googleId || currentUser.microsoftId) {
+        return res.status(400).json({ 
+          message: 'Không thể đặt mật khẩu cho tài khoản đăng nhập bằng Google/Microsoft' 
+        });
+      }
+
+      // Nếu là tài khoản thường, yêu cầu mật khẩu hiện tại
+      if (!currentPassword) {
+        return res.status(400).json({ message: 'Vui lòng nhập mật khẩu hiện tại' });
+      }
+
+      const isValidPassword = await currentUser.comparePassword(currentPassword);
+      if (!isValidPassword) {
+        return res.status(400).json({ message: 'Mật khẩu hiện tại không đúng' });
+      }
+
+      currentUser.password = newPassword;
+    }
+
+    // Cập nhật thông tin
+    currentUser.fullname = fullname;
+    currentUser.email = email;
+
+    try {
+      await currentUser.save();
+    } catch (validationError) {
+      console.error('Validation error:', validationError);
+      return res.status(400).json({ message: validationError.message });
+    }
+
+    // Trả về user đã cập nhật (không bao gồm password)
+    const updatedUser = await User.findById(req.user.id).select('-password');
+    res.json(updatedUser);
   } catch (error) {
     console.error('Error updating user profile:', error);
     res.status(500).json({ message: 'Server error' });

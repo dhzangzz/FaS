@@ -11,8 +11,21 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: function() {
-      return !this.googleId && !this.microsoftId && !this.hasPasskey;
+    validate: {
+      validator: function(password) {
+        // Nếu là tài khoản OAuth hoặc passkey, không yêu cầu password
+        if (this.googleId || this.microsoftId || this.hasPasskey) {
+          return true;
+        }
+        // Nếu là tài khoản thường, yêu cầu password và kiểm tra độ dài
+        return password && password.length >= 6;
+      },
+      message: props => {
+        if (!props.value) {
+          return 'Password is required for regular accounts';
+        }
+        return 'Password must be at least 6 characters long';
+      }
     }
   },
   fullname: {
@@ -21,11 +34,13 @@ const userSchema = new mongoose.Schema({
   },
   googleId: {
     type: String,
-    sparse: true
+    sparse: true,
+    index: true
   },
   microsoftId: {
     type: String,
-    sparse: true
+    sparse: true,
+    index: true
   },
   avatar: {
     type: String
@@ -76,15 +91,24 @@ const userSchema = new mongoose.Schema({
 
 // Hash password before saving
 userSchema.pre('save', async function(next) {
-  if (this.isModified('password')) {
-    this.password = await bcrypt.hash(this.password, 10);
+  if (this.isModified('password') && this.password) {
+    try {
+      this.password = await bcrypt.hash(this.password, 10);
+    } catch (error) {
+      return next(error);
+    }
   }
   next();
 });
 
 // Compare password method
 userSchema.methods.comparePassword = async function(candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
+  if (!this.password) return false;
+  try {
+    return await bcrypt.compare(candidatePassword, this.password);
+  } catch (error) {
+    return false;
+  }
 };
 
 const User = mongoose.model('User', userSchema);
