@@ -22,7 +22,6 @@ const OAuthCallback = () => {
         const refreshToken = searchParams.get('refreshToken');
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');
-        const state = searchParams.get('state');
         const provider = searchParams.get('provider') || 'unknown';
 
         // Check for error in URL
@@ -38,39 +37,21 @@ const OAuthCallback = () => {
           throw new Error('Không tìm thấy token trong URL');
         }
 
-        // Validate state to prevent CSRF
-        const savedState = sessionStorage.getItem('oauth_state');
-        if (state !== savedState) {
-          throw new Error('Invalid state parameter');
-        }
-
-        // Clear saved state
-        sessionStorage.removeItem('oauth_state');
-
-        // Get intended destination
-        let destination = searchParams.get('destination') || '/projects';
-
         // Handle OAuth callback with provider info
         const success = await handleOAuthCallback(token, refreshToken, provider);
         
         if (success) {
-          // Add UTM parameters for tracking if needed
-          const utm = {
-            source: provider,
-            medium: 'oauth',
-            campaign: 'login'
-          };
+          // Get destination from URL or default to /projects
+          const destination = searchParams.get('destination') || '/projects';
+          
+          // Remove tokens from URL for security
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('accessToken');
+          cleanUrl.searchParams.delete('refreshToken');
+          window.history.replaceState({}, '', cleanUrl);
 
-          // Clear URL params and redirect
-          navigate(destination, { 
-            replace: true,
-            state: { 
-              authenticated: true,
-              provider,
-              utm,
-              timestamp: Date.now() 
-            }
-          });
+          // Navigate to destination
+          navigate(destination, { replace: true });
         } else {
           throw new Error('Đăng nhập không thành công');
         }
@@ -83,8 +64,7 @@ const OAuthCallback = () => {
           navigate('/login', { 
             replace: true,
             state: { 
-              error: error.message || 'Đăng nhập thất bại, vui lòng thử lại',
-              from: location.state?.from || '/projects'
+              error: error.message || 'Đăng nhập thất bại, vui lòng thử lại'
             } 
           });
         }, 3000);
@@ -94,7 +74,7 @@ const OAuthCallback = () => {
     };
 
     // Only process if we have URL params
-    if (location.search || location.hash) {
+    if (location.search) {
       handleCallback();
     } else {
       // No params, redirect to login

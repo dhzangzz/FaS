@@ -224,23 +224,25 @@ export const AuthProvider = ({ children }) => {
         throw new Error('No token provided');
       }
 
+      // Set tokens in localStorage
       localStorage.setItem('token', token);
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
       }
 
-      // Lưu thông tin provider để tracking nếu cần
-      if (provider) {
-        localStorage.setItem('auth_provider', provider);
+      // Set default authorization header
+      api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+      // Fetch user data
+      const success = await fetchUserData();
+      if (!success) {
+        throw new Error('Failed to fetch user data');
       }
 
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      await fetchUserData();
-      setError(null);
       return true;
     } catch (error) {
       console.error('OAuth callback error:', error);
-      setError(error.message || 'Authentication failed');
+      // Clean up on error
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       delete api.defaults.headers.common['Authorization'];

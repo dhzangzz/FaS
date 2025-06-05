@@ -29,7 +29,9 @@ const Login = () => {
       const result = await login(email, password);
       if (result.success) {
         setSuccess('Đăng nhập thành công!');
-        navigate('/projects');
+        // Get redirect path from location state or default to /projects
+        const redirectPath = location?.state?.from?.pathname || '/projects';
+        navigate(redirectPath);
       } else {
         setError(result.error || 'Đăng nhập thất bại');
       }
@@ -53,7 +55,9 @@ const Login = () => {
       
       if (result.success) {
         setSuccess('Đăng nhập thành công!');
-        navigate('/projects');
+        // Get redirect path from location state or default to /projects
+        const redirectPath = location?.state?.from?.pathname || '/projects';
+        navigate(redirectPath);
       } else {
         setError(result.error || 'Xác thực thất bại');
       }
