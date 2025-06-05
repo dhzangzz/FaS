@@ -18,7 +18,7 @@ const OAuthCallback = () => {
         setError(null);
 
         // Get params from URL
-        const token = searchParams.get('token');
+        const token = searchParams.get('accessToken');
         const refreshToken = searchParams.get('refreshToken');
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');

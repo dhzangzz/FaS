@@ -218,7 +218,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const handleOAuthCallback = async (token, refreshToken) => {
+  const handleOAuthCallback = async (token, refreshToken, provider) => {
     try {
       if (!token) {
         throw new Error('No token provided');
@@ -227,6 +227,11 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('token', token);
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
+      }
+
+      // Lưu thông tin provider để tracking nếu cần
+      if (provider) {
+        localStorage.setItem('auth_provider', provider);
       }
 
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
