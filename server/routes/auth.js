@@ -202,7 +202,13 @@ router.get('/google',
     next();
   },
   passport.authenticate('google', {
-    scope: ['profile', 'email']
+    scope: [
+      'https://www.googleapis.com/auth/userinfo.email',
+      'https://www.googleapis.com/auth/userinfo.profile',
+      'openid'
+    ],
+    prompt: 'select_account',
+    access_type: 'offline'
   })
 );
 

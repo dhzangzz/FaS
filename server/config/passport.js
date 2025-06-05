@@ -45,11 +45,24 @@ passport.use(new GoogleStrategy({
   },
   async (accessToken, refreshToken, profile, done) => {
     try {
-      console.log('Google OAuth callback received:', { 
+      console.log('Google OAuth profile received:', {
         id: profile.id,
         email: profile.emails?.[0]?.value,
-        name: profile.displayName
+        name: profile.displayName,
+        photos: profile.photos,
+        provider: profile.provider,
+        _json: profile._json
       });
+
+      if (!profile.emails?.[0]?.value) {
+        console.error('No email found in Google profile');
+        return done(new Error('Email is required'));
+      }
+
+      if (!profile.displayName) {
+        console.error('No display name found in Google profile');
+        return done(new Error('Display name is required'));
+      }
 
       // Find or create user
       let user = await User.findOne({ 
@@ -59,7 +72,12 @@ passport.use(new GoogleStrategy({
         ]
       });
 
-      console.log('Existing user found:', user ? 'yes' : 'no');
+      console.log('Existing user found:', user ? {
+        id: user._id,
+        email: user.email,
+        googleId: user.googleId,
+        status: user.status
+      } : 'no');
 
       if (!user) {
         // Create new user
