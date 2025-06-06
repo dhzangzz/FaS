@@ -27,13 +27,16 @@ const isAuthenticated = (req, res, next) => {
 // Get current user info
 router.get('/me', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId).select('-password');
-    if (!user) {
+    console.log('GET /me - User from token:', req.user);
+    console.log('GET /me - User details:', req.userDetails);
+
+    if (!req.userDetails) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.json({ user });
+
+    res.json({ user: req.userDetails });
   } catch (error) {
-    console.error('Error fetching user:', error);
+    console.error('Error in /me endpoint:', error);
     res.status(500).json({ error: 'Error fetching user data' });
   }
 });

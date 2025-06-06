@@ -1,24 +1,37 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-const authenticateToken = (req, res, next) => {
-  // Lấy token từ header Authorization
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
-
-  if (!token) {
-    return res.status(401).json({ error: 'Access token is required' });
-  }
-
+const authenticateToken = async (req, res, next) => {
   try {
+    // Lấy token từ header Authorization
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+
+    console.log('Auth middleware - Token:', token ? 'Present' : 'Missing');
+
+    if (!token) {
+      return res.status(401).json({ error: 'Access token is required' });
+    }
+
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    console.log('Auth middleware - Decoded token:', decoded);
     
+    // Kiểm tra user có tồn tại
+    const user = await User.findById(decoded.userId).select('-password');
+    if (!user) {
+      console.log('Auth middleware - User not found for ID:', decoded.userId);
+      return res.status(401).json({ error: 'User not found', code: 'USER_NOT_FOUND' });
+    }
+
     // Thêm thông tin user vào request
     req.user = decoded;
+    req.userDetails = user;
     
+    console.log('Auth middleware - Authentication successful for user:', user.email);
     next();
   } catch (error) {
-    console.error('Token verification error:', error);
+    console.error('Auth middleware - Error:', error);
     
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({ 

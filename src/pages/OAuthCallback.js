@@ -26,7 +26,7 @@ const OAuthCallback = () => {
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');
         const provider = searchParams.get('provider') || 'google';
-        const destination = searchParams.get('destination') || '/projects';
+        const destination = searchParams.get('destination') || '/';
 
         console.log('URL params:', { 
           hasAccessToken: !!accessToken, 

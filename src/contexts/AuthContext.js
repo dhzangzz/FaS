@@ -133,6 +133,31 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const register = async (email, password, fullname) => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const response = await api.post('/api/auth/register', {
+        email,
+        password,
+        fullname
+      });
+
+      if (response.data?.success) {
+        return { success: true };
+      }
+      throw new Error('Invalid registration response');
+    } catch (error) {
+      console.error('Registration error:', error);
+      const errorMessage = error.response?.data?.error || 'Có lỗi xảy ra khi đăng ký';
+      setError(errorMessage);
+      return { success: false, error: errorMessage };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const login = async (email, password) => {
     try {
       setLoading(true);
@@ -229,32 +254,35 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('refreshToken', refreshToken);
       }
 
-      // Get user info
-      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`
-        }
-      });
+      // Update axios default headers
+      api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
 
-      if (!response.ok) {
-        throw new Error('Failed to get user info');
+      // Get user info
+      const response = await api.get('/api/auth/me');
+      
+      if (!response.data || !response.data.user) {
+        throw new Error('Invalid user data received');
       }
 
-      const userData = await response.json();
+      const userData = response.data.user;
       
       // Update auth state
       setUser(userData);
       setIsAuthenticated(true);
       setLoading(false);
 
-      // Wait for state update to complete
-      await new Promise(resolve => setTimeout(resolve, 0));
+      console.log('OAuth callback successful:', {
+        hasUser: !!userData,
+        isAuthenticated: true,
+        userStatus: userData.status
+      });
 
       return userData;
     } catch (error) {
       console.error('OAuth callback error:', error);
-      setUser(null);
+      setError(error.message || 'Failed to complete authentication');
       setIsAuthenticated(false);
+      setUser(null);
       setLoading(false);
       throw error;
     }
@@ -346,6 +374,7 @@ export const AuthProvider = ({ children }) => {
     verifyEmail,
     fetchUserData,
     updateUserProfile,
+    register,
   };
 
   return (

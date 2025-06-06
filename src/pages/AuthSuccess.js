@@ -32,7 +32,7 @@ const AuthSuccess = () => {
         const accessToken = searchParams.get('accessToken');
         const refreshToken = searchParams.get('refreshToken');
         const provider = searchParams.get('provider') || 'google';
-        const destination = searchParams.get('destination') || '/projects';
+        const destination = searchParams.get('destination') || '/';
 
         console.log('Parsed params:', { 
           hasAccessToken: !!accessToken, 

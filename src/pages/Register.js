@@ -3,6 +3,7 @@ import { Box, Typography, TextField, Button, Container, Link, Divider, Alert } f
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import WebAuthnButton from '../components/WebAuthn/WebAuthnButton';
+import Header from '../components/Header';
 
 const Register = () => {
   const [email, setEmail] = useState('');
@@ -26,7 +27,7 @@ const Register = () => {
       if (result.success) {
         setSuccess('Đăng ký thành công!');
         setTimeout(() => {
-          navigate('/projects');
+          navigate('/');
         }, 1000);
       } else {
         setError(result.error || 'Đăng ký thất bại');
@@ -42,7 +43,7 @@ const Register = () => {
   const handleWebAuthnSuccess = (result) => {
     setSuccess('Passkey đã được đăng ký thành công!');
     setTimeout(() => {
-      navigate('/projects');
+      navigate('/');
     }, 1000);
   };
 
@@ -92,7 +93,7 @@ const Register = () => {
       }
       setSuccess('Đăng ký tài khoản bằng Passkey thành công!');
       setTimeout(() => {
-        navigate('/projects');
+        navigate('/');
       }, 2000);
     } catch (err) {
       console.error('Passkey registration error:', err);
@@ -103,207 +104,180 @@ const Register = () => {
   };
 
   return (
-    <Container maxWidth="sm">
-      <Box
-        sx={{
-          mt: 8,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }}
-      >
-        <Typography 
-          component={RouterLink} 
-          to="/" 
-          variant="h4" 
-          align="center" 
-          sx={{ 
-            mb: 4,
-            textDecoration: 'none',
-            color: '#ffffff',
-            fontWeight: 700,
-            fontSize: '32px',
-            letterSpacing: '-0.5px',
-            cursor: 'pointer',
-            display: 'block',
-            '&:hover': {
-              color: '#ffffff',
-              opacity: 0.9
-            }
-          }}
-        >
-          FaS
-        </Typography>
-
-        <Typography
-          component="h1"
-          variant="h4"
+    <>
+      <Header />
+      <Container maxWidth="sm">
+        <Box
           sx={{
-            mb: 3,
-            fontWeight: 600,
+            mt: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
           }}
         >
-          Đăng ký tài khoản
-        </Typography>
-
-        <Typography
-          variant="body1"
-          color="text.secondary"
-          sx={{ mb: 4, textAlign: 'center' }}
-        >
-          Tạo tài khoản mới để bắt đầu
-        </Typography>
-
-        {error && (
-          <Alert severity="error" sx={{ width: '100%', mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-
-        {success && (
-          <Alert severity="success" sx={{ width: '100%', mb: 2 }}>
-            {success}
-          </Alert>
-        )}
-
-        <Box component="form" sx={{ width: '100%' }} onSubmit={handleSubmit}>
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            id="fullname"
-            label="Họ và tên"
-            name="fullname"
-            autoComplete="name"
-            autoFocus
-            value={fullname}
-            onChange={(e) => setFullname(e.target.value)}
-            disabled={isLoading || isPasskeyLoading}
+          <Typography
+            component="h1"
+            variant="h4"
             sx={{
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.2)',
-                },
-                '&:hover fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.3)',
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: 'white',
-                },
-              },
-            }}
-          />
-
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            id="email"
-            label="Email"
-            name="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={isLoading || isPasskeyLoading}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.2)',
-                },
-                '&:hover fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.3)',
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: 'white',
-                },
-              },
-            }}
-          />
-
-          <TextField
-            margin="normal"
-            required
-            fullWidth
-            id="password"
-            label="Mật khẩu"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={isLoading || isPasskeyLoading}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.2)',
-                },
-                '&:hover fieldset': {
-                  borderColor: 'rgba(255, 255, 255, 0.3)',
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: 'white',
-                },
-              },
-            }}
-          />
-
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
-            disabled={isLoading || isPasskeyLoading}
-            sx={{
-              mt: 3,
-              mb: 2,
-              py: 1.5,
+              mb: 3,
+              fontWeight: 600,
             }}
           >
-            {isLoading ? 'Đang đăng ký...' : 'Đăng ký'}
-          </Button>
+            Đăng ký tài khoản
+          </Typography>
 
-          {success && (
-            <>
-              <Divider sx={{ my: 3, color: 'text.secondary' }}>Đăng ký Passkey</Divider>
-              <WebAuthnButton
-                type="register"
-                email={email}
-                onSuccess={handleWebAuthnSuccess}
-                onError={handleWebAuthnError}
-              />
-            </>
+          <Typography
+            variant="body1"
+            color="text.secondary"
+            sx={{ mb: 4, textAlign: 'center' }}
+          >
+            Tạo tài khoản mới để bắt đầu
+          </Typography>
+
+          {error && (
+            <Alert severity="error" sx={{ width: '100%', mb: 2 }}>
+              {error}
+            </Alert>
           )}
 
-          <Button
-            fullWidth
-            variant="outlined"
-            disabled={isLoading || isPasskeyLoading}
-            onClick={handleRegisterWithPasskey}
-            sx={{ mb: 2, py: 1.5 }}
-          >
-            {isPasskeyLoading ? 'Đang xử lý...' : 'Đăng ký bằng Passkey'}
-          </Button>
+          {success && (
+            <Alert severity="success" sx={{ width: '100%', mb: 2 }}>
+              {success}
+            </Alert>
+          )}
 
-          <Box sx={{ textAlign: 'center', mt: 3 }}>
-            <Typography variant="body2" color="text.secondary">
-              Đã có tài khoản?{' '}
-              <Link
-                component={RouterLink}
-                to="/login"
-                sx={{
-                  color: 'white',
-                  textDecoration: 'none',
-                  '&:hover': {
-                    textDecoration: 'underline',
+          <Box component="form" sx={{ width: '100%' }} onSubmit={handleSubmit}>
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              id="fullname"
+              label="Họ và tên"
+              name="fullname"
+              autoComplete="name"
+              autoFocus
+              value={fullname}
+              onChange={(e) => setFullname(e.target.value)}
+              disabled={isLoading || isPasskeyLoading}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.2)',
                   },
-                }}
-              >
-                Đăng nhập
-              </Link>
-            </Typography>
+                  '&:hover fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: 'white',
+                  },
+                },
+              }}
+            />
+
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              id="email"
+              label="Email"
+              name="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={isLoading || isPasskeyLoading}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.2)',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: 'white',
+                  },
+                },
+              }}
+            />
+
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              id="password"
+              label="Mật khẩu"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={isLoading || isPasskeyLoading}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.2)',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: 'rgba(255, 255, 255, 0.3)',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: 'white',
+                  },
+                },
+              }}
+            />
+
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              disabled={isLoading || isPasskeyLoading}
+              sx={{
+                mt: 3,
+                mb: 2,
+                py: 1.5,
+                backgroundColor: '#4CAF50',
+                '&:hover': {
+                  backgroundColor: '#45a049'
+                }
+              }}
+            >
+              {isLoading ? 'Đang đăng ký...' : 'Đăng ký'}
+            </Button>
+
+            <Divider sx={{ my: 2 }}>Hoặc</Divider>
+
+            <Button
+              fullWidth
+              variant="outlined"
+              disabled={isLoading || isPasskeyLoading}
+              onClick={handleRegisterWithPasskey}
+              sx={{ 
+                mb: 2, 
+                py: 1.5,
+                borderColor: '#4CAF50',
+                color: '#4CAF50',
+                '&:hover': {
+                  borderColor: '#45a049',
+                  backgroundColor: 'rgba(76, 175, 80, 0.1)'
+                }
+              }}
+            >
+              {isPasskeyLoading ? 'Đang xử lý...' : 'Đăng ký bằng Passkey'}
+            </Button>
+
+            <Box sx={{ mt: 2, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                Đã có tài khoản?{' '}
+                <Link component={RouterLink} to="/login" sx={{ color: '#4CAF50' }}>
+                  Đăng nhập
+                </Link>
+              </Typography>
+            </Box>
           </Box>
         </Box>
-      </Box>
-    </Container>
+      </Container>
+    </>
   );
 };
 
