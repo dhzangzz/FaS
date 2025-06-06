@@ -15,6 +15,7 @@ const { google } = require('googleapis');
 const webauthnRoutes = require('./routes/webauthn');
 const projectRoutes = require('./routes/project');
 const authRoutes = require('./routes/auth');
+const usersRoutes = require('./routes/users');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -78,6 +79,7 @@ const oauth2Client = new google.auth.OAuth2(
 app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/users', usersRoutes);
 
 // OAuth callback route
 app.get('/oauth-callback', async (req, res) => {

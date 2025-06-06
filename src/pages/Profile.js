@@ -19,6 +19,14 @@ import {
   DialogActions,
   Alert,
   CircularProgress,
+  Avatar,
+  Chip,
+  Divider,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Autocomplete,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -26,15 +34,60 @@ import { useAuth } from '../contexts/AuthContext';
 import userService from '../services/userService';
 import { getCurrentUser, logout, logoutAll } from '../services/auth';
 import Loading from '../components/Loading';
+import GitHubIcon from '@mui/icons-material/GitHub';
+import LanguageIcon from '@mui/icons-material/Language';
+
+const PROGRAMMING_LANGUAGES = [
+  'JavaScript',
+  'TypeScript',
+  'Python',
+  'Java',
+  'C++',
+  'C#',
+  'Go',
+  'Rust',
+  'PHP',
+  'Ruby',
+  'Swift',
+  'Kotlin'
+];
+
+const FRAMEWORKS = [
+  'React',
+  'Angular',
+  'Vue.js',
+  'Next.js',
+  'Node.js',
+  'Express',
+  'Django',
+  'Flask',
+  'Spring Boot',
+  'ASP.NET Core',
+  'Laravel',
+  'Ruby on Rails'
+];
+
+const EXPERIENCE_LEVELS = [
+  'Beginner (< 1 year)',
+  'Junior (1-3 years)',
+  'Mid-level (3-5 years)',
+  'Senior (5+ years)'
+];
 
 function Profile() {
   const navigate = useNavigate();
-  const { user: authUser, logout: authLogout } = useAuth();
+  const { user: authUser, logout: authLogout, updateUserProfile } = useAuth();
   const [user, setUser] = useState(null);
   const [editMode, setEditMode] = useState(false);
   const [formData, setFormData] = useState({
     fullname: '',
     email: '',
+    github: '',
+    portfolio: '',
+    experienceLevel: '',
+    programmingLanguages: [],
+    frameworks: [],
+    bio: '',
   });
   const [credentials, setCredentials] = useState([]);
   const [error, setError] = useState('');
@@ -56,6 +109,12 @@ function Profile() {
         setFormData({
           fullname: currentUser.fullname,
           email: currentUser.email,
+          github: currentUser.github,
+          portfolio: currentUser.portfolio,
+          experienceLevel: currentUser.experienceLevel,
+          programmingLanguages: currentUser.programmingLanguages,
+          frameworks: currentUser.frameworks,
+          bio: currentUser.bio,
         });
         const [credentialsData] = await Promise.all([
           userService.getCredentials(),
@@ -72,23 +131,58 @@ function Profile() {
   }, [navigate]);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleArrayChange = (name) => (event, newValue) => {
+    setFormData(prev => ({
+      ...prev,
+      [name]: newValue
+    }));
+  };
+
+  const handleSubmit = async () => {
+    setLoading(true);
+    setError('');
+
     try {
-      setError('');
-      setSuccess('');
-      const updatedUser = await userService.updateProfile(formData);
-      setUser(updatedUser);
+      // Validate form data
+      if (!formData.fullname || !formData.github || !formData.experienceLevel) {
+        throw new Error('Please fill in all required fields');
+      }
+
+      if (formData.programmingLanguages.length === 0) {
+        throw new Error('Please select at least one programming language');
+      }
+
+      // Validate GitHub URL format
+      const githubRegex = /^(https?:\/\/)?(www\.)?github\.com\/[a-zA-Z0-9_-]+\/?$/;
+      if (!githubRegex.test(formData.github)) {
+        throw new Error('Invalid GitHub URL format');
+      }
+
+      // Validate portfolio URL if provided
+      if (formData.portfolio) {
+        try {
+          new URL(formData.portfolio);
+        } catch {
+          throw new Error('Invalid portfolio URL format');
+        }
+      }
+
+      // Update profile
+      await updateUserProfile(formData);
       setEditMode(false);
       setSuccess('Profile updated successfully');
     } catch (error) {
+      console.error('Update profile error:', error);
       setError(error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -135,84 +229,236 @@ function Profile() {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Paper elevation={3} sx={{ p: 4 }}>
-        <Typography variant="h4" gutterBottom>
-          Profile Settings
-        </Typography>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-
-        {success && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {success}
-          </Alert>
-        )}
-
-        <Box component="form" onSubmit={handleSubmit}>
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Full Name"
-                name="fullname"
-                value={formData.fullname}
-                onChange={handleChange}
-                disabled={!editMode}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                disabled={!editMode}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <Box display="flex" gap={2}>
-                {editMode ? (
-                  <>
-                    <Button
-                      type="submit"
-                      variant="contained"
-                      color="primary"
-                    >
-                      Save Changes
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      onClick={() => {
-                        setEditMode(false);
-                        setFormData({
-                          fullname: user.fullname,
-                          email: user.email,
-                        });
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="contained"
-                    startIcon={<EditIcon />}
-                    onClick={() => setEditMode(true)}
-                  >
-                    Edit Profile
-                  </Button>
-                )}
-              </Box>
-            </Grid>
-          </Grid>
+    <Container maxWidth="md" sx={{ py: 8 }}>
+      <Paper elevation={3} sx={{ p: 4, borderRadius: 2 }}>
+        {/* Header */}
+        <Box sx={{ display: 'flex', alignItems: 'center', mb: 4 }}>
+          <Avatar
+            src={user.avatar}
+            sx={{ width: 100, height: 100, mr: 3 }}
+          >
+            {user.fullname?.charAt(0)}
+          </Avatar>
+          <Box sx={{ flex: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+              <Typography variant="h4" component="h1">
+                {user.fullname}
+              </Typography>
+              <IconButton onClick={() => setEditMode(true)} size="small">
+                <EditIcon />
+              </IconButton>
+            </Box>
+            <Typography color="text.secondary">
+              {user.email}
+            </Typography>
+          </Box>
         </Box>
+
+        <Divider sx={{ my: 3 }} />
+
+        {/* Links */}
+        <Box sx={{ mb: 4 }}>
+          {user.github && (
+            <Button
+              startIcon={<GitHubIcon />}
+              href={user.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              sx={{ mr: 2 }}
+            >
+              GitHub Profile
+            </Button>
+          )}
+          {user.portfolio && (
+            <Button
+              startIcon={<LanguageIcon />}
+              href={user.portfolio}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Portfolio
+            </Button>
+          )}
+        </Box>
+
+        {/* Experience Level */}
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            Experience Level
+          </Typography>
+          <Typography>
+            {user.experienceLevel || 'Not specified'}
+          </Typography>
+        </Box>
+
+        {/* Skills */}
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            Programming Languages
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {user.programmingLanguages?.map((lang) => (
+              <Chip key={lang} label={lang} />
+            ))}
+          </Box>
+        </Box>
+
+        <Box sx={{ mb: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            Frameworks & Technologies
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {user.frameworks?.map((framework) => (
+              <Chip key={framework} label={framework} />
+            ))}
+          </Box>
+        </Box>
+
+        {/* Bio */}
+        {user.bio && (
+          <Box>
+            <Typography variant="h6" gutterBottom>
+              Bio
+            </Typography>
+            <Typography>
+              {user.bio}
+            </Typography>
+          </Box>
+        )}
+
+        {/* Edit Dialog */}
+        <Dialog 
+          open={editMode} 
+          onClose={() => {
+            setEditMode(false);
+            setFormData({
+              fullname: user.fullname,
+              email: user.email,
+              github: user.github,
+              portfolio: user.portfolio,
+              experienceLevel: user.experienceLevel,
+              programmingLanguages: user.programmingLanguages,
+              frameworks: user.frameworks,
+              bio: user.bio,
+            });
+          }}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Edit Profile</DialogTitle>
+          <DialogContent>
+            {error && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {error}
+              </Alert>
+            )}
+
+            {success && (
+              <Alert severity="success" sx={{ mb: 2 }}>
+                {success}
+              </Alert>
+            )}
+
+            <TextField
+              fullWidth
+              label="Full Name"
+              name="fullname"
+              value={formData.fullname}
+              onChange={handleChange}
+              margin="normal"
+              required
+            />
+
+            <TextField
+              fullWidth
+              label="GitHub Profile URL"
+              name="github"
+              value={formData.github}
+              onChange={handleChange}
+              margin="normal"
+              required
+              placeholder="https://github.com/username"
+            />
+
+            <TextField
+              fullWidth
+              label="Portfolio URL"
+              name="portfolio"
+              value={formData.portfolio}
+              onChange={handleChange}
+              margin="normal"
+              placeholder="https://your-portfolio.com"
+            />
+
+            <FormControl fullWidth margin="normal" required>
+              <InputLabel>Experience Level</InputLabel>
+              <Select
+                name="experienceLevel"
+                value={formData.experienceLevel}
+                onChange={handleChange}
+                label="Experience Level"
+              >
+                {EXPERIENCE_LEVELS.map(level => (
+                  <MenuItem key={level} value={level}>
+                    {level}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <Autocomplete
+              multiple
+              options={PROGRAMMING_LANGUAGES}
+              value={formData.programmingLanguages}
+              onChange={handleArrayChange('programmingLanguages')}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Programming Languages"
+                  margin="normal"
+                  required
+                />
+              )}
+            />
+
+            <Autocomplete
+              multiple
+              options={FRAMEWORKS}
+              value={formData.frameworks}
+              onChange={handleArrayChange('frameworks')}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Frameworks & Technologies"
+                  margin="normal"
+                />
+              )}
+            />
+
+            <TextField
+              fullWidth
+              label="Bio"
+              name="bio"
+              value={formData.bio}
+              onChange={handleChange}
+              margin="normal"
+              multiline
+              rows={4}
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setEditMode(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSubmit}
+              variant="contained"
+              disabled={loading}
+            >
+              Save Changes
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         <Box mt={4}>
           <Typography variant="h5" gutterBottom>

@@ -86,7 +86,30 @@ const userSchema = new mongoose.Schema({
   currentChallenge: {
     type: String,
     select: false
+  },
+  // Developer specific fields
+  github: {
+    type: String,
+    sparse: true
+  },
+  portfolio: {
+    type: String
+  },
+  experienceLevel: {
+    type: String,
+    enum: ['Beginner (< 1 year)', 'Junior (1-3 years)', 'Mid-level (3-5 years)', 'Senior (5+ years)']
+  },
+  programmingLanguages: [{
+    type: String
+  }],
+  frameworks: [{
+    type: String
+  }],
+  bio: {
+    type: String
   }
+}, {
+  timestamps: true
 });
 
 // Hash password before saving

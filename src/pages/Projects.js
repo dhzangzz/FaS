@@ -22,6 +22,7 @@ import {
   Tooltip,
   Stack,
   Divider,
+  Avatar,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -30,13 +31,15 @@ import SortIcon from '@mui/icons-material/Sort';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
+import GitHubIcon from '@mui/icons-material/GitHub';
+import PersonIcon from '@mui/icons-material/Person';
 import ProjectForm from '../components/Project/ProjectForm';
 import { useAuth } from '../contexts/AuthContext';
 
 const Projects = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { fetchUserData } = useAuth();
+  const { user, fetchUserData } = useAuth();
   const [projects, setProjects] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -172,6 +175,109 @@ const Projects = () => {
 
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 4, px: 2 }}>
+      {/* User Profile Card */}
+      <Paper 
+        sx={{ 
+          p: 3, 
+          mb: 4, 
+          display: 'flex', 
+          alignItems: 'center',
+          gap: 3,
+          borderRadius: 2,
+          background: 'linear-gradient(to right, #1a1a1a, #2d2d2d)'
+        }}
+      >
+        <Avatar
+          src={user?.avatar}
+          sx={{ 
+            width: 80, 
+            height: 80,
+            border: '3px solid rgba(255,255,255,0.2)'
+          }}
+        >
+          {user?.fullname?.charAt(0)}
+        </Avatar>
+
+        <Box sx={{ flex: 1 }}>
+          <Typography variant="h5" gutterBottom>
+            {user?.fullname}
+          </Typography>
+          
+          <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
+            {user?.experienceLevel && (
+              <Chip 
+                label={user.experienceLevel}
+                size="small"
+                sx={{ 
+                  background: 'rgba(255,255,255,0.1)',
+                  '& .MuiChip-label': { color: '#fff' }
+                }}
+              />
+            )}
+            {user?.programmingLanguages?.slice(0, 3).map(lang => (
+              <Chip 
+                key={lang}
+                label={lang}
+                size="small"
+                sx={{ 
+                  background: 'rgba(255,255,255,0.1)',
+                  '& .MuiChip-label': { color: '#fff' }
+                }}
+              />
+            ))}
+            {user?.programmingLanguages?.length > 3 && (
+              <Chip 
+                label={`+${user.programmingLanguages.length - 3}`}
+                size="small"
+                sx={{ 
+                  background: 'rgba(255,255,255,0.1)',
+                  '& .MuiChip-label': { color: '#fff' }
+                }}
+              />
+            )}
+          </Box>
+
+          <Stack direction="row" spacing={2}>
+            <Button
+              size="small"
+              startIcon={<PersonIcon />}
+              onClick={() => navigate('/profile')}
+              sx={{ 
+                color: '#fff',
+                borderColor: 'rgba(255,255,255,0.3)',
+                '&:hover': {
+                  borderColor: '#fff',
+                  background: 'rgba(255,255,255,0.1)'
+                }
+              }}
+              variant="outlined"
+            >
+              View Profile
+            </Button>
+            {user?.github && (
+              <Button
+                size="small"
+                startIcon={<GitHubIcon />}
+                href={user.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ 
+                  color: '#fff',
+                  borderColor: 'rgba(255,255,255,0.3)',
+                  '&:hover': {
+                    borderColor: '#fff',
+                    background: 'rgba(255,255,255,0.1)'
+                  }
+                }}
+                variant="outlined"
+              >
+                GitHub
+              </Button>
+            )}
+          </Stack>
+        </Box>
+      </Paper>
+
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
         <Typography variant="h4" fontWeight={600}>
           Danh sách Project

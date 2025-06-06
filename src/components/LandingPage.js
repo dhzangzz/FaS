@@ -1,6 +1,10 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { Container, Typography, Box, Button } from '@mui/material';
+import { Link, useNavigate } from 'react-router-dom';
+import { Container, Typography, Box, Button, Avatar, IconButton, Menu, MenuItem } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import PersonIcon from '@mui/icons-material/Person';
+import LogoutIcon from '@mui/icons-material/Logout';
+import { useAuth } from '../contexts/AuthContext';
 import './LandingPage.css';
 
 // Import SVG icons
@@ -9,13 +13,116 @@ import { ReactComponent as BiometricIcon } from '../assets/images/biometric.svg'
 import { ReactComponent as IntegrationIcon } from '../assets/images/integration.svg';
 
 const LandingPage = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [anchorEl, setAnchorEl] = React.useState(null);
+
+  const handleMenu = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleLogout = async () => {
+    handleClose();
+    try {
+      await logout();
+      navigate('/');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
+
+  const handleCreateProject = () => {
+    if (!user) {
+      localStorage.setItem('returnTo', '/projects');
+      navigate('/login');
+    } else {
+      navigate('/projects');
+    }
+  };
+
   return (
     <div className="landing-container">
       <nav className="landing-nav">
         <Link to="/" className="nav-brand">FaS</Link>
         <div className="nav-buttons">
-          <Link to="/login" className="nav-button login">Đăng nhập</Link>
-          <Link to="/register" className="nav-button register">Đăng ký</Link>
+          {!user ? (
+            <>
+              <Link to="/login" className="nav-button login">Đăng nhập</Link>
+              <Link to="/register" className="nav-button register">Đăng ký</Link>
+            </>
+          ) : (
+            <>
+              <IconButton
+                onClick={handleMenu}
+                sx={{
+                  padding: 0.5,
+                  border: '2px solid transparent',
+                  transition: 'all 0.2s',
+                  '&:hover': {
+                    border: '2px solid rgba(255,255,255,0.2)',
+                    background: 'transparent'
+                  }
+                }}
+              >
+                <Avatar 
+                  sx={{ 
+                    width: 35, 
+                    height: 35,
+                    bgcolor: user.picture ? 'transparent' : '#2196f3',
+                    fontSize: '1rem',
+                    fontWeight: 600
+                  }}
+                  src={user.picture}
+                >
+                  {user.fullname?.charAt(0) || user.email?.charAt(0)}
+                </Avatar>
+              </IconButton>
+              <Menu
+                anchorEl={anchorEl}
+                open={Boolean(anchorEl)}
+                onClose={handleClose}
+                onClick={handleClose}
+                anchorOrigin={{
+                  vertical: 'bottom',
+                  horizontal: 'right',
+                }}
+                transformOrigin={{
+                  vertical: 'top',
+                  horizontal: 'right',
+                }}
+                PaperProps={{
+                  sx: {
+                    mt: 1,
+                    minWidth: 200,
+                    background: '#1a1a1a',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                  }
+                }}
+              >
+                <Box sx={{ px: 2, py: 1.5 }}>
+                  <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>
+                    {user.fullname || 'User'}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+                    {user.email}
+                  </Typography>
+                </Box>
+                <MenuItem onClick={() => navigate('/profile')} sx={{ gap: 1.5 }}>
+                  <PersonIcon fontSize="small" />
+                  Hồ sơ cá nhân
+                </MenuItem>
+                <MenuItem onClick={handleLogout} sx={{ gap: 1.5 }}>
+                  <LogoutIcon fontSize="small" />
+                  Đăng xuất
+                </MenuItem>
+              </Menu>
+            </>
+          )}
         </div>
       </nav>
 
@@ -68,9 +175,9 @@ const LandingPage = () => {
               }}
             >
               <Button
-                component={Link}
-                to="/register"
+                onClick={handleCreateProject}
                 variant="contained"
+                startIcon={<AddIcon />}
                 sx={{
                   py: 1.5,
                   px: 4,
@@ -85,7 +192,7 @@ const LandingPage = () => {
                   }
                 }}
               >
-                Bắt đầu miễn phí
+                Tạo Projects
               </Button>
               <Button
                 component={Link}

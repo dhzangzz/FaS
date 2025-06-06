@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -11,13 +11,23 @@ import {
   Avatar,
   Box,
   Container,
+  Divider,
+  ListItemIcon,
+  Tooltip,
 } from '@mui/material';
 import AccountCircle from '@mui/icons-material/AccountCircle';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import PersonIcon from '@mui/icons-material/Person';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = React.useState(null);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget);
@@ -27,9 +37,17 @@ const Navbar = () => {
     setAnchorEl(null);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     handleClose();
-    logout();
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
+
+  const isActive = (path) => {
+    return location.pathname === path;
   };
 
   return (
@@ -72,11 +90,23 @@ const Navbar = () => {
                   fontSize: '0.9rem',
                   fontWeight: 500,
                   textTransform: 'none',
-                  opacity: 0.9,
+                  opacity: isActive('/projects') ? 1 : 0.9,
+                  position: 'relative',
                   '&:hover': {
                     opacity: 1,
                     background: 'transparent'
-                  }
+                  },
+                  '&::after': isActive('/projects') ? {
+                    content: '""',
+                    position: 'absolute',
+                    bottom: -2,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '20px',
+                    height: '2px',
+                    backgroundColor: '#fff',
+                    borderRadius: '2px'
+                  } : {}
                 }}
               >
                 Projects
@@ -89,37 +119,61 @@ const Navbar = () => {
                   fontSize: '0.9rem',
                   fontWeight: 500,
                   textTransform: 'none',
-                  opacity: 0.9,
+                  opacity: isActive('/dashboard') ? 1 : 0.9,
+                  position: 'relative',
                   '&:hover': {
                     opacity: 1,
                     background: 'transparent'
-                  }
+                  },
+                  '&::after': isActive('/dashboard') ? {
+                    content: '""',
+                    position: 'absolute',
+                    bottom: -2,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '20px',
+                    height: '2px',
+                    backgroundColor: '#fff',
+                    borderRadius: '2px'
+                  } : {}
                 }}
               >
                 Dashboard
               </Button>
-              <IconButton
-                onClick={handleMenu}
-                sx={{
-                  '&:hover': {
-                    background: 'rgba(255,255,255,0.1)'
-                  }
-                }}
-              >
-                <Avatar sx={{ 
-                  width: 32, 
-                  height: 32,
-                  bgcolor: '#2196f3',
-                  fontSize: '0.9rem',
-                  fontWeight: 600
-                }}>
-                  {user.fullname?.charAt(0) || user.email?.charAt(0)}
-                </Avatar>
-              </IconButton>
+              
+              <Tooltip title="Account settings">
+                <IconButton
+                  onClick={handleMenu}
+                  sx={{
+                    padding: 0.5,
+                    border: '2px solid transparent',
+                    transition: 'all 0.2s',
+                    '&:hover': {
+                      border: '2px solid rgba(255,255,255,0.2)',
+                      background: 'transparent'
+                    }
+                  }}
+                >
+                  <Avatar 
+                    sx={{ 
+                      width: 35, 
+                      height: 35,
+                      bgcolor: user.picture ? 'transparent' : '#2196f3',
+                      fontSize: '1rem',
+                      fontWeight: 600
+                    }}
+                    src={user.picture}
+                  >
+                    {user.fullname?.charAt(0) || user.email?.charAt(0)}
+                  </Avatar>
+                </IconButton>
+              </Tooltip>
+
               <Menu
                 anchorEl={anchorEl}
                 open={Boolean(anchorEl)}
                 onClose={handleClose}
+                onClick={handleClose}
                 anchorOrigin={{
                   vertical: 'bottom',
                   horizontal: 'right',
@@ -131,34 +185,27 @@ const Navbar = () => {
                 PaperProps={{
                   sx: {
                     mt: 1,
+                    minWidth: 200,
                     background: '#1a1a1a',
                     border: '1px solid rgba(255,255,255,0.1)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
                   }
                 }}
               >
-                <MenuItem 
-                  component={RouterLink} 
-                  to="/profile" 
-                  onClick={handleClose}
-                  sx={{
-                    fontSize: '0.9rem',
-                    '&:hover': {
-                      background: 'rgba(255,255,255,0.1)'
-                    }
-                  }}
-                >
-                  Profile
+                <Box sx={{ px: 2, py: 1.5 }}>
+                  <Typography sx={{ fontSize: '0.9rem', fontWeight: 500 }}>
+                    {user.fullname || 'User'}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+                    {user.email}
+                  </Typography>
+                </Box>
+                <MenuItem onClick={() => navigate('/profile')} sx={{ gap: 1.5 }}>
+                  <PersonIcon fontSize="small" />
+                  Hồ sơ cá nhân
                 </MenuItem>
-                <MenuItem 
-                  onClick={handleLogout}
-                  sx={{
-                    fontSize: '0.9rem',
-                    '&:hover': {
-                      background: 'rgba(255,255,255,0.1)'
-                    }
-                  }}
-                >
+                <MenuItem onClick={handleLogout} sx={{ gap: 1.5 }}>
+                  <LogoutIcon fontSize="small" />
                   Đăng xuất
                 </MenuItem>
               </Menu>

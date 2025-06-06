@@ -38,6 +38,14 @@ const AuthForm = ({ type, redirectPath }) => {
       if (isLogin) {
         result = await login(formData.email, formData.password);
         if (result.success) {
+          // Check token expiration
+          const tokenData = JSON.parse(atob(result.token.split('.')[1]));
+          const expirationTime = tokenData.exp * 1000; // Convert to milliseconds
+          
+          if (Date.now() >= expirationTime) {
+            throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+          }
+          
           navigate(finalRedirectPath);
         }
       } else {

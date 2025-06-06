@@ -5,8 +5,9 @@ import { Box, CircularProgress, Typography, Alert } from '@mui/material';
 
 const AuthSuccess = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { handleOAuthCallback, user } = useAuth();
+  const { handleOAuthCallback, user, isAuthenticated } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -16,8 +17,16 @@ const AuthSuccess = () => {
         setLoading(true);
         setError(null);
 
+        // Add timeout handler
+        const timeoutId = setTimeout(() => {
+          setError('Quá thời gian xử lý. Vui lòng thử lại.');
+          setLoading(false);
+        }, 30000); // 30 seconds timeout
+
         console.log('Processing auth success...');
         console.log('Current URL:', window.location.href);
+        console.log('Search params:', Object.fromEntries(searchParams.entries()));
+        console.log('Current location:', location);
 
         // Get params from URL
         const accessToken = searchParams.get('accessToken');
@@ -25,7 +34,7 @@ const AuthSuccess = () => {
         const provider = searchParams.get('provider') || 'google';
         const destination = searchParams.get('destination') || '/projects';
 
-        console.log('URL params:', { 
+        console.log('Parsed params:', { 
           hasAccessToken: !!accessToken, 
           hasRefreshToken: !!refreshToken,
           accessTokenLength: accessToken?.length,
@@ -36,6 +45,7 @@ const AuthSuccess = () => {
 
         // Validate token
         if (!accessToken) {
+          clearTimeout(timeoutId);
           throw new Error('Không tìm thấy access token trong URL');
         }
 
@@ -46,16 +56,34 @@ const AuthSuccess = () => {
         }
 
         // Update auth context and wait for user data
+        console.log('Calling handleOAuthCallback...');
         const userData = await handleOAuthCallback(accessToken, refreshToken, provider);
-        console.log('User data:', userData);
+        console.log('Received user data:', userData);
+
+        // Clear timeout since we got the response
+        clearTimeout(timeoutId);
+
+        // Double check auth state
+        console.log('Auth state after callback:', { 
+          user: !!userData,
+          isAuthenticated,
+          destination
+        });
+
+        // Check if there's a return path saved
+        const returnTo = localStorage.getItem('returnTo');
+        localStorage.removeItem('returnTo'); // Clear it after getting
 
         // Check user status and registration
         if (userData.status === 'pending' || !userData.registrationCompleted) {
-          // Redirect to complete profile page if registration is not completed
-          navigate('/complete-profile');
+          console.log('User needs to complete registration, redirecting to /complete-profile');
+          navigate('/complete-profile', { replace: true });
+        } else if (returnTo && returnTo !== '/') {
+          console.log('Returning to saved path:', returnTo);
+          navigate(returnTo, { replace: true });
         } else {
-          // Navigate to destination if registration is completed
-          navigate(destination);
+          console.log('Redirecting to home page');
+          navigate('/', { replace: true });
         }
 
       } catch (error) {
@@ -67,7 +95,7 @@ const AuthSuccess = () => {
     };
 
     handleSuccess();
-  }, [searchParams, handleOAuthCallback, navigate]);
+  }, [searchParams, handleOAuthCallback, navigate, location, isAuthenticated]);
 
   if (loading) {
     return (
@@ -105,6 +133,9 @@ const AuthSuccess = () => {
         <Alert severity="error">
           {error}
         </Alert>
+        <Typography variant="body2" color="text.secondary">
+          <a href="/login" style={{ color: 'inherit' }}>Quay lại trang đăng nhập</a>
+        </Typography>
       </Box>
     );
   }

@@ -20,6 +20,7 @@ const Trash = React.lazy(() => import('./pages/Trash'));
 const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));
 const VerifyEmail = React.lazy(() => import('./pages/VerifyEmail'));
 const AuthSuccess = React.lazy(() => import('./pages/AuthSuccess'));
+const CompleteProfile = React.lazy(() => import('./pages/CompleteProfile'));
 
 // Loading component
 const LoadingScreen = () => (
@@ -94,8 +95,13 @@ const PublicLayout = ({ children }) => {
   const { user } = useAuth();
   const location = useLocation();
 
-  // Redirect authenticated users away from auth pages
-  if (user && ['/login', '/register'].includes(location.pathname)) {
+  // Redirect authenticated users to projects page
+  if (user) {
+    // If user hasn't completed registration, redirect to complete profile
+    if (!user.registrationCompleted) {
+      return <Navigate to="/complete-profile" replace />;
+    }
+    // Otherwise redirect to projects
     return <Navigate to="/projects" replace />;
   }
 
@@ -202,7 +208,7 @@ function App() {
             <Suspense fallback={<LoadingScreen />}>
               <Routes>
                 {/* Public routes */}
-                <Route path="/" element={<LandingPage />} />
+                <Route path="/" element={<PublicLayout><LandingPage /></PublicLayout>} />
                 <Route path="/login" element={<LoginRoute />} />
                 <Route path="/register" element={<RegisterRoute />} />
                 <Route path="/oauth-callback" element={<OAuthCallback />} />
@@ -213,6 +219,7 @@ function App() {
 
                 {/* Protected routes */}
                 <Route path="/" element={<ProtectedLayout />}>
+                  <Route path="complete-profile" element={<CompleteProfile />} />
                   <Route path="projects" element={<Projects />} />
                   <Route path="projects/:id" element={<ProjectDetail />} />
                   <Route path="profile" element={<Profile />} />
