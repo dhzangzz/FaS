@@ -26,13 +26,15 @@ const OAuthCallback = () => {
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');
         const provider = searchParams.get('provider') || 'google'; // Default to google if not specified
+        const destination = searchParams.get('destination') || '/projects'; // Get destination from URL
 
         console.log('URL params:', { 
           hasToken: !!token, 
           hasRefreshToken: !!refreshToken, 
           error, 
           errorCode,
-          provider
+          provider,
+          destination
         });
 
         // Check for error in URL
@@ -52,45 +54,22 @@ const OAuthCallback = () => {
         const success = await handleOAuthCallback(token, refreshToken, provider);
         
         if (success) {
-          console.log('OAuth callback successful, preparing redirect...');
-          
-          // Get destination from URL or default to /projects
-          const destination = searchParams.get('destination') || '/projects';
-          
-          // Remove tokens from URL for security
-          const cleanUrl = new URL(window.location.href);
-          cleanUrl.searchParams.delete('accessToken');
-          cleanUrl.searchParams.delete('refreshToken');
-          window.history.replaceState({}, '', cleanUrl);
-
-          console.log('Redirecting to:', destination);
-
-          // Use navigate instead of window.location for smoother transition
+          console.log('OAuth callback successful, redirecting to:', destination);
           navigate(destination, { replace: true });
         } else {
-          throw new Error('Đăng nhập không thành công');
+          throw new Error('Xác thực thất bại');
         }
+
       } catch (error) {
         console.error('OAuth callback error:', error);
-        setError(error.message || 'Có lỗi xảy ra trong quá trình đăng nhập');
-        
-        // Redirect to login after delay
-        setTimeout(() => {
-          navigate('/login', { 
-            replace: true,
-            state: { 
-              error: error.message || 'Đăng nhập thất bại, vui lòng thử lại'
-            } 
-          });
-        }, 3000);
+        setError(error.message);
       } finally {
         setLoading(false);
       }
     };
 
-    // Process callback immediately
     handleCallback();
-  }, [navigate, location, searchParams, handleOAuthCallback]);
+  }, [searchParams, handleOAuthCallback, navigate]);
 
   if (loading) {
     return (
@@ -101,16 +80,12 @@ const OAuthCallback = () => {
           alignItems: 'center', 
           justifyContent: 'center',
           minHeight: '100vh',
-          gap: 2,
-          p: 3
+          gap: 2
         }}
       >
-        <CircularProgress size={40} />
-        <Typography variant="h6" textAlign="center">
+        <CircularProgress />
+        <Typography>
           Đang xử lý đăng nhập...
-        </Typography>
-        <Typography color="text.secondary" textAlign="center">
-          Vui lòng không đóng cửa sổ này
         </Typography>
       </Box>
     );
@@ -125,22 +100,13 @@ const OAuthCallback = () => {
           alignItems: 'center', 
           justifyContent: 'center',
           minHeight: '100vh',
+          gap: 2,
           p: 3
         }}
       >
-        <Alert 
-          severity="error" 
-          sx={{ 
-            mb: 2,
-            maxWidth: 400,
-            width: '100%'
-          }}
-        >
+        <Alert severity="error">
           {error}
         </Alert>
-        <Typography color="text.secondary" textAlign="center">
-          Đang chuyển hướng về trang đăng nhập...
-        </Typography>
       </Box>
     );
   }
