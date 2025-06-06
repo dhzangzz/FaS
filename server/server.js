@@ -65,4 +65,15 @@ app.get('/api/auth/google/callback',
       res.redirect(`${defaultClientOrigin}/login?error=auth_failed`);
     }
   }
-); 
+);
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/webauthn', webauthnRoutes);
+app.use('/api/projects', projectRoutes);
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error('Error:', err);
+  res.status(500).json({ error: 'Internal server error' });
+}); 
