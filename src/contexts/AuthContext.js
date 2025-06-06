@@ -223,7 +223,7 @@ export const AuthProvider = ({ children }) => {
         throw new Error('No access token provided');
       }
 
-      console.log('Saving tokens...', { accessToken, refreshToken });
+      console.log('Saving tokens...', { accessToken, refreshToken, provider });
 
       // Set tokens in localStorage
       localStorage.setItem('accessToken', accessToken);
@@ -233,7 +233,7 @@ export const AuthProvider = ({ children }) => {
 
       // Set default authorization header
       api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
-
+      
       // Fetch user data
       const success = await fetchUserData();
       if (!success) {
@@ -253,7 +253,8 @@ export const AuthProvider = ({ children }) => {
         accessTokenLength: savedAccessToken?.length,
         refreshTokenLength: savedRefreshToken?.length,
         accessTokenMatch: savedAccessToken === accessToken,
-        refreshTokenMatch: savedRefreshToken === refreshToken
+        refreshTokenMatch: savedRefreshToken === refreshToken,
+        provider
       });
 
       if (!savedAccessToken) {
@@ -268,6 +269,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem('refreshToken');
       delete api.defaults.headers.common['Authorization'];
       setIsAuthenticated(false);
+      setError('Xác thực thất bại. Vui lòng thử lại.');
       return false;
     }
   };
