@@ -50,8 +50,8 @@ const OAuthCallback = () => {
           cleanUrl.searchParams.delete('refreshToken');
           window.history.replaceState({}, '', cleanUrl);
 
-          // Navigate to destination
-          navigate(destination, { replace: true });
+          // Use window.location for redirect instead of navigate
+          window.location.href = destination;
         } else {
           throw new Error('Đăng nhập không thành công');
         }

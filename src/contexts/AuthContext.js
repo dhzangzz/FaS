@@ -239,6 +239,13 @@ export const AuthProvider = ({ children }) => {
         throw new Error('Failed to fetch user data');
       }
 
+      // Get destination from URL or default to /projects
+      const urlParams = new URLSearchParams(window.location.search);
+      const destination = urlParams.get('destination') || '/projects';
+
+      // Redirect to destination using window.location to handle full page reload
+      window.location.href = destination;
+
       return true;
     } catch (error) {
       console.error('OAuth callback error:', error);
