@@ -9,10 +9,6 @@ import {
   FormControl,
   InputLabel,
   Pagination,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemSecondaryAction,
   IconButton,
   Alert,
   Paper,
@@ -23,10 +19,16 @@ import {
   CardContent,
   CardActions,
   Tooltip,
+  Stack,
+  Divider,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import SortIcon from '@mui/icons-material/Sort';
+import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
+import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import { useNavigate } from 'react-router-dom';
 import ProjectForm from '../components/Project/ProjectForm';
 
@@ -38,20 +40,25 @@ const Projects = () => {
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('active');
+  const [sortBy, setSortBy] = useState('createdAt');
+  const [sortOrder, setSortOrder] = useState('desc');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const limit = 9; // Changed to 9 for better grid layout
+  const limit = 9;
   const navigate = useNavigate();
 
   const fetchProjects = async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/projects?q=${search}&status=${status}&page=${page}&limit=${limit}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+      const res = await fetch(
+        `/api/projects?q=${search}&status=${status}&page=${page}&limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}`,
+        {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
         }
-      });
+      );
       if (!res.ok) throw new Error('Không lấy được danh sách project');
       const data = await res.json();
       setProjects(data.data);
@@ -65,7 +72,7 @@ const Projects = () => {
 
   useEffect(() => {
     fetchProjects();
-  }, [search, status, page]);
+  }, [search, status, page, sortBy, sortOrder]);
 
   const handleCreate = async (values) => {
     setLoading(true);
@@ -89,6 +96,8 @@ const Projects = () => {
       fetchProjects();
     } catch (err) {
       setError(err.message || 'Lỗi không xác định');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -104,11 +113,21 @@ const Projects = () => {
         }
       });
       if (!res.ok) throw new Error('Không xóa được project');
+      setSuccess('Đã xóa project thành công');
       fetchProjects();
     } catch (err) {
       setError(err.message || 'Lỗi không xác định');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortBy(field);
+      setSortOrder('desc');
     }
   };
 
@@ -120,23 +139,49 @@ const Projects = () => {
     });
   };
 
+  const EmptyState = () => (
+    <Box 
+      sx={{ 
+        textAlign: 'center', 
+        py: 8,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 2
+      }}
+    >
+      <FolderOpenIcon sx={{ fontSize: 60, color: 'text.secondary' }} />
+      <Typography variant="h6" color="text.secondary">
+        Chưa có project nào
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 2 }}>
+        Hãy tạo project đầu tiên của bạn
+      </Typography>
+      <Button
+        variant="contained"
+        startIcon={<AddIcon />}
+        onClick={() => setShowForm(true)}
+      >
+        Tạo project mới
+      </Button>
+    </Box>
+  );
+
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 4, px: 2 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" fontWeight={600}>Danh sách Project</Typography>
-        <Button 
-          variant="contained" 
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+        <Typography variant="h4" fontWeight={600}>
+          Danh sách Project
+        </Typography>
+        <Button
+          variant="contained"
+          startIcon={showForm ? null : <AddIcon />}
           onClick={() => setShowForm(!showForm)}
-          sx={{ 
-            bgcolor: showForm ? 'error.main' : 'primary.main',
-            '&:hover': {
-              bgcolor: showForm ? 'error.dark' : 'primary.dark'
-            }
-          }}
+          color={showForm ? 'error' : 'primary'}
         >
           {showForm ? 'Đóng' : 'Tạo project mới'}
         </Button>
-      </Box>
+      </Stack>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
@@ -149,17 +194,19 @@ const Projects = () => {
 
       <Paper sx={{ p: 3, mb: 3 }}>
         <Grid container spacing={2} alignItems="center">
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} md={4}>
             <TextField
-              label="Tìm kiếm theo tên project"
-              variant="outlined"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
               fullWidth
               size="small"
+              label="Tìm kiếm"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              InputProps={{
+                startAdornment: <SearchIcon sx={{ color: 'text.secondary', mr: 1 }} />,
+              }}
             />
           </Grid>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} md={4}>
             <FormControl fullWidth size="small">
               <InputLabel>Trạng thái</InputLabel>
               <Select
@@ -172,62 +219,96 @@ const Projects = () => {
               </Select>
             </FormControl>
           </Grid>
+          <Grid item xs={12} md={4}>
+            <FormControl fullWidth size="small">
+              <InputLabel>Sắp xếp theo</InputLabel>
+              <Select
+                value={sortBy}
+                label="Sắp xếp theo"
+                onChange={(e) => handleSort(e.target.value)}
+                startAdornment={<SortIcon sx={{ color: 'text.secondary', mr: 1 }} />}
+              >
+                <MenuItem value="createdAt">Ngày tạo {sortOrder === 'desc' ? '↓' : '↑'}</MenuItem>
+                <MenuItem value="name">Tên {sortOrder === 'desc' ? '↓' : '↑'}</MenuItem>
+                <MenuItem value="updatedAt">Cập nhật {sortOrder === 'desc' ? '↓' : '↑'}</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
         </Grid>
       </Paper>
 
-      <Grid container spacing={3}>
-        {loading ? (
-          Array(limit).fill(0).map((_, index) => (
+      {loading ? (
+        <Grid container spacing={3}>
+          {Array(limit).fill(0).map((_, index) => (
             <Grid item xs={12} sm={6} md={4} key={index}>
-              <Skeleton variant="rectangular" height={200} />
+              <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 2 }} />
             </Grid>
-          ))
-        ) : projects.length === 0 ? (
-          <Grid item xs={12}>
-            <Paper sx={{ p: 3, textAlign: 'center' }}>
-              <Typography color="text.secondary">
-                Không tìm thấy project nào.
-              </Typography>
-            </Paper>
-          </Grid>
-        ) : (
-          projects.map((project) => (
+          ))}
+        </Grid>
+      ) : projects.length === 0 ? (
+        <Paper sx={{ p: 3 }}>
+          <EmptyState />
+        </Paper>
+      ) : (
+        <Grid container spacing={3}>
+          {projects.map((project) => (
             <Grid item xs={12} sm={6} md={4} key={project._id}>
               <Card 
                 sx={{ 
                   height: '100%',
                   display: 'flex',
                   flexDirection: 'column',
-                  transition: 'transform 0.2s',
+                  transition: 'transform 0.2s, box-shadow 0.2s',
                   '&:hover': {
                     transform: 'translateY(-4px)',
-                    boxShadow: 4
+                    boxShadow: (theme) => theme.shadows[4]
                   }
                 }}
               >
                 <CardContent sx={{ flexGrow: 1 }}>
-                  <Typography variant="h6" gutterBottom>
+                  <Typography variant="h6" gutterBottom noWrap>
                     {project.name}
                   </Typography>
-                  <Typography color="text.secondary" sx={{ mb: 1 }}>
+                  <Typography 
+                    color="text.secondary" 
+                    sx={{ 
+                      mb: 2,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden'
+                    }}
+                  >
                     {project.description || '(Không có mô tả)'}
                   </Typography>
-                  <Box sx={{ mt: 2 }}>
+                  <Stack direction="row" spacing={1} mb={2}>
                     <Chip 
                       label={project.status === 'active' ? 'Đang hoạt động' : 'Đã xóa'}
                       color={project.status === 'active' ? 'success' : 'error'}
                       size="small"
-                      sx={{ mr: 1 }}
                     />
-                    <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-                      Tạo ngày: {formatDate(project.createdAt)}
+                    {project.isPublic && (
+                      <Chip 
+                        label="Công khai"
+                        color="info"
+                        size="small"
+                      />
+                    )}
+                  </Stack>
+                  <Divider sx={{ my: 1 }} />
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Tạo ngày: {formatDate(project.createdAt)}
+                  </Typography>
+                  {project.updatedAt && (
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Cập nhật: {formatDate(project.updatedAt)}
                     </Typography>
-                  </Box>
+                  )}
                 </CardContent>
                 <CardActions sx={{ justifyContent: 'flex-end', p: 2 }}>
                   <Tooltip title="Xem chi tiết">
                     <IconButton 
-                      size="small" 
+                      size="small"
                       onClick={() => navigate(`/projects/${project._id}`)}
                     >
                       <VisibilityIcon />
@@ -235,8 +316,8 @@ const Projects = () => {
                   </Tooltip>
                   <Tooltip title="Chỉnh sửa">
                     <IconButton 
-                      size="small" 
-                      color="primary" 
+                      size="small"
+                      color="primary"
                       onClick={() => navigate(`/projects/${project._id}/edit`)}
                     >
                       <EditIcon />
@@ -244,8 +325,8 @@ const Projects = () => {
                   </Tooltip>
                   <Tooltip title="Xóa">
                     <IconButton 
-                      size="small" 
-                      color="error" 
+                      size="small"
+                      color="error"
                       onClick={() => handleDelete(project._id)}
                     >
                       <DeleteIcon />
@@ -254,9 +335,9 @@ const Projects = () => {
                 </CardActions>
               </Card>
             </Grid>
-          ))
-        )}
-      </Grid>
+          ))}
+        </Grid>
+      )}
 
       {total > limit && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
@@ -266,6 +347,8 @@ const Projects = () => {
             onChange={(e, value) => setPage(value)}
             color="primary"
             size="large"
+            showFirstButton
+            showLastButton
           />
         </Box>
       )}

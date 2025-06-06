@@ -10,7 +10,7 @@ services:
       - key: PORT
         value: 10000
       - key: MONGODB_URI
-        value: mongodb+srv://tuananh:1234567890@cluster0.8jqgq.mongodb.net/fas?retryWrites=true&w=majority
+        value: mongodb+srv://FaSDB:FaSDB-Nhom40@fasdb.daingfd.mongodb.net/fas
       - key: SESSION_SECRET
         value: 678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c
       - key: JWT_SECRET

@@ -237,6 +237,9 @@ router.get('/google/callback',
         return res.redirect(`${defaultClientOrigin}/login?error=no_user_data`);
       }
 
+      // Cập nhật lastLogin
+      await User.findByIdAndUpdate(req.user._id, { lastLogin: new Date() });
+
       // Generate access token
       const accessToken = jwt.sign(
         { userId: req.user._id, email: req.user.email },
@@ -306,6 +309,9 @@ router.get('/microsoft/callback',
         console.error('No user data after Microsoft authentication');
         return res.redirect(`${defaultClientOrigin}/login?error=no_user_data`);
       }
+
+      // Cập nhật lastLogin
+      await User.findByIdAndUpdate(req.user._id, { lastLogin: new Date() });
 
       // Generate access token
       const accessToken = jwt.sign(

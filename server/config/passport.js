@@ -96,7 +96,8 @@ passport.use(new GoogleStrategy({
             avatar: profile.photos[0]?.value,
             emailVerified: true,
             type: 'user',
-            status: 'active'
+            status: 'active',
+            lastLogin: new Date()
           });
 
           console.log('About to save new user...');
@@ -117,6 +118,7 @@ passport.use(new GoogleStrategy({
                   if (!user.avatar && profile.photos[0]?.value) {
                     user.avatar = profile.photos[0].value;
                   }
+                  user.lastLogin = new Date();
                   await user.save();
                   console.log('Updated existing user with Google info');
                 }
@@ -145,6 +147,7 @@ passport.use(new GoogleStrategy({
           if (!user.avatar && profile.photos[0]?.value) {
             user.avatar = profile.photos[0].value;
           }
+          user.lastLogin = new Date();
 
           console.log('About to save updated user...');
           await user.save();

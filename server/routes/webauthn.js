@@ -212,6 +212,10 @@ router.post('/login/verify',
       authenticator.counter = authenticationInfo.newCounter;
       await authenticator.save();
 
+      // Cập nhật lastLogin
+      user.lastLogin = new Date();
+      await user.save();
+
       // Tạo JWT token
       const token = jwt.sign(
         { userId: user._id, email: user.email },
