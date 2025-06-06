@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, Outlet } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { Box, CircularProgress, Typography, Alert } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -61,7 +61,7 @@ const ErrorScreen = ({ error }) => (
 );
 
 // Protected Layout Component
-const ProtectedLayout = ({ children }) => {
+const ProtectedLayout = () => {
   const { user, loading, error } = useAuth();
   const location = useLocation();
 
@@ -82,7 +82,7 @@ const ProtectedLayout = ({ children }) => {
     <>
       <Navbar />
       <main className="main-content">
-        {children}
+        <Outlet />
       </main>
     </>
   );
@@ -211,12 +211,12 @@ function App() {
                 <Route path="/demo" element={<Demo />} />
 
                 {/* Protected routes */}
-                <Route element={<ProtectedLayout />}>
-                  <Route path="/projects" element={<Projects />} />
-                  <Route path="/projects/:id" element={<ProjectDetail />} />
-                  <Route path="/profile" element={<Profile />} />
-                  <Route path="/trash" element={<Trash />} />
-                  <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/" element={<ProtectedLayout />}>
+                  <Route path="projects" element={<Projects />} />
+                  <Route path="projects/:id" element={<ProjectDetail />} />
+                  <Route path="profile" element={<Profile />} />
+                  <Route path="trash" element={<Trash />} />
+                  <Route path="dashboard" element={<Dashboard />} />
                 </Route>
 
                 {/* Catch all route */}
