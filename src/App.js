@@ -204,7 +204,6 @@ function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginRoute />} />
                 <Route path="/register" element={<RegisterRoute />} />
-                <Route path="/oauth-callback/:provider" element={<OAuthCallback />} />
                 <Route path="/oauth-callback" element={<OAuthCallback />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />

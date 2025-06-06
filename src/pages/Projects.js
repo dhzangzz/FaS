@@ -50,25 +50,6 @@ const Projects = () => {
   const [total, setTotal] = useState(0);
   const limit = 9;
 
-  // Xử lý token từ query params
-  useEffect(() => {
-    const accessToken = searchParams.get('accessToken');
-    const refreshToken = searchParams.get('refreshToken');
-    
-    if (accessToken) {
-      localStorage.setItem('accessToken', accessToken);
-      if (refreshToken) {
-        localStorage.setItem('refreshToken', refreshToken);
-      }
-      
-      // Cập nhật user data trong AuthContext
-      fetchUserData().then(() => {
-        // Xóa token khỏi URL để bảo mật
-        navigate('/projects', { replace: true });
-      });
-    }
-  }, [searchParams, navigate, fetchUserData]);
-
   const fetchProjects = async () => {
     setLoading(true);
     setError('');

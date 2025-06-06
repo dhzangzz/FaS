@@ -167,7 +167,7 @@ export const AuthProvider = ({ children }) => {
       const destination = window.location.pathname === '/login' ? '/projects' : window.location.pathname;
       
       const params = new URLSearchParams({
-        redirect_uri: `${API_BASE_URL}/api/auth/google/callback`,
+        redirect_uri: `${CURRENT_DOMAIN}/oauth-callback`,
         destination: destination,
         client_origin: CURRENT_DOMAIN,
         client_id: GOOGLE_CLIENT_ID,
@@ -186,7 +186,7 @@ export const AuthProvider = ({ children }) => {
       const destination = window.location.pathname === '/login' ? '/projects' : window.location.pathname;
       
       const params = new URLSearchParams({
-        redirect_uri: `${API_BASE_URL}/api/auth/microsoft/callback`,
+        redirect_uri: `${CURRENT_DOMAIN}/oauth-callback`,
         destination: destination,
         client_origin: CURRENT_DOMAIN,
         client_id: MICROSOFT_CLIENT_ID,

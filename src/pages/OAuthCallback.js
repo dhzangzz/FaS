@@ -18,15 +18,22 @@ const OAuthCallback = () => {
         setError(null);
 
         console.log('Processing OAuth callback...');
+        console.log('Current URL:', window.location.href);
 
         // Get params from URL
         const token = searchParams.get('accessToken');
         const refreshToken = searchParams.get('refreshToken');
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');
-        const provider = searchParams.get('provider') || 'unknown';
+        const provider = searchParams.get('provider') || 'google'; // Default to google if not specified
 
-        console.log('URL params:', { token: !!token, refreshToken: !!refreshToken, error, errorCode });
+        console.log('URL params:', { 
+          hasToken: !!token, 
+          hasRefreshToken: !!refreshToken, 
+          error, 
+          errorCode,
+          provider
+        });
 
         // Check for error in URL
         if (error || errorCode) {
@@ -58,8 +65,8 @@ const OAuthCallback = () => {
 
           console.log('Redirecting to:', destination);
 
-          // Use window.location.replace for a clean redirect
-          window.location.replace(destination);
+          // Use navigate instead of window.location for smoother transition
+          navigate(destination, { replace: true });
         } else {
           throw new Error('Đăng nhập không thành công');
         }
@@ -81,16 +88,8 @@ const OAuthCallback = () => {
       }
     };
 
-    // Only process if we have URL params
-    if (location.search) {
-      handleCallback();
-    } else {
-      // No params, redirect to login
-      navigate('/login', { 
-        replace: true,
-        state: { error: 'Invalid callback URL' } 
-      });
-    }
+    // Process callback immediately
+    handleCallback();
   }, [navigate, location, searchParams, handleOAuthCallback]);
 
   if (loading) {
