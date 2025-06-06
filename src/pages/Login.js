@@ -69,6 +69,29 @@ const Login = () => {
   return (
     <Container maxWidth="sm">
       <Box sx={{ mt: 8, mb: 4 }}>
+        <Typography 
+          component={RouterLink} 
+          to="/" 
+          variant="h4" 
+          align="center" 
+          sx={{ 
+            mb: 4,
+            textDecoration: 'none',
+            color: '#ffffff',
+            fontWeight: 700,
+            fontSize: '32px',
+            letterSpacing: '-0.5px',
+            cursor: 'pointer',
+            display: 'block',
+            '&:hover': {
+              color: '#ffffff',
+              opacity: 0.9
+            }
+          }}
+        >
+          FaS
+        </Typography>
+
         <Typography variant="h4" component="h1" align="center" gutterBottom>
           Đăng nhập
         </Typography>

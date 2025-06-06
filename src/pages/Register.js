@@ -112,6 +112,29 @@ const Register = () => {
           alignItems: 'center',
         }}
       >
+        <Typography 
+          component={RouterLink} 
+          to="/" 
+          variant="h4" 
+          align="center" 
+          sx={{ 
+            mb: 4,
+            textDecoration: 'none',
+            color: '#ffffff',
+            fontWeight: 700,
+            fontSize: '32px',
+            letterSpacing: '-0.5px',
+            cursor: 'pointer',
+            display: 'block',
+            '&:hover': {
+              color: '#ffffff',
+              opacity: 0.9
+            }
+          }}
+        >
+          FaS
+        </Typography>
+
         <Typography
           component="h1"
           variant="h4"

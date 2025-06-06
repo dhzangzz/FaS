@@ -1,8 +1,11 @@
 import React from 'react';
 import { Box, Typography, Button, Container, Grid } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 const Home = () => {
+  const { user } = useAuth();
+
   return (
     <Box>
       {/* Hero Section */}
@@ -36,15 +39,33 @@ const Home = () => {
         </Typography>
 
         <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center' }}>
-          <Button
-            component={RouterLink}
-            to="/register"
-            variant="contained"
-            size="large"
-            sx={{ minWidth: 200 }}
-          >
-            Get Started
-          </Button>
+          {user ? (
+            <Button
+              component={RouterLink}
+              to="/projects"
+              variant="contained"
+              size="large"
+              sx={{ 
+                minWidth: 200,
+                background: 'linear-gradient(45deg, #2196F3 30%, #21CBF3 90%)',
+                '&:hover': {
+                  background: 'linear-gradient(45deg, #1976D2 30%, #00BCD4 90%)',
+                }
+              }}
+            >
+              Tạo projects
+            </Button>
+          ) : (
+            <Button
+              component={RouterLink}
+              to="/register"
+              variant="contained"
+              size="large"
+              sx={{ minWidth: 200 }}
+            >
+              Get Started
+            </Button>
+          )}
           <Button
             variant="outlined"
             size="large"

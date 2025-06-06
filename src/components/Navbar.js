@@ -82,65 +82,6 @@ const Navbar = () => {
 
           {user ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-              <Button
-                color="inherit"
-                component={RouterLink}
-                to="/projects"
-                sx={{ 
-                  fontSize: '0.9rem',
-                  fontWeight: 500,
-                  textTransform: 'none',
-                  opacity: isActive('/projects') ? 1 : 0.9,
-                  position: 'relative',
-                  '&:hover': {
-                    opacity: 1,
-                    background: 'transparent'
-                  },
-                  '&::after': isActive('/projects') ? {
-                    content: '""',
-                    position: 'absolute',
-                    bottom: -2,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: '20px',
-                    height: '2px',
-                    backgroundColor: '#fff',
-                    borderRadius: '2px'
-                  } : {}
-                }}
-              >
-                Projects
-              </Button>
-              <Button
-                color="inherit"
-                component={RouterLink}
-                to="/dashboard"
-                sx={{ 
-                  fontSize: '0.9rem',
-                  fontWeight: 500,
-                  textTransform: 'none',
-                  opacity: isActive('/dashboard') ? 1 : 0.9,
-                  position: 'relative',
-                  '&:hover': {
-                    opacity: 1,
-                    background: 'transparent'
-                  },
-                  '&::after': isActive('/dashboard') ? {
-                    content: '""',
-                    position: 'absolute',
-                    bottom: -2,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: '20px',
-                    height: '2px',
-                    backgroundColor: '#fff',
-                    borderRadius: '2px'
-                  } : {}
-                }}
-              >
-                Dashboard
-              </Button>
-              
               <Tooltip title="Account settings">
                 <IconButton
                   onClick={handleMenu}

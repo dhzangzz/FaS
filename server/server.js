@@ -40,10 +40,11 @@ app.get('/api/auth/google/callback',
       console.log('Google authentication successful');
       console.log('User:', req.user);
       
-      const { destination = '/projects', client_origin } = req.session.oauth || {};
+      const { client_origin } = req.session.oauth || {};
       const defaultClientOrigin = client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
         : 'http://localhost:3000');
+      const destination = '/';
       
       console.log('OAuth session data:', { destination, client_origin: defaultClientOrigin });
       
