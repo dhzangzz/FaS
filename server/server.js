@@ -1,4 +1,6 @@
 // Session configuration
+const userRoutes = require('./routes/users');
+
 app.use(session({
   secret: process.env.SESSION_SECRET || 'your-session-secret',
   resave: false,
@@ -71,6 +73,7 @@ app.get('/api/auth/google/callback',
 app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/users', userRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
