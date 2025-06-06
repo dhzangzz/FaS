@@ -256,7 +256,7 @@ router.get('/google/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${defaultClientOrigin}${destination}?accessToken=${accessToken}&refreshToken=${refreshToken}`;
+      const redirectUrl = `${defaultClientOrigin}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
@@ -329,7 +329,7 @@ router.get('/microsoft/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${defaultClientOrigin}${destination}?accessToken=${accessToken}&refreshToken=${refreshToken}`;
+      const redirectUrl = `${defaultClientOrigin}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
