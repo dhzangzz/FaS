@@ -64,10 +64,14 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // Initialize OAuth2 client
+const FRONTEND_URL = process.env.NODE_ENV === 'production' 
+  ? 'https://fas-l450.onrender.com'
+  : 'http://localhost:3000';
+
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
-  process.env.FRONTEND_URL + '/oauth-callback'
+  FRONTEND_URL + '/oauth-callback'
 );
 
 // Routes
@@ -78,16 +82,29 @@ app.use('/api/projects', projectRoutes);
 // OAuth callback route
 app.get('/oauth-callback', async (req, res) => {
   try {
-    const { code, state } = req.query;
-    const redirectUri = req.session.redirect_uri || `${process.env.FRONTEND_URL}/oauth-callback`;
+    const { code, state, accessToken, refreshToken, destination } = req.query;
+    
+    // Nếu có accessToken, đây là redirect từ frontend
+    if (accessToken) {
+      return res.redirect(`${FRONTEND_URL}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination || '/projects'}`);
+    }
+
+    // Nếu không có code, trả về lỗi
+    if (!code) {
+      return res.status(400).json({ error: 'No authorization code provided' });
+    }
+
+    const redirectUri = req.session.redirect_uri || `${FRONTEND_URL}/oauth-callback`;
     
     // Verify state to prevent CSRF
     if (state !== req.session.oauth_state) {
       return res.status(400).json({ error: 'Invalid state parameter' });
     }
 
-    // Update redirect URI
+    // Update oauth2Client configuration
     oauth2Client.setCredentials({
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
       redirect_uri: redirectUri
     });
 
@@ -116,17 +133,17 @@ app.get('/oauth-callback', async (req, res) => {
     }
 
     // Generate JWT
-    const accessToken = generateToken(user);
+    const newAccessToken = generateToken(user);
 
     // Clear OAuth session data
     delete req.session.oauth_state;
     delete req.session.redirect_uri;
 
     // Redirect with tokens
-    res.redirect(`${process.env.FRONTEND_URL}/auth-success?accessToken=${accessToken}`);
+    res.redirect(`${FRONTEND_URL}/oauth-callback?accessToken=${newAccessToken}&refreshToken=${tokens.refresh_token}&destination=/projects`);
   } catch (error) {
     console.error('OAuth callback error:', error);
-    res.redirect(`${process.env.FRONTEND_URL}/auth-error`);
+    res.redirect(`${FRONTEND_URL}/auth-error`);
   }
 });
 
