@@ -99,11 +99,11 @@ const Navbar = () => {
                     sx={{ 
                       width: 35, 
                       height: 35,
-                      bgcolor: user.picture ? 'transparent' : '#2196f3',
+                      bgcolor: user.avatar ? 'transparent' : '#2196f3',
                       fontSize: '1rem',
                       fontWeight: 600
                     }}
-                    src={user.picture}
+                    src={user.avatar}
                   >
                     {user.fullname?.charAt(0) || user.email?.charAt(0)}
                   </Avatar>

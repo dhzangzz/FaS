@@ -17,7 +17,17 @@ const LandingPage = () => {
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = React.useState(null);
 
-  console.log('LandingPage rendering - User state:', user);
+  console.log('LandingPage rendering - Full user state:', {
+    hasUser: !!user,
+    userData: user ? {
+      id: user._id,
+      email: user.email,
+      fullname: user.fullname,
+      avatar: user.avatar,
+      picture: user.picture,
+      status: user.status
+    } : null
+  });
 
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget);
@@ -61,7 +71,7 @@ const LandingPage = () => {
               {console.log('Rendering user menu with data:', {
                 fullname: user.fullname,
                 email: user.email,
-                picture: user.picture
+                avatar: user.avatar
               })}
               <IconButton
                 onClick={handleMenu}
@@ -79,11 +89,11 @@ const LandingPage = () => {
                   sx={{ 
                     width: 35, 
                     height: 35,
-                    bgcolor: user.picture ? 'transparent' : '#2196f3',
+                    bgcolor: user.avatar ? 'transparent' : '#2196f3',
                     fontSize: '1rem',
                     fontWeight: 600
                   }}
-                  src={user.picture}
+                  src={user.avatar}
                 >
                   {user.fullname?.charAt(0) || user.email?.charAt(0)}
                 </Avatar>

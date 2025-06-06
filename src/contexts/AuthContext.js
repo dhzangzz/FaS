@@ -322,7 +322,8 @@ export const AuthProvider = ({ children }) => {
       // Get user info
       console.log('Fetching user info after OAuth...');
       const response = await api.get('/api/auth/me');
-      console.log('OAuth user info response:', response.data);
+      console.log('Full OAuth user info response:', response.data);
+      console.log('User object from response:', response.data?.user);
       
       if (!response.data || !response.data.user) {
         throw new Error('Invalid user data received');
@@ -330,16 +331,30 @@ export const AuthProvider = ({ children }) => {
 
       const userData = response.data.user;
       
+      // Log user data before setting state
+      console.log('User data before setting state:', {
+        id: userData._id,
+        email: userData.email,
+        fullname: userData.fullname,
+        avatar: userData.avatar,
+        picture: userData.picture,
+        status: userData.status,
+        registrationCompleted: userData.registrationCompleted
+      });
+
       // Update auth state
-      console.log('Updating auth state with user:', userData);
+      console.log('Updating auth state with user data...');
       setUser(userData);
       setIsAuthenticated(true);
       setLoading(false);
 
-      console.log('OAuth callback successful:', {
+      // Log final state
+      console.log('Final auth state:', {
         hasUser: !!userData,
         isAuthenticated: true,
-        userStatus: userData.status
+        userStatus: userData.status,
+        userAvatar: userData.avatar,
+        userPicture: userData.picture
       });
 
       return userData;
