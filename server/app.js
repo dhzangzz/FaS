@@ -7,8 +7,12 @@ const MongoStore = require('connect-mongo');
 const passport = require('passport');
 const errorHandler = require('./middleware/errorHandler');
 const { apiLimiter } = require('./middleware/rateLimiter');
+const { authenticateToken } = require('./middleware/auth');
 
 const app = express();
+
+// Trust proxy - required for rate limiting behind reverse proxy
+app.set('trust proxy', 1);
 
 // Session configuration
 app.use(session({
@@ -63,7 +67,12 @@ app.use(helmet({
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(morgan('dev'));
-app.use(apiLimiter);
+
+// Rate limiting for all routes except demo
+app.use(/^(?!\/api\/webauthn-demo).*$/, apiLimiter);
+
+// Auth middleware for all routes except demo and public routes
+app.use(/^(?!\/api\/webauthn-demo|\/api\/public).*$/, authenticateToken);
 
 // Routes
 app.use('/api/auth', require('./routes/auth'));
@@ -71,6 +80,9 @@ app.use('/api/webauthn', require('./routes/webauthn'));
 app.use('/api/projects', require('./routes/project'));
 app.use('/api/users', require('./routes/user'));
 app.use('/api/stats', require('./routes/stats'));
+
+const webauthnDemoRoutes = require('./routes/webauthnDemo');
+app.use('/api/webauthn-demo', webauthnDemoRoutes);
 
 // Error handling
 app.use(errorHandler);

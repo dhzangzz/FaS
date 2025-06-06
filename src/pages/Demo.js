@@ -3,28 +3,29 @@ import { Box, Typography, TextField, Button, Paper, Alert, Container } from '@mu
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 
 const Demo = () => {
-  const [email, setEmail] = useState('');
-  const [fullname, setFullname] = useState('');
+  const [username, setUsername] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState(null);
 
   const handleRegister = async () => {
     try {
+      if (!username) {
+        setError('Vui lòng nhập username');
+        return;
+      }
+
       setLoading(true);
       setError('');
       setSuccess('');
 
       // 1. Lấy registration options
-      const optionsRes = await fetch('/api/webauthn/public-register/start', {
+      const optionsRes = await fetch('/api/webauthn/register/start', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'X-Client-ID': 'demo-client-id',
-          'X-Client-Secret': 'demo-client-secret'
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email, fullname })
+        body: JSON.stringify({ username })
       });
 
       if (!optionsRes.ok) {
@@ -38,14 +39,15 @@ const Demo = () => {
       const attestationResponse = await startRegistration(options);
 
       // 3. Gửi kết quả về server
-      const verifyRes = await fetch('/api/webauthn/public-register/finish', {
+      const verifyRes = await fetch('/api/webauthn/register/finish', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'X-Client-ID': 'demo-client-id',
-          'X-Client-Secret': 'demo-client-secret'
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email, credential: attestationResponse })
+        body: JSON.stringify({ 
+          username,
+          attestation: attestationResponse 
+        })
       });
 
       if (!verifyRes.ok) {
@@ -53,9 +55,7 @@ const Demo = () => {
         throw new Error(err.error || 'Failed to verify registration');
       }
 
-      const verify = await verifyRes.json();
-      setUser(verify.user);
-      setSuccess('Đăng ký thành công!');
+      setSuccess('Đăng ký Passkey thành công!');
     } catch (err) {
       console.error('Registration error:', err);
       setError(err.message || 'Có lỗi xảy ra khi đăng ký');
@@ -66,19 +66,22 @@ const Demo = () => {
 
   const handleLogin = async () => {
     try {
+      if (!username) {
+        setError('Vui lòng nhập username');
+        return;
+      }
+
       setLoading(true);
       setError('');
       setSuccess('');
 
       // 1. Lấy authentication options
-      const optionsRes = await fetch('/api/webauthn/public-authenticate/start', {
+      const optionsRes = await fetch('/api/webauthn/authenticate/start', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'X-Client-ID': 'demo-client-id',
-          'X-Client-Secret': 'demo-client-secret'
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ username })
       });
 
       if (!optionsRes.ok) {
@@ -92,14 +95,15 @@ const Demo = () => {
       const assertionResponse = await startAuthentication(options);
 
       // 3. Gửi kết quả về server
-      const verifyRes = await fetch('/api/webauthn/public-authenticate/finish', {
+      const verifyRes = await fetch('/api/webauthn/authenticate/finish', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'X-Client-ID': 'demo-client-id',
-          'X-Client-Secret': 'demo-client-secret'
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email, credential: assertionResponse })
+        body: JSON.stringify({ 
+          username,
+          assertion: assertionResponse 
+        })
       });
 
       if (!verifyRes.ok) {
@@ -107,8 +111,6 @@ const Demo = () => {
         throw new Error(err.error || 'Failed to verify authentication');
       }
 
-      const verify = await verifyRes.json();
-      setUser(verify.user);
       setSuccess('Đăng nhập thành công!');
     } catch (err) {
       console.error('Authentication error:', err);
@@ -121,100 +123,69 @@ const Demo = () => {
   return (
     <Container maxWidth="sm">
       <Box sx={{ mt: 8, mb: 4 }}>
-        <Typography variant="h4" component="h1" gutterBottom>
-          Demo tích hợp WebAuthn/Passkey
+        <Typography variant="h4" component="h1" gutterBottom align="center">
+          Demo WebAuthn/Passkey
         </Typography>
-        <Typography variant="body1" color="text.secondary" paragraph>
+        <Typography variant="body1" gutterBottom align="center">
           Trang demo này minh họa cách tích hợp WebAuthn/Passkey vào ứng dụng của bạn.
-          Sử dụng các API public để đăng ký và đăng nhập bằng passkey.
         </Typography>
+      </Box>
 
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
+      <Paper sx={{ p: 4 }}>
+        <Box component="form" sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <TextField
+            label="Username *"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={loading}
+            fullWidth
+          />
 
-        {success && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {success}
-          </Alert>
-        )}
-
-        <Paper sx={{ p: 3, mb: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            {user ? 'Thông tin người dùng' : 'Đăng ký/Đăng nhập'}
-          </Typography>
-
-          {user ? (
-            <Box>
-              <Typography>Email: {user.email}</Typography>
-              <Typography>Họ tên: {user.fullname}</Typography>
-              <Button
-                variant="outlined"
-                onClick={() => setUser(null)}
-                sx={{ mt: 2 }}
-              >
-                Đăng xuất
-              </Button>
-            </Box>
-          ) : (
-            <Box component="form" noValidate>
-              <TextField
-                margin="normal"
-                required
-                fullWidth
-                label="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
-              />
-              <TextField
-                margin="normal"
-                required
-                fullWidth
-                label="Họ tên"
-                value={fullname}
-                onChange={(e) => setFullname(e.target.value)}
-                disabled={loading}
-              />
-              <Box sx={{ mt: 2, display: 'flex', gap: 2 }}>
-                <Button
-                  variant="contained"
-                  onClick={handleRegister}
-                  disabled={loading || !email || !fullname}
-                >
-                  {loading ? 'Đang xử lý...' : 'Đăng ký'}
-                </Button>
-                <Button
-                  variant="outlined"
-                  onClick={handleLogin}
-                  disabled={loading || !email}
-                >
-                  {loading ? 'Đang xử lý...' : 'Đăng nhập'}
-                </Button>
-              </Box>
-            </Box>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
           )}
-        </Paper>
 
-        <Paper sx={{ p: 3 }}>
-          <Typography variant="h6" gutterBottom>
-            Hướng dẫn sử dụng
-          </Typography>
-          <Typography variant="body2" paragraph>
-            1. Nhập email và họ tên
-          </Typography>
-          <Typography variant="body2" paragraph>
-            2. Click "Đăng ký" để tạo tài khoản mới với passkey
-          </Typography>
-          <Typography variant="body2" paragraph>
-            3. Hoặc click "Đăng nhập" nếu đã có tài khoản
-          </Typography>
-          <Typography variant="body2" paragraph>
-            4. Làm theo hướng dẫn của trình duyệt để tạo/xác thực passkey
-          </Typography>
-        </Paper>
+          {success && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              {success}
+            </Alert>
+          )}
+
+          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center' }}>
+            <Button
+              variant="contained"
+              onClick={handleRegister}
+              disabled={loading}
+              sx={{ minWidth: 120 }}
+            >
+              {loading ? 'Đang xử lý...' : 'Đăng ký'}
+            </Button>
+            <Button
+              variant="outlined"
+              onClick={handleLogin}
+              disabled={loading}
+              sx={{ minWidth: 120 }}
+            >
+              {loading ? 'Đang xử lý...' : 'Đăng nhập'}
+            </Button>
+          </Box>
+        </Box>
+      </Paper>
+
+      <Box sx={{ mt: 4 }}>
+        <Typography variant="h6" gutterBottom>
+          Hướng dẫn sử dụng
+        </Typography>
+        <Typography component="div">
+          <ol>
+            <li>Nhập username</li>
+            <li>Click "Đăng ký" để tạo tài khoản mới với passkey</li>
+            <li>Hoặc click "Đăng nhập" nếu đã có tài khoản</li>
+            <li>Làm theo hướng dẫn của trình duyệt để tạo/xác thực passkey</li>
+          </ol>
+        </Typography>
       </Box>
     </Container>
   );

@@ -5,6 +5,7 @@ import { Box, CircularProgress, Typography, Alert } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
+import WebAuthnDemo from './pages/WebAuthnDemo';
 
 // Lazy load components
 const AuthForm = React.lazy(() => import('./components/AuthForm'));
@@ -216,6 +217,7 @@ function App() {
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/demo" element={<Demo />} />
+                <Route path="/webauthn-demo" element={<WebAuthnDemo />} />
 
                 {/* Protected routes */}
                 <Route path="/" element={<ProtectedLayout />}>
