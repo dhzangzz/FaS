@@ -247,6 +247,9 @@ export const AuthProvider = ({ children }) => {
       setIsAuthenticated(true);
       setLoading(false);
 
+      // Wait for state update to complete
+      await new Promise(resolve => setTimeout(resolve, 0));
+
       return userData;
     } catch (error) {
       console.error('OAuth callback error:', error);
@@ -313,6 +316,20 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUserProfile = async (profileData) => {
+    try {
+      const response = await api.put('/api/users/profile', profileData);
+      if (response.data) {
+        setUser(response.data);
+        return response.data;
+      }
+      throw new Error('Failed to update profile');
+    } catch (error) {
+      console.error('Update profile error:', error);
+      throw new Error(error.response?.data?.error || 'Failed to update profile');
+    }
+  };
+
   const value = {
     user,
     loading,
@@ -328,6 +345,7 @@ export const AuthProvider = ({ children }) => {
     loginWithPasskey,
     verifyEmail,
     fetchUserData,
+    updateUserProfile,
   };
 
   return (

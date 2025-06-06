@@ -45,7 +45,7 @@ const AuthSuccess = () => {
           localStorage.setItem('refreshToken', refreshToken);
         }
 
-        // Update auth context
+        // Update auth context and wait for user data
         const userData = await handleOAuthCallback(accessToken, refreshToken, provider);
         console.log('User data:', userData);
 
