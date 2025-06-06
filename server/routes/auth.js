@@ -196,9 +196,9 @@ router.post('/login', authLimiter, async (req, res) => {
 router.get('/google',
   (req, res, next) => {
     console.log('Starting Google OAuth flow...');
-    const { destination, client_origin } = req.query;
-    console.log('OAuth params:', { destination, client_origin });
-    req.session.oauth = { destination, client_origin };
+    const { destination, client_origin, redirect_uri } = req.query;
+    console.log('OAuth params:', { destination, client_origin, redirect_uri });
+    req.session.oauth = { destination, client_origin, redirect_uri };
     next();
   },
   passport.authenticate('google', {
@@ -225,12 +225,18 @@ router.get('/google/callback',
       console.log('Google authentication successful');
       console.log('User:', req.user);
       
-      const { destination = '/projects', client_origin } = req.session.oauth || {};
+      const { destination = '/projects', client_origin, redirect_uri } = req.session.oauth || {};
       const defaultClientOrigin = client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
         : 'http://localhost:3000');
       
-      console.log('OAuth session data:', { destination, client_origin: defaultClientOrigin });
+      const defaultRedirectUri = redirect_uri || `${defaultClientOrigin}/oauth-callback`;
+      
+      console.log('OAuth session data:', { 
+        destination, 
+        client_origin: defaultClientOrigin,
+        redirect_uri: defaultRedirectUri 
+      });
       
       if (!req.user) {
         console.error('No user data after Google authentication');
@@ -250,18 +256,34 @@ router.get('/google/callback',
       // Generate refresh token
       const refreshToken = await generateRefreshToken(req.user, req);
 
-      console.log('Tokens generated successfully');
+      console.log('Generated tokens:', { 
+        accessTokenLength: accessToken.length,
+        refreshTokenLength: refreshToken.length,
+        accessTokenValid: !!accessToken,
+        refreshTokenValid: !!refreshToken
+      });
+
+      // Verify token can be decoded
+      try {
+        const decoded = jwt.verify(accessToken, process.env.JWT_SECRET);
+        console.log('Token verification successful:', {
+          userId: decoded.userId,
+          email: decoded.email,
+          exp: new Date(decoded.exp * 1000)
+        });
+      } catch (error) {
+        console.error('Token verification failed:', error);
+      }
 
       // Clear oauth session data
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${defaultClientOrigin}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
+      const redirectUrl = `${defaultRedirectUri}?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
       console.error('Google callback error:', error);
-      console.error('Error stack:', error.stack);
       const defaultClientOrigin = req.session.oauth?.client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
         : 'http://localhost:3000');

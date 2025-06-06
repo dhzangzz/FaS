@@ -9,6 +9,7 @@ const path = require('path');
 const mongoose = require('mongoose');
 const User = require('./models/User');
 const MongoStore = require('connect-mongo');
+const google = require('googleapis');
 
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
@@ -66,6 +67,62 @@ app.use(passport.session());
 app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
+
+// OAuth callback route
+app.get('/oauth-callback', async (req, res) => {
+  try {
+    const { code, state } = req.query;
+    const redirectUri = req.session.redirect_uri || `${process.env.FRONTEND_URL}/oauth-callback`;
+    
+    // Verify state to prevent CSRF
+    if (state !== req.session.oauth_state) {
+      return res.status(400).json({ error: 'Invalid state parameter' });
+    }
+
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET,
+      redirectUri
+    );
+
+    // Exchange code for tokens
+    const { tokens } = await oauth2Client.getToken(code);
+    const { id_token, access_token } = tokens;
+
+    // Verify ID token
+    const ticket = await oauth2Client.verifyIdToken({
+      idToken: id_token,
+      audience: process.env.GOOGLE_CLIENT_ID
+    });
+
+    const payload = ticket.getPayload();
+    const userId = payload.sub;
+
+    // Find or create user
+    let user = await User.findOne({ googleId: userId });
+    if (!user) {
+      user = await User.create({
+        googleId: userId,
+        email: payload.email,
+        name: payload.name,
+        picture: payload.picture
+      });
+    }
+
+    // Generate JWT
+    const jwt = generateToken(user);
+
+    // Clear OAuth session data
+    delete req.session.oauth_state;
+    delete req.session.redirect_uri;
+
+    // Redirect with tokens
+    res.redirect(`${process.env.FRONTEND_URL}/auth-success?token=${jwt}`);
+  } catch (error) {
+    console.error('OAuth callback error:', error);
+    res.redirect(`${process.env.FRONTEND_URL}/auth-error`);
+  }
+});
 
 // Serve static files from the React app in production
 if (process.env.NODE_ENV === 'production') {

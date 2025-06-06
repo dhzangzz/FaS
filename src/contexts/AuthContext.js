@@ -169,6 +169,7 @@ export const AuthProvider = ({ children }) => {
       const params = new URLSearchParams({
         destination: destination,
         client_origin: CURRENT_DOMAIN,
+        redirect_uri: `${CURRENT_DOMAIN}/oauth-callback`,
         client_id: GOOGLE_CLIENT_ID,
         timestamp: Date.now()
       });
@@ -248,7 +249,11 @@ export const AuthProvider = ({ children }) => {
       
       console.log('Tokens saved:', { 
         accessTokenSaved: !!savedAccessToken, 
-        refreshTokenSaved: !!savedRefreshToken 
+        refreshTokenSaved: !!savedRefreshToken,
+        accessTokenLength: savedAccessToken?.length,
+        refreshTokenLength: savedRefreshToken?.length,
+        accessTokenMatch: savedAccessToken === accessToken,
+        refreshTokenMatch: savedRefreshToken === refreshToken
       });
 
       if (!savedAccessToken) {
