@@ -84,9 +84,17 @@ app.get('/oauth-callback', async (req, res) => {
   try {
     const { code, state, accessToken, refreshToken, destination } = req.query;
     
-    // Nếu có accessToken, đây là redirect từ frontend
+    // Nếu có accessToken, đây là redirect từ auth route, chuyển thẳng đến frontend
     if (accessToken) {
-      return res.redirect(`${FRONTEND_URL}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination || '/projects'}`);
+      // Thêm provider vào URL để frontend biết nguồn xác thực
+      const provider = req.session.oauth?.provider || 'google';
+      const finalDestination = destination || '/projects';
+      
+      // Clear session data
+      delete req.session.oauth;
+      
+      // Redirect đến frontend component để xử lý token
+      return res.redirect(`${FRONTEND_URL}/auth-success?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${finalDestination}&provider=${provider}`);
     }
 
     // Nếu không có code, trả về lỗi
@@ -139,8 +147,8 @@ app.get('/oauth-callback', async (req, res) => {
     delete req.session.oauth_state;
     delete req.session.redirect_uri;
 
-    // Redirect with tokens
-    res.redirect(`${FRONTEND_URL}/oauth-callback?accessToken=${newAccessToken}&refreshToken=${tokens.refresh_token}&destination=/projects`);
+    // Redirect to frontend auth success page
+    res.redirect(`${FRONTEND_URL}/auth-success?accessToken=${newAccessToken}&refreshToken=${tokens.refresh_token}&destination=/projects&provider=google`);
   } catch (error) {
     console.error('OAuth callback error:', error);
     res.redirect(`${FRONTEND_URL}/auth-error`);

@@ -19,6 +19,7 @@ const Profile = React.lazy(() => import('./pages/Profile'));
 const Trash = React.lazy(() => import('./pages/Trash'));
 const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));
 const VerifyEmail = React.lazy(() => import('./pages/VerifyEmail'));
+const AuthSuccess = React.lazy(() => import('./pages/AuthSuccess'));
 
 // Loading component
 const LoadingScreen = () => (
@@ -205,6 +206,7 @@ function App() {
                 <Route path="/login" element={<LoginRoute />} />
                 <Route path="/register" element={<RegisterRoute />} />
                 <Route path="/oauth-callback" element={<OAuthCallback />} />
+                <Route path="/auth-success" element={<AuthSuccess />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/demo" element={<Demo />} />

@@ -217,60 +217,43 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const handleOAuthCallback = async (accessToken, refreshToken, provider) => {
+  const handleOAuthCallback = async (accessToken, refreshToken, provider = 'google') => {
     try {
       if (!accessToken) {
         throw new Error('No access token provided');
       }
 
-      console.log('Saving tokens...', { accessToken, refreshToken, provider });
-
-      // Set tokens in localStorage
+      // Save tokens
       localStorage.setItem('accessToken', accessToken);
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
       }
 
-      // Set default authorization header
-      api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
-      
-      // Fetch user data
-      const success = await fetchUserData();
-      if (!success) {
-        throw new Error('Failed to fetch user data');
-      }
-
-      // Set authentication state
-      setIsAuthenticated(true);
-
-      // Verify tokens were saved
-      const savedAccessToken = localStorage.getItem('accessToken');
-      const savedRefreshToken = localStorage.getItem('refreshToken');
-      
-      console.log('Tokens saved:', { 
-        accessTokenSaved: !!savedAccessToken, 
-        refreshTokenSaved: !!savedRefreshToken,
-        accessTokenLength: savedAccessToken?.length,
-        refreshTokenLength: savedRefreshToken?.length,
-        accessTokenMatch: savedAccessToken === accessToken,
-        refreshTokenMatch: savedRefreshToken === refreshToken,
-        provider
+      // Get user info
+      const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`
+        }
       });
 
-      if (!savedAccessToken) {
-        throw new Error('Failed to save tokens');
+      if (!response.ok) {
+        throw new Error('Failed to get user info');
       }
 
-      return true;
+      const userData = await response.json();
+      
+      // Update auth state
+      setUser(userData);
+      setIsAuthenticated(true);
+      setLoading(false);
+
+      return userData;
     } catch (error) {
       console.error('OAuth callback error:', error);
-      // Clean up on error
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      delete api.defaults.headers.common['Authorization'];
+      setUser(null);
       setIsAuthenticated(false);
-      setError('Xác thực thất bại. Vui lòng thử lại.');
-      return false;
+      setLoading(false);
+      throw error;
     }
   };
 

@@ -182,148 +182,152 @@ passport.use(new GoogleStrategy({
 
 // Microsoft OAuth Strategy
 passport.use(new MicrosoftStrategy({
-    clientID: process.env.MICROSOFT_CLIENT_ID,
-    clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-    callbackURL: process.env.NODE_ENV === 'production'
-      ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
-      : 'http://localhost:5000/api/auth/microsoft/callback',
-    scope: ['email', 'offline_access', 'openid', 'profile'],
-    tenant: process.env.MICROSOFT_TENANT_ID
-  },
-  async (accessToken, refreshToken, profile, done) => {
-    try {
-      console.log('Microsoft OAuth profile received:', {
-        id: profile.id,
-        email: profile.emails?.[0]?.value,
-        name: profile.displayName
-      });
+  clientID: process.env.MICROSOFT_CLIENT_ID,
+  clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
+  callbackURL: process.env.NODE_ENV === 'production'
+    ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
+    : 'http://localhost:5000/api/auth/microsoft/callback',
+  scope: ['email', 'offline_access', 'openid', 'profile'],
+  tenant: process.env.MICROSOFT_TENANT_ID,
+  authorizationURL: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+  tokenURL: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+  responseType: 'code',
+  responseMode: 'query',
+  validateIssuer: false,
+  passReqToCallback: true
+}, async (req, accessToken, refreshToken, profile, done) => {
+  try {
+    console.log('Microsoft OAuth profile received:', {
+      id: profile.id,
+      email: profile.emails?.[0]?.value,
+      name: profile.displayName
+    });
 
-      // Check if user exists
-      let user = await User.findOne({ 
-        $or: [
-          { microsoftId: profile.id },
-          { email: profile.emails?.[0]?.value }
-        ]
-      });
+    // Check if user exists
+    let user = await User.findOne({ 
+      $or: [
+        { microsoftId: profile.id },
+        { email: profile.emails?.[0]?.value }
+      ]
+    });
 
-      console.log('Existing user found:', user ? 'yes' : 'no');
+    console.log('Existing user found:', user ? 'yes' : 'no');
 
-      if (!user) {
-        // Create new user
+    if (!user) {
+      // Create new user
+      try {
+        console.log('Creating new user with data:', {
+          email: profile.emails[0].value,
+          fullname: profile.displayName,
+          microsoftId: profile.id,
+          hasAvatar: !!profile._json?.photo
+        });
+
+        user = new User({
+          email: profile.emails[0].value,
+          fullname: profile.displayName,
+          microsoftId: profile.id,
+          avatar: profile._json?.photo,
+          type: 'user',
+          status: 'active',
+          emailVerified: true,
+          registrationCompleted: true,
+          createdAt: new Date(),
+          lastLogin: new Date()
+        });
+
+        console.log('About to save new user...');
         try {
-          console.log('Creating new user with data:', {
-            email: profile.emails[0].value,
-            fullname: profile.displayName,
-            microsoftId: profile.id,
-            hasAvatar: !!profile._json?.photo
-          });
-
-          user = new User({
-            email: profile.emails[0].value,
-            fullname: profile.displayName,
-            microsoftId: profile.id,
-            avatar: profile._json?.photo,
-            type: 'user',
-            status: 'active',
-            emailVerified: true,
-            registrationCompleted: true,
-            createdAt: new Date(),
-            lastLogin: new Date()
-          });
-
-          console.log('About to save new user...');
-          try {
-            await user.save();
-            console.log('New user saved successfully:', user.email);
-          } catch (saveError) {
-            if (saveError.code === 11000) {
-              // Duplicate key error - try to find the user again
-              console.log('Duplicate key error - trying to find existing user...');
-              user = await User.findOne({ email: profile.emails[0].value });
-              if (user) {
-                console.log('Found existing user after duplicate key error');
-                // Update Microsoft info if needed
-                if (!user.microsoftId) {
-                  user.microsoftId = profile.id;
-                  user.emailVerified = true;
-                  if (!user.avatar && profile._json?.photo) {
-                    user.avatar = profile._json.photo;
-                  }
-                  user.lastLogin = new Date();
-                  await user.save();
-                  console.log('Updated existing user with Microsoft info');
+          await user.save();
+          console.log('New user saved successfully:', user.email);
+        } catch (saveError) {
+          if (saveError.code === 11000) {
+            // Duplicate key error - try to find the user again
+            console.log('Duplicate key error - trying to find existing user...');
+            user = await User.findOne({ email: profile.emails[0].value });
+            if (user) {
+              console.log('Found existing user after duplicate key error');
+              // Update Microsoft info if needed
+              if (!user.microsoftId) {
+                user.microsoftId = profile.id;
+                user.emailVerified = true;
+                if (!user.avatar && profile._json?.photo) {
+                  user.avatar = profile._json.photo;
                 }
-              } else {
-                console.error('Could not find user after duplicate key error');
-                throw saveError;
+                user.lastLogin = new Date();
+                await user.save();
+                console.log('Updated existing user with Microsoft info');
               }
             } else {
+              console.error('Could not find user after duplicate key error');
               throw saveError;
             }
+          } else {
+            throw saveError;
           }
-        } catch (createError) {
-          console.error('Error creating new user:', {
-            error: createError.message,
-            code: createError.code,
-            stack: createError.stack
-          });
-          return done(createError);
         }
-      } else if (!user.microsoftId) {
-        // Link Microsoft account to existing user
-        try {
-          console.log('Updating existing user with Microsoft info:', user.email);
-          user.microsoftId = profile.id;
-          user.emailVerified = true;
-          if (!user.avatar && profile._json?.photo) {
-            user.avatar = profile._json.photo;
-          }
-          user.lastLogin = new Date();
-
-          console.log('About to save updated user...');
-          await user.save();
-          console.log('User updated successfully:', user.email);
-        } catch (updateError) {
-          console.error('Error updating existing user:', {
-            error: updateError.message,
-            code: updateError.code,
-            stack: updateError.stack
-          });
-          return done(updateError);
-        }
-      } else {
-        // Update last login
-        try {
-          console.log('Updating last login for user:', user.email);
-          user.lastLogin = new Date();
-          await user.save();
-          console.log('Last login updated successfully');
-        } catch (updateError) {
-          console.error('Error updating last login:', {
-            error: updateError.message,
-            code: updateError.code,
-            stack: updateError.stack
-          });
-          return done(updateError);
-        }
+      } catch (createError) {
+        console.error('Error creating new user:', {
+          error: createError.message,
+          code: createError.code,
+          stack: createError.stack
+        });
+        return done(createError);
       }
+    } else if (!user.microsoftId) {
+      // Link Microsoft account to existing user
+      try {
+        console.log('Updating existing user with Microsoft info:', user.email);
+        user.microsoftId = profile.id;
+        user.emailVerified = true;
+        if (!user.avatar && profile._json?.photo) {
+          user.avatar = profile._json.photo;
+        }
+        user.lastLogin = new Date();
 
-      if (!user) {
-        console.error('User object is null after operations');
-        return done(new Error('Failed to create or update user'));
+        console.log('About to save updated user...');
+        await user.save();
+        console.log('User updated successfully:', user.email);
+      } catch (updateError) {
+        console.error('Error updating existing user:', {
+          error: updateError.message,
+          code: updateError.code,
+          stack: updateError.stack
+        });
+        return done(updateError);
       }
-
-      console.log('Authentication successful for user:', user.email);
-      return done(null, user);
-    } catch (error) {
-      console.error('Microsoft OAuth error:', {
-        error: error.message,
-        code: error.code,
-        stack: error.stack
-      });
-      return done(error);
+    } else {
+      // Update last login
+      try {
+        console.log('Updating last login for user:', user.email);
+        user.lastLogin = new Date();
+        await user.save();
+        console.log('Last login updated successfully');
+      } catch (updateError) {
+        console.error('Error updating last login:', {
+          error: updateError.message,
+          code: updateError.code,
+          stack: updateError.stack
+        });
+        return done(updateError);
+      }
     }
+
+    if (!user) {
+      console.error('User object is null after operations');
+      return done(new Error('Failed to create or update user'));
+    }
+
+    console.log('Authentication successful for user:', user.email);
+    return done(null, user);
+  } catch (error) {
+    console.error('Microsoft OAuth error:', {
+      error: error.message,
+      code: error.code,
+      stack: error.stack
+    });
+    return done(error);
   }
-));
+}));
 
 module.exports = passport; 
