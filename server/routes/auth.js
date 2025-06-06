@@ -230,7 +230,7 @@ router.get('/google/callback',
         ? 'https://fas-l450.onrender.com'
         : 'http://localhost:3000');
       
-      const defaultRedirectUri = redirect_uri || `${defaultClientOrigin}/oauth-callback`;
+      const defaultRedirectUri = `${defaultClientOrigin}/auth-success`;
       
       console.log('OAuth session data:', { 
         destination, 
@@ -351,7 +351,7 @@ router.get('/microsoft/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${defaultClientOrigin}/oauth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
+      const redirectUrl = `${defaultClientOrigin}/auth-success?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {

@@ -6,7 +6,7 @@ import { Box, CircularProgress, Typography, Alert } from '@mui/material';
 const AuthSuccess = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { handleOAuthCallback } = useAuth();
+  const { handleOAuthCallback, user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -46,10 +46,17 @@ const AuthSuccess = () => {
         }
 
         // Update auth context
-        await handleOAuthCallback(accessToken, refreshToken, provider);
+        const userData = await handleOAuthCallback(accessToken, refreshToken, provider);
+        console.log('User data:', userData);
 
-        // Navigate to destination
-        navigate(destination);
+        // Check user status and registration
+        if (userData.status === 'pending' || !userData.registrationCompleted) {
+          // Redirect to complete profile page if registration is not completed
+          navigate('/complete-profile');
+        } else {
+          // Navigate to destination if registration is completed
+          navigate(destination);
+        }
 
       } catch (error) {
         console.error('Auth success error:', error);
