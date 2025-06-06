@@ -228,7 +228,7 @@ router.get('/google/callback',
       console.log('Google authentication successful');
       console.log('User:', req.user);
       
-      const { destination = '/projects', client_origin, redirect_uri } = req.session.oauth || {};
+      const { destination = '/', client_origin, redirect_uri } = req.session.oauth || {};
       const defaultClientOrigin = client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
         : 'http://localhost:3000');
@@ -323,7 +323,7 @@ router.get('/microsoft/callback',
       console.log('Microsoft authentication successful');
       console.log('User:', req.user);
       
-      const { destination = '/projects', client_origin } = req.session.oauth || {};
+      const { destination = '/', client_origin } = req.session.oauth || {};
       const defaultClientOrigin = client_origin || (process.env.NODE_ENV === 'production'
         ? 'https://fas-l450.onrender.com'
         : 'http://localhost:3000');

@@ -95,14 +95,14 @@ const PublicLayout = ({ children }) => {
   const { user } = useAuth();
   const location = useLocation();
 
-  // Redirect authenticated users to projects page
+  // Redirect authenticated users to home page
   if (user) {
     // If user hasn't completed registration, redirect to complete profile
     if (!user.registrationCompleted) {
       return <Navigate to="/complete-profile" replace />;
     }
-    // Otherwise redirect to projects
-    return <Navigate to="/projects" replace />;
+    // Otherwise redirect to home
+    return <Navigate to="/" replace />;
   }
 
   return children;

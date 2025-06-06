@@ -78,9 +78,6 @@ const AuthSuccess = () => {
         if (userData.status === 'pending' || !userData.registrationCompleted) {
           console.log('User needs to complete registration, redirecting to /complete-profile');
           navigate('/complete-profile', { replace: true });
-        } else if (returnTo && returnTo !== '/') {
-          console.log('Returning to saved path:', returnTo);
-          navigate(returnTo, { replace: true });
         } else {
           console.log('Redirecting to home page');
           navigate('/', { replace: true });

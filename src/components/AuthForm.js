@@ -18,7 +18,7 @@ const AuthForm = ({ type, redirectPath }) => {
   const [error, setError] = useState(null);
 
   // Lấy đường dẫn chuyển hướng từ state hoặc prop
-  const finalRedirectPath = redirectPath || location?.state?.from?.pathname || '/projects';
+  const finalRedirectPath = redirectPath || location?.state?.from?.pathname || '/';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
