@@ -239,6 +239,9 @@ export const AuthProvider = ({ children }) => {
         throw new Error('Failed to fetch user data');
       }
 
+      // Set authentication state
+      setIsAuthenticated(true);
+
       // Verify tokens were saved
       const savedAccessToken = localStorage.getItem('accessToken');
       const savedRefreshToken = localStorage.getItem('refreshToken');
@@ -259,6 +262,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       delete api.defaults.headers.common['Authorization'];
+      setIsAuthenticated(false);
       return false;
     }
   };
