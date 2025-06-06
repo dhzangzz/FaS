@@ -17,6 +17,8 @@ const LandingPage = () => {
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = React.useState(null);
 
+  console.log('LandingPage rendering - User state:', user);
+
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget);
   };
@@ -56,6 +58,11 @@ const LandingPage = () => {
             </>
           ) : (
             <>
+              {console.log('Rendering user menu with data:', {
+                fullname: user.fullname,
+                email: user.email,
+                picture: user.picture
+              })}
               <IconButton
                 onClick={handleMenu}
                 sx={{

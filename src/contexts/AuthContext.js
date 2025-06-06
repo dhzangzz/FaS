@@ -85,22 +85,81 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
+  // Setup axios interceptors
+  useEffect(() => {
+    // Request interceptor
+    const requestInterceptor = api.interceptors.request.use(
+      (config) => {
+        const token = localStorage.getItem('accessToken');
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+      },
+      (error) => {
+        return Promise.reject(error);
+      }
+    );
+
+    // Response interceptor
+    const responseInterceptor = api.interceptors.response.use(
+      (response) => response,
+      async (error) => {
+        if (error.response?.status === 401) {
+          // Token expired or invalid
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          setUser(null);
+          setIsAuthenticated(false);
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    // Cleanup
+    return () => {
+      api.interceptors.request.eject(requestInterceptor);
+      api.interceptors.response.eject(responseInterceptor);
+    };
+  }, []);
+
   const checkAuth = async () => {
     const accessToken = localStorage.getItem('accessToken');
+    console.log('Checking auth - Access token exists:', !!accessToken);
+    
     if (accessToken) {
       try {
+        // Update axios default headers
+        api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
+        console.log('Set Authorization header');
+
         const decoded = jwtDecode(accessToken);
+        console.log('Decoded token:', decoded);
+
         if (!decoded || Date.now() >= decoded.exp * 1000) {
           throw new Error('Token expired');
         }
-        await fetchUserData();
+
+        // Get user info
+        console.log('Fetching user info...');
+        const response = await api.get('/api/auth/me');
+        console.log('User info response:', response.data);
+
+        if (response.data?.user) {
+          console.log('Setting user state:', response.data.user);
+          setUser(response.data.user);
+          setIsAuthenticated(true);
+        } else {
+          throw new Error('Invalid user data');
+        }
       } catch (error) {
-        console.error('Token validation error:', error);
+        console.error('Auth check error:', error);
         handleAuthError(error);
       }
     } else {
-      setLoading(false);
+      console.log('No access token found');
     }
+    setLoading(false);
   };
 
   const fetchUserData = async () => {
@@ -244,6 +303,7 @@ export const AuthProvider = ({ children }) => {
 
   const handleOAuthCallback = async (accessToken, refreshToken, provider = 'google') => {
     try {
+      console.log('Starting OAuth callback handling...');
       if (!accessToken) {
         throw new Error('No access token provided');
       }
@@ -253,12 +313,16 @@ export const AuthProvider = ({ children }) => {
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
       }
+      console.log('Tokens saved to localStorage');
 
       // Update axios default headers
       api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
+      console.log('Authorization header set');
 
       // Get user info
+      console.log('Fetching user info after OAuth...');
       const response = await api.get('/api/auth/me');
+      console.log('OAuth user info response:', response.data);
       
       if (!response.data || !response.data.user) {
         throw new Error('Invalid user data received');
@@ -267,6 +331,7 @@ export const AuthProvider = ({ children }) => {
       const userData = response.data.user;
       
       // Update auth state
+      console.log('Updating auth state with user:', userData);
       setUser(userData);
       setIsAuthenticated(true);
       setLoading(false);

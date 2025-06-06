@@ -1,6 +1,6 @@
 require('dotenv').config();
 const express = require('express');
-const cors = require('cors');
+const cors = require('./middleware/cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const passport = require('./config/passport');
@@ -10,6 +10,7 @@ const mongoose = require('mongoose');
 const User = require('./models/User');
 const MongoStore = require('connect-mongo');
 const { google } = require('googleapis');
+const securityMiddleware = require('./middleware/security');
 
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
@@ -32,13 +33,11 @@ mongoose.connect(process.env.MONGODB_URI, {
   console.error('MongoDB connection error:', err);
 });
 
-// Middleware
-app.use(cors({
-  origin: process.env.NODE_ENV === 'production' 
-    ? 'https://fas-l450.onrender.com'
-    : 'http://localhost:3000',
-  credentials: true
-}));
+// Apply security middleware
+app.use(securityMiddleware);
+
+// Apply CORS
+app.use(cors);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -74,6 +73,36 @@ const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_SECRET,
   FRONTEND_URL + '/oauth-callback'
 );
+
+// Cache Control middleware for static files
+app.use('/static', (req, res, next) => {
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  next();
+});
+
+// Cache Control middleware for Google resources
+app.use((req, res, next) => {
+  const googleDomains = [
+    'accounts.google.com',
+    'www.google.com',
+    'www.googleapis.com',
+    'lh3.googleusercontent.com'
+  ];
+  
+  const referer = req.get('Referer');
+  if (referer && googleDomains.some(domain => referer.includes(domain))) {
+    res.setHeader('Cache-Control', 'public, max-age=3600'); // Cache for 1 hour
+  }
+  
+  next();
+});
+
+// Serve static files from the React app with cache control
+app.use(express.static(path.join(__dirname, '../client/build'), {
+  maxAge: '1y',
+  etag: true,
+  lastModified: true
+}));
 
 // Routes
 app.use('/api/auth', authRoutes);

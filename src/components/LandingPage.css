@@ -28,7 +28,9 @@
   transition: all 0.2s ease;
   background: linear-gradient(45deg, #ffffff, #888888);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
+  text-fill-color: transparent;
   padding-left: 0;
 }
 
@@ -111,7 +113,9 @@
   margin-bottom: 1.5rem;
   background: linear-gradient(to right, #ffffff, #888888);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
+  text-fill-color: transparent;
 }
 
 .hero-subtitle {
