@@ -13,7 +13,7 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         }
       });
       
@@ -29,7 +29,7 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         },
         body: JSON.stringify(attestationResponse)
       });
@@ -88,8 +88,11 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
       const verification = await verificationRes.json();
       
       if (verification.success) {
-        // Lưu token
-        localStorage.setItem('token', verification.token);
+        // Lưu tokens
+        localStorage.setItem('accessToken', verification.accessToken);
+        if (verification.refreshToken) {
+          localStorage.setItem('refreshToken', verification.refreshToken);
+        }
         onSuccess(verification);
       } else {
         throw new Error('Authentication verification failed');

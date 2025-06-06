@@ -24,9 +24,9 @@ const api = axios.create({
 
 // Thêm interceptor để xử lý token
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const accessToken = localStorage.getItem('accessToken');
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
 }, (error) => {
@@ -55,7 +55,7 @@ api.interceptors.response.use(
         });
 
         if (response.data?.accessToken) {
-          localStorage.setItem('token', response.data.accessToken);
+          localStorage.setItem('accessToken', response.data.accessToken);
           if (response.data.refreshToken) {
             localStorage.setItem('refreshToken', response.data.refreshToken);
           }
@@ -63,7 +63,7 @@ api.interceptors.response.use(
           return api(originalRequest);
         }
       } catch (refreshError) {
-        localStorage.removeItem('token');
+        localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         window.location.href = '/login?error=session_expired';
         return Promise.reject(refreshError);
@@ -86,10 +86,10 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const checkAuth = async () => {
-    const token = localStorage.getItem('token');
-    if (token) {
+    const accessToken = localStorage.getItem('accessToken');
+    if (accessToken) {
       try {
-        const decoded = jwtDecode(token);
+        const decoded = jwtDecode(accessToken);
         if (!decoded || Date.now() >= decoded.exp * 1000) {
           throw new Error('Token expired');
         }
@@ -123,7 +123,7 @@ export const AuthProvider = ({ children }) => {
 
   const handleAuthError = (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
+      localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       setUser(null);
       setIsAuthenticated(false);
@@ -143,8 +143,8 @@ export const AuthProvider = ({ children }) => {
         password
       });
 
-      if (response.data?.token) {
-        localStorage.setItem('token', response.data.token);
+      if (response.data?.accessToken) {
+        localStorage.setItem('accessToken', response.data.accessToken);
         if (response.data.refreshToken) {
           localStorage.setItem('refreshToken', response.data.refreshToken);
         }
@@ -209,7 +209,7 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       console.warn('Logout error:', error);
     } finally {
-      localStorage.removeItem('token');
+      localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       delete api.defaults.headers.common['Authorization'];
       setUser(null);
@@ -218,20 +218,22 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const handleOAuthCallback = async (token, refreshToken, provider) => {
+  const handleOAuthCallback = async (accessToken, refreshToken, provider) => {
     try {
-      if (!token) {
-        throw new Error('No token provided');
+      if (!accessToken) {
+        throw new Error('No access token provided');
       }
 
+      console.log('Saving tokens...', { accessToken, refreshToken });
+
       // Set tokens in localStorage
-      localStorage.setItem('token', token);
+      localStorage.setItem('accessToken', accessToken);
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
       }
 
       // Set default authorization header
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
 
       // Fetch user data
       const success = await fetchUserData();
@@ -239,18 +241,24 @@ export const AuthProvider = ({ children }) => {
         throw new Error('Failed to fetch user data');
       }
 
-      // Get destination from URL or default to /projects
-      const urlParams = new URLSearchParams(window.location.search);
-      const destination = urlParams.get('destination') || '/projects';
+      // Verify tokens were saved
+      const savedAccessToken = localStorage.getItem('accessToken');
+      const savedRefreshToken = localStorage.getItem('refreshToken');
+      
+      console.log('Tokens saved:', { 
+        accessTokenSaved: !!savedAccessToken, 
+        refreshTokenSaved: !!savedRefreshToken 
+      });
 
-      // Redirect to destination using window.location to handle full page reload
-      window.location.href = destination;
+      if (!savedAccessToken) {
+        throw new Error('Failed to save tokens');
+      }
 
       return true;
     } catch (error) {
       console.error('OAuth callback error:', error);
       // Clean up on error
-      localStorage.removeItem('token');
+      localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       delete api.defaults.headers.common['Authorization'];
       return false;

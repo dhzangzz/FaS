@@ -8,7 +8,7 @@ const userService = {
     try {
       const response = await axios.get(`${API_URL}/users/profile`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
         },
       });
       return response.data;
@@ -25,7 +25,7 @@ const userService = {
         userData,
         {
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
+            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
           },
         }
       );
@@ -40,7 +40,7 @@ const userService = {
     try {
       const response = await axios.delete(`${API_URL}/users/profile`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
         },
       });
       return response.data;
@@ -54,7 +54,7 @@ const userService = {
     try {
       const response = await axios.get(`${API_URL}/users/credentials`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
         },
       });
       return response.data;
@@ -70,7 +70,7 @@ const userService = {
         `${API_URL}/users/credentials/${credentialId}`,
         {
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
+            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
           },
         }
       );

@@ -53,7 +53,7 @@ const ProjectDetail = () => {
     try {
       const res = await fetch(`/api/projects/${id}`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         }
       });
       if (!res.ok) throw new Error('Không lấy được thông tin project');
@@ -72,7 +72,7 @@ const ProjectDetail = () => {
     try {
       const res = await fetch(`/api/webauthn/projects/${id}/credentials`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         }
       });
       if (!res.ok) throw new Error('Không lấy được danh sách credentials');
@@ -100,7 +100,7 @@ const ProjectDetail = () => {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         },
         body: JSON.stringify({ name: newName })
       });
@@ -126,7 +126,7 @@ const ProjectDetail = () => {
       const res = await fetch(`/api/webauthn/credentials/${selectedCredential._id}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         }
       });
       if (!res.ok) throw new Error('Không xóa được credential');

@@ -69,7 +69,7 @@ const Dashboard = () => {
     try {
       const res = await fetch('/api/stats', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
         }
       });
       if (!res.ok) throw new Error('Không lấy được thống kê');

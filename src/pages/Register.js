@@ -86,7 +86,10 @@ const Register = () => {
       }
       const verify = await verifyRes.json();
       // Lưu token và chuyển hướng
-      localStorage.setItem('token', verify.token);
+      localStorage.setItem('accessToken', verify.accessToken);
+      if (verify.refreshToken) {
+        localStorage.setItem('refreshToken', verify.refreshToken);
+      }
       setSuccess('Đăng ký tài khoản bằng Passkey thành công!');
       setTimeout(() => {
         navigate('/projects');

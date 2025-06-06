@@ -17,12 +17,16 @@ const OAuthCallback = () => {
         setLoading(true);
         setError(null);
 
+        console.log('Processing OAuth callback...');
+
         // Get params from URL
         const token = searchParams.get('accessToken');
         const refreshToken = searchParams.get('refreshToken');
         const error = searchParams.get('error');
         const errorCode = searchParams.get('code');
         const provider = searchParams.get('provider') || 'unknown';
+
+        console.log('URL params:', { token: !!token, refreshToken: !!refreshToken, error, errorCode });
 
         // Check for error in URL
         if (error || errorCode) {
@@ -41,6 +45,8 @@ const OAuthCallback = () => {
         const success = await handleOAuthCallback(token, refreshToken, provider);
         
         if (success) {
+          console.log('OAuth callback successful, preparing redirect...');
+          
           // Get destination from URL or default to /projects
           const destination = searchParams.get('destination') || '/projects';
           
@@ -50,8 +56,10 @@ const OAuthCallback = () => {
           cleanUrl.searchParams.delete('refreshToken');
           window.history.replaceState({}, '', cleanUrl);
 
-          // Use window.location for redirect instead of navigate
-          window.location.href = destination;
+          console.log('Redirecting to:', destination);
+
+          // Use window.location.replace for a clean redirect
+          window.location.replace(destination);
         } else {
           throw new Error('Đăng nhập không thành công');
         }
