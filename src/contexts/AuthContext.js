@@ -335,6 +335,7 @@ export const AuthProvider = ({ children }) => {
     authenticateWithPasskey,
     loginWithPasskey,
     verifyEmail,
+    fetchUserData,
   };
 
   return (

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -29,10 +30,13 @@ import SortIcon from '@mui/icons-material/Sort';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import { useNavigate } from 'react-router-dom';
 import ProjectForm from '../components/Project/ProjectForm';
+import { useAuth } from '../contexts/AuthContext';
 
 const Projects = () => {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { fetchUserData } = useAuth();
   const [projects, setProjects] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -45,7 +49,25 @@ const Projects = () => {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const limit = 9;
-  const navigate = useNavigate();
+
+  // Xử lý token từ query params
+  useEffect(() => {
+    const accessToken = searchParams.get('accessToken');
+    const refreshToken = searchParams.get('refreshToken');
+    
+    if (accessToken) {
+      localStorage.setItem('accessToken', accessToken);
+      if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken);
+      }
+      
+      // Cập nhật user data trong AuthContext
+      fetchUserData().then(() => {
+        // Xóa token khỏi URL để bảo mật
+        navigate('/projects', { replace: true });
+      });
+    }
+  }, [searchParams, navigate, fetchUserData]);
 
   const fetchProjects = async () => {
     setLoading(true);
@@ -55,7 +77,7 @@ const Projects = () => {
         `/api/projects?q=${search}&status=${status}&page=${page}&limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}`,
         {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
+            'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
           }
         }
       );
