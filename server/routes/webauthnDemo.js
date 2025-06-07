@@ -10,8 +10,8 @@ const base64url = require('base64url');
 
 // WebAuthn Configuration cho demo
 const rpName = 'FaS Demo';
-const rpID = 'fas-l450.onrender.com';  // Fixed for production
-const origin = 'https://fas-l450.onrender.com';  // Fixed for production
+const defaultRpID = 'fas-l450.onrender.com';  // Default for production
+const defaultOrigin = 'https://fas-l450.onrender.com';  // Default for production
 
 // In-memory storage cho demo
 const userDB = new Map();
@@ -60,7 +60,7 @@ router.post('/register/start', async (req, res) => {
     // Generate registration options
     const options = await generateRegistrationOptions({
       rpName,
-      rpID,
+      rpID: defaultRpID,
       userID: user.id,
       userName: username,
       attestationType: 'none',
@@ -75,7 +75,9 @@ router.post('/register/start', async (req, res) => {
     // Store challenge with timestamp
     challengeDB.set(username, {
       challenge: options.challenge,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      rpId: defaultRpID,
+      origin: defaultOrigin
     });
 
     res.json(options);
@@ -114,8 +116,8 @@ router.post('/register/finish', async (req, res) => {
       verification = await verifyRegistrationResponse({
         response: attestation,
         expectedChallenge: challengeData.challenge,
-        expectedOrigin: origin,
-        expectedRPID: rpID
+        expectedOrigin: challengeData.origin || defaultOrigin,
+        expectedRPID: challengeData.rpId || defaultRpID
       });
     } catch (error) {
       console.error('Verification error:', error);
@@ -153,7 +155,7 @@ router.post('/register/finish', async (req, res) => {
 // Đăng nhập với passkey
 router.post('/authenticate/start', async (req, res) => {
   try {
-    const { username } = req.body;
+    const { username, rpId, origin } = req.body;
     if (!username) {
       return res.status(400).json({ error: 'Username is required' });
     }
@@ -164,7 +166,7 @@ router.post('/authenticate/start', async (req, res) => {
     }
 
     const options = await generateAuthenticationOptions({
-      rpID,
+      rpID: rpId || defaultRpID,
       allowCredentials: user.devices.map(dev => ({
         id: base64url.toBuffer(dev.credentialID),
         type: 'public-key'
@@ -172,7 +174,12 @@ router.post('/authenticate/start', async (req, res) => {
       userVerification: 'preferred'
     });
 
-    challengeDB.set(username, options.challenge);
+    challengeDB.set(username, {
+      challenge: options.challenge,
+      timestamp: Date.now(),
+      rpId: rpId || defaultRpID,
+      origin: origin || defaultOrigin
+    });
 
     res.json(options);
   } catch (error) {
@@ -184,7 +191,7 @@ router.post('/authenticate/start', async (req, res) => {
 // Xác minh đăng nhập
 router.post('/authenticate/finish', async (req, res) => {
   try {
-    const { username, assertion } = req.body;
+    const { username, assertion, rpId, origin } = req.body;
     if (!username || !assertion) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
@@ -194,8 +201,8 @@ router.post('/authenticate/finish', async (req, res) => {
       return res.status(400).json({ error: 'User not found' });
     }
 
-    const expectedChallenge = challengeDB.get(username);
-    if (!expectedChallenge) {
+    const challengeData = challengeDB.get(username);
+    if (!challengeData) {
       return res.status(400).json({ error: 'Challenge not found' });
     }
 
@@ -210,9 +217,9 @@ router.post('/authenticate/finish', async (req, res) => {
     try {
       verification = await verifyAuthenticationResponse({
         response: assertion,
-        expectedChallenge,
-        expectedOrigin: origin,
-        expectedRPID: rpID,
+        expectedChallenge: challengeData.challenge,
+        expectedOrigin: challengeData.origin || defaultOrigin,
+        expectedRPID: challengeData.rpId || defaultRpID,
         authenticator: {
           credentialPublicKey: base64url.toBuffer(device.credentialPublicKey),
           credentialID: base64url.toBuffer(device.credentialID),

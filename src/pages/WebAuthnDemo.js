@@ -11,10 +11,23 @@ const WebAuthnDemo = () => {
   const [loading, setLoading] = useState(false);
   const [isSignIn, setIsSignIn] = useState(true);
 
+  // API Base URL và WebAuthn config
+  const API_BASE_URL = 'https://fas-l450.onrender.com';
+  const RP_ID = 'fas-l450.onrender.com';
+  const ORIGIN = 'https://fas-l450.onrender.com';
+
   // Kiểm tra browser support
   useEffect(() => {
     if (!window.PublicKeyCredential) {
       setError('Trình duyệt của bạn không hỗ trợ WebAuthn/Passkey');
+      return;
+    }
+
+    // Kiểm tra conditional UI
+    if (window.PublicKeyCredential.isConditionalMediationAvailable) {
+      window.PublicKeyCredential.isConditionalMediationAvailable().then(isAvailable => {
+        console.log('Conditional UI available:', isAvailable);
+      });
     }
   }, []);
 
@@ -41,7 +54,7 @@ const WebAuthnDemo = () => {
       setSuccess('');
 
       // 1. Lấy registration options
-      const optionsRes = await fetch('/api/webauthn-demo/register/start', {
+      const optionsRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/register/start`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -59,7 +72,13 @@ const WebAuthnDemo = () => {
       // 2. Gọi WebAuthn API
       let attestationResponse;
       try {
-        attestationResponse = await startRegistration(options);
+        attestationResponse = await startRegistration({
+          ...options,
+          rpId: RP_ID,
+          extensions: {
+            credProps: true
+          }
+        });
       } catch (err) {
         if (err.name === 'NotAllowedError') {
           throw new Error('Bạn đã hủy quá trình đăng ký');
@@ -68,14 +87,14 @@ const WebAuthnDemo = () => {
       }
 
       // 3. Gửi kết quả về server
-      const verifyRes = await fetch('/api/webauthn-demo/register/finish', {
+      const verifyRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/register/finish`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ 
           username: email,
-          attestation: attestationResponse 
+          attestation: attestationResponse
         })
       });
 
@@ -111,7 +130,7 @@ const WebAuthnDemo = () => {
       setSuccess('');
 
       // 1. Lấy authentication options
-      const optionsRes = await fetch('/api/webauthn-demo/authenticate/start', {
+      const optionsRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/authenticate/start`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -129,7 +148,12 @@ const WebAuthnDemo = () => {
       // 2. Gọi WebAuthn API
       let assertionResponse;
       try {
-        assertionResponse = await startAuthentication(options);
+        assertionResponse = await startAuthentication({
+          ...options,
+          rpId: RP_ID,
+          userVerification: 'required',
+          timeout: 60000
+        });
       } catch (err) {
         if (err.name === 'NotAllowedError') {
           throw new Error('Bạn đã hủy quá trình đăng nhập');
@@ -138,14 +162,14 @@ const WebAuthnDemo = () => {
       }
 
       // 3. Gửi kết quả về server
-      const verifyRes = await fetch('/api/webauthn-demo/authenticate/finish', {
+      const verifyRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/authenticate/finish`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ 
           username: email,
-          assertion: assertionResponse 
+          assertion: assertionResponse
         })
       });
 
@@ -198,120 +222,118 @@ const WebAuthnDemo = () => {
           {isSignIn ? 'Đăng nhập' : 'Tạo tài khoản'}
         </Typography>
 
-        <Box component="form" sx={{ mt: 3 }}>
-          <TextField
-            label="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={loading}
-            fullWidth
-            sx={{ 
-              mb: 2,
-              '& .MuiInputLabel-root': {
-                color: '#ffffff'
+        <TextField
+          label="Email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={loading}
+          fullWidth
+          sx={{ 
+            mb: 2,
+            '& .MuiInputLabel-root': {
+              color: '#ffffff'
+            },
+            '& .MuiOutlinedInput-root': {
+              '& fieldset': {
+                borderColor: '#ffffff'
               },
-              '& .MuiOutlinedInput-root': {
-                '& fieldset': {
-                  borderColor: '#ffffff'
-                },
-                '&:hover fieldset': {
-                  borderColor: '#ffffff'
-                },
-                '&.Mui-focused fieldset': {
-                  borderColor: '#ffffff'
-                }
+              '&:hover fieldset': {
+                borderColor: '#ffffff'
               },
-              '& .MuiInputBase-input': {
-                color: '#ffffff'
+              '&.Mui-focused fieldset': {
+                borderColor: '#ffffff'
               }
-            }}
-          />
+            },
+            '& .MuiInputBase-input': {
+              color: '#ffffff'
+            }
+          }}
+        />
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
-              {error}
-            </Alert>
-          )}
+        {error && (
+          <Alert severity="error" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
+            {error}
+          </Alert>
+        )}
 
-          {success && (
-            <Alert severity="success" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
-              {success}
-            </Alert>
-          )}
+        {success && (
+          <Alert severity="success" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
+            {success}
+          </Alert>
+        )}
 
-          <Button
-            variant="outlined"
-            onClick={isSignIn ? handleLogin : handleRegister}
-            disabled={loading}
-            fullWidth
-            sx={{ 
-              mb: 2,
-              py: 1.5,
-              backgroundColor: 'transparent',
-              color: '#ffffff',
+        <Button
+          variant="outlined"
+          onClick={isSignIn ? handleLogin : handleRegister}
+          disabled={loading}
+          fullWidth
+          sx={{ 
+            mb: 2,
+            py: 1.5,
+            backgroundColor: 'transparent',
+            color: '#ffffff',
+            borderColor: '#ffffff',
+            '&:hover': {
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
               borderColor: '#ffffff',
-              '&:hover': {
-                backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                borderColor: '#ffffff',
-                color: '#ffffff'
-              }
-            }}
-          >
-            {loading ? 'Đang xử lý...' : 'Tiếp tục'}
-          </Button>
+              color: '#ffffff'
+            }
+          }}
+        >
+          {loading ? 'Đang xử lý...' : 'Tiếp tục'}
+        </Button>
 
-          {isSignIn && (
-            <>
-              <Box sx={{ display: 'flex', alignItems: 'center', my: 3 }}>
-                <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
-                <Typography variant="body2" sx={{ mx: 2, color: '#ffffff' }}>
-                  hoặc
-                </Typography>
-                <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
-              </Box>
+        {isSignIn && (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', my: 3 }}>
+              <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
+              <Typography variant="body2" sx={{ mx: 2, color: '#ffffff' }}>
+                hoặc
+              </Typography>
+              <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
+            </Box>
 
-              <Button
-                variant="outlined"
-                onClick={handleLogin}
-                disabled={loading}
-                fullWidth
-                startIcon={<KeyIcon sx={{ color: '#ffffff' }} />}
-                sx={{ 
-                  py: 1.5,
-                  backgroundColor: 'transparent',
-                  borderColor: '#ffffff',
-                  color: '#ffffff',
-                  '&:hover': {
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    borderColor: '#ffffff',
-                    color: '#ffffff'
-                  }
-                }}
-              >
-                {loading ? 'Đang xử lý...' : 'Đăng nhập bằng Passkey'}
-              </Button>
-            </>
-          )}
-
-          <Box sx={{ mt: 3, textAlign: 'center' }}>
             <Button
-              onClick={() => {
-                setIsSignIn(!isSignIn);
-                setError('');
-                setSuccess('');
-              }}
+              variant="outlined"
+              onClick={handleLogin}
+              disabled={loading}
+              fullWidth
+              startIcon={<KeyIcon sx={{ color: '#ffffff' }} />}
               sx={{ 
+                py: 1.5,
+                backgroundColor: 'transparent',
+                borderColor: '#ffffff',
                 color: '#ffffff',
                 '&:hover': {
-                  backgroundColor: 'transparent',
-                  textDecoration: 'underline'
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  borderColor: '#ffffff',
+                  color: '#ffffff'
                 }
               }}
             >
-              {isSignIn ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}
+              {loading ? 'Đang xử lý...' : 'Đăng nhập bằng Passkey'}
             </Button>
-          </Box>
+          </>
+        )}
+
+        <Box sx={{ mt: 3, textAlign: 'center' }}>
+          <Button
+            onClick={() => {
+              setIsSignIn(!isSignIn);
+              setError('');
+              setSuccess('');
+            }}
+            sx={{ 
+              color: '#ffffff',
+              '&:hover': {
+                backgroundColor: 'transparent',
+                textDecoration: 'underline'
+              }
+            }}
+          >
+            {isSignIn ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}
+          </Button>
         </Box>
       </Paper>
     </Container>
