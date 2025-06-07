@@ -15,7 +15,6 @@ const Navbar = React.lazy(() => import('./components/Navbar'));
 const OAuthCallback = React.lazy(() => import('./pages/OAuthCallback'));
 const Projects = React.lazy(() => import('./pages/Projects'));
 const ProjectDetail = React.lazy(() => import('./pages/ProjectDetail'));
-const Demo = React.lazy(() => import('./pages/Demo'));
 const Profile = React.lazy(() => import('./pages/Profile'));
 const Trash = React.lazy(() => import('./pages/Trash'));
 const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));

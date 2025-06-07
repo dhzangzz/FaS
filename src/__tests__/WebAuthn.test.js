@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AuthProvider } from '../contexts/AuthContext';
-import Demo from '../pages/Demo';
+import WebAuthnDemo from '../pages/WebAuthnDemo';
 import '@testing-library/jest-dom';
 
 // Mock WebAuthn API
@@ -25,10 +25,10 @@ describe('WebAuthn Integration', () => {
   test('renders demo page', () => {
     render(
       <AuthProvider>
-        <Demo />
+        <WebAuthnDemo />
       </AuthProvider>
     );
-    expect(screen.getByText('Demo tích hợp WebAuthn/Passkey')).toBeInTheDocument();
+    expect(screen.getByText('Demo WebAuthn/Passkey')).toBeInTheDocument();
   });
 
   test('handles registration', async () => {
@@ -56,7 +56,7 @@ describe('WebAuthn Integration', () => {
 
     render(
       <AuthProvider>
-        <Demo />
+        <WebAuthnDemo />
       </AuthProvider>
     );
 
@@ -99,7 +99,7 @@ describe('WebAuthn Integration', () => {
 
     render(
       <AuthProvider>
-        <Demo />
+        <WebAuthnDemo />
       </AuthProvider>
     );
 
@@ -124,7 +124,7 @@ describe('WebAuthn Integration', () => {
 
     render(
       <AuthProvider>
-        <Demo />
+        <WebAuthnDemo />
       </AuthProvider>
     );
 
