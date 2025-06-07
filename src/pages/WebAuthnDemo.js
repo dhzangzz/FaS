@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Box, Typography, TextField, Button, Paper, Alert, Container, Divider } from '@mui/material';
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import KeyIcon from '@mui/icons-material/Key';
@@ -11,10 +11,28 @@ const WebAuthnDemo = () => {
   const [loading, setLoading] = useState(false);
   const [isSignIn, setIsSignIn] = useState(true);
 
+  // Kiểm tra browser support
+  useEffect(() => {
+    if (!window.PublicKeyCredential) {
+      setError('Trình duyệt của bạn không hỗ trợ WebAuthn/Passkey');
+    }
+  }, []);
+
+  // Validate email
+  const validateEmail = (email) => {
+    const re = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    return re.test(email);
+  };
+
   const handleRegister = async () => {
     try {
       if (!email) {
         setError('Vui lòng nhập email');
+        return;
+      }
+
+      if (!validateEmail(email)) {
+        setError('Email không hợp lệ');
         return;
       }
 
@@ -39,7 +57,15 @@ const WebAuthnDemo = () => {
       const options = await optionsRes.json();
 
       // 2. Gọi WebAuthn API
-      const attestationResponse = await startRegistration(options);
+      let attestationResponse;
+      try {
+        attestationResponse = await startRegistration(options);
+      } catch (err) {
+        if (err.name === 'NotAllowedError') {
+          throw new Error('Bạn đã hủy quá trình đăng ký');
+        }
+        throw err;
+      }
 
       // 3. Gửi kết quả về server
       const verifyRes = await fetch('/api/webauthn-demo/register/finish', {
@@ -59,7 +85,7 @@ const WebAuthnDemo = () => {
       }
 
       setSuccess('Đăng ký Passkey thành công!');
-      setIsSignIn(true); // Chuyển sang màn đăng nhập sau khi đăng ký thành công
+      setIsSignIn(true);
     } catch (err) {
       console.error('Registration error:', err);
       setError(err.message || 'Có lỗi xảy ra khi đăng ký');
@@ -72,6 +98,11 @@ const WebAuthnDemo = () => {
     try {
       if (!email) {
         setError('Vui lòng nhập email');
+        return;
+      }
+
+      if (!validateEmail(email)) {
+        setError('Email không hợp lệ');
         return;
       }
 
@@ -96,7 +127,15 @@ const WebAuthnDemo = () => {
       const options = await optionsRes.json();
 
       // 2. Gọi WebAuthn API
-      const assertionResponse = await startAuthentication(options);
+      let assertionResponse;
+      try {
+        assertionResponse = await startAuthentication(options);
+      } catch (err) {
+        if (err.name === 'NotAllowedError') {
+          throw new Error('Bạn đã hủy quá trình đăng nhập');
+        }
+        throw err;
+      }
 
       // 3. Gửi kết quả về server
       const verifyRes = await fetch('/api/webauthn-demo/authenticate/finish', {
@@ -127,15 +166,15 @@ const WebAuthnDemo = () => {
   return (
     <Container maxWidth="sm" sx={{ mt: 8 }}>
       <Box sx={{ textAlign: 'center', mb: 4 }}>
-        <Typography variant="h3" component="h1" gutterBottom>
+        <Typography variant="h3" component="h1" gutterBottom sx={{ color: '#ffffff' }}>
           Dùng thử Passkey
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{ color: '#ffffff' }}>
           Cách sử dụng demo?{' '}
           <Link 
             to="/docs/passkeys" 
             style={{ 
-              color: '#4a90e2',
+              color: '#ffffff',
               textDecoration: 'none',
               '&:hover': {
                 textDecoration: 'underline'
@@ -151,10 +190,11 @@ const WebAuthnDemo = () => {
         sx={{ 
           p: 4,
           borderRadius: 2,
-          boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+          boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+          backgroundColor: 'transparent'
         }}
       >
-        <Typography variant="h4" component="h2" gutterBottom>
+        <Typography variant="h4" component="h2" gutterBottom sx={{ color: '#ffffff' }}>
           {isSignIn ? 'Đăng nhập' : 'Tạo tài khoản'}
         </Typography>
 
@@ -166,32 +206,55 @@ const WebAuthnDemo = () => {
             onChange={(e) => setEmail(e.target.value)}
             disabled={loading}
             fullWidth
-            sx={{ mb: 2 }}
+            sx={{ 
+              mb: 2,
+              '& .MuiInputLabel-root': {
+                color: '#ffffff'
+              },
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': {
+                  borderColor: '#ffffff'
+                },
+                '&:hover fieldset': {
+                  borderColor: '#ffffff'
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#ffffff'
+                }
+              },
+              '& .MuiInputBase-input': {
+                color: '#ffffff'
+              }
+            }}
           />
 
           {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
+            <Alert severity="error" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
               {error}
             </Alert>
           )}
 
           {success && (
-            <Alert severity="success" sx={{ mb: 2 }}>
+            <Alert severity="success" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
               {success}
             </Alert>
           )}
 
           <Button
-            variant="contained"
+            variant="outlined"
             onClick={isSignIn ? handleLogin : handleRegister}
             disabled={loading}
             fullWidth
             sx={{ 
               mb: 2,
               py: 1.5,
-              backgroundColor: '#4a90e2',
+              backgroundColor: 'transparent',
+              color: '#ffffff',
+              borderColor: '#ffffff',
               '&:hover': {
-                backgroundColor: '#357abd'
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                borderColor: '#ffffff',
+                color: '#ffffff'
               }
             }}
           >
@@ -201,11 +264,11 @@ const WebAuthnDemo = () => {
           {isSignIn && (
             <>
               <Box sx={{ display: 'flex', alignItems: 'center', my: 3 }}>
-                <Divider sx={{ flex: 1 }} />
-                <Typography variant="body2" color="text.secondary" sx={{ mx: 2 }}>
+                <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
+                <Typography variant="body2" sx={{ mx: 2, color: '#ffffff' }}>
                   hoặc
                 </Typography>
-                <Divider sx={{ flex: 1 }} />
+                <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
               </Box>
 
               <Button
@@ -213,14 +276,16 @@ const WebAuthnDemo = () => {
                 onClick={handleLogin}
                 disabled={loading}
                 fullWidth
-                startIcon={<KeyIcon />}
+                startIcon={<KeyIcon sx={{ color: '#ffffff' }} />}
                 sx={{ 
                   py: 1.5,
-                  borderColor: '#000',
-                  color: '#000',
+                  backgroundColor: 'transparent',
+                  borderColor: '#ffffff',
+                  color: '#ffffff',
                   '&:hover': {
-                    borderColor: '#000',
-                    backgroundColor: 'rgba(0, 0, 0, 0.04)'
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    borderColor: '#ffffff',
+                    color: '#ffffff'
                   }
                 }}
               >
@@ -230,24 +295,22 @@ const WebAuthnDemo = () => {
           )}
 
           <Box sx={{ mt: 3, textAlign: 'center' }}>
-            <Typography 
-              variant="body2" 
-              color="text.secondary" 
-              sx={{ 
-                cursor: 'pointer',
-                color: '#4a90e2',
-                '&:hover': {
-                  textDecoration: 'underline'
-                }
-              }}
+            <Button
               onClick={() => {
                 setIsSignIn(!isSignIn);
                 setError('');
                 setSuccess('');
               }}
+              sx={{ 
+                color: '#ffffff',
+                '&:hover': {
+                  backgroundColor: 'transparent',
+                  textDecoration: 'underline'
+                }
+              }}
             >
               {isSignIn ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}
-            </Typography>
+            </Button>
           </Box>
         </Box>
       </Paper>

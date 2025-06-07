@@ -10,12 +10,28 @@ const base64url = require('base64url');
 
 // WebAuthn Configuration cho demo
 const rpName = 'FaS Demo';
-const rpID = process.env.RP_ID || 'localhost';
-const origin = process.env.ORIGIN || `http://${rpID}:3000`;
+const rpID = 'fas-l450.onrender.com';  // Fixed for production
+const origin = 'https://fas-l450.onrender.com';  // Fixed for production
 
 // In-memory storage cho demo
 const userDB = new Map();
 const challengeDB = new Map();
+
+// Cleanup old challenges every hour
+setInterval(() => {
+  const now = Date.now();
+  for (const [username, challenge] of challengeDB.entries()) {
+    if (now - challenge.timestamp > 3600000) { // 1 hour
+      challengeDB.delete(username);
+    }
+  }
+}, 3600000);
+
+// Validate email
+const validateEmail = (email) => {
+  const re = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  return re.test(email);
+};
 
 // Đăng ký passkey
 router.post('/register/start', async (req, res) => {
@@ -25,13 +41,18 @@ router.post('/register/start', async (req, res) => {
       return res.status(400).json({ error: 'Username is required' });
     }
 
+    if (!validateEmail(username)) {
+      return res.status(400).json({ error: 'Invalid email format' });
+    }
+
     // Get or create user
     let user = userDB.get(username);
     if (!user) {
       user = {
         id: base64url(Buffer.from(username)),
         username,
-        devices: []
+        devices: [],
+        createdAt: Date.now()
       };
       userDB.set(username, user);
     }
@@ -47,11 +68,15 @@ router.post('/register/start', async (req, res) => {
         residentKey: 'preferred',
         userVerification: 'preferred',
         authenticatorAttachment: 'platform'
-      }
+      },
+      timeout: 60000 // 1 minute timeout
     });
 
-    // Store challenge
-    challengeDB.set(username, options.challenge);
+    // Store challenge with timestamp
+    challengeDB.set(username, {
+      challenge: options.challenge,
+      timestamp: Date.now()
+    });
 
     res.json(options);
   } catch (error) {
@@ -73,16 +98,22 @@ router.post('/register/finish', async (req, res) => {
       return res.status(400).json({ error: 'User not found' });
     }
 
-    const expectedChallenge = challengeDB.get(username);
-    if (!expectedChallenge) {
-      return res.status(400).json({ error: 'Challenge not found' });
+    const challengeData = challengeDB.get(username);
+    if (!challengeData) {
+      return res.status(400).json({ error: 'Challenge not found. Please try registering again.' });
+    }
+
+    // Check if challenge has expired (1 hour)
+    if (Date.now() - challengeData.timestamp > 3600000) {
+      challengeDB.delete(username);
+      return res.status(400).json({ error: 'Challenge has expired. Please try registering again.' });
     }
 
     let verification;
     try {
       verification = await verifyRegistrationResponse({
         response: attestation,
-        expectedChallenge,
+        expectedChallenge: challengeData.challenge,
         expectedOrigin: origin,
         expectedRPID: rpID
       });
@@ -96,19 +127,23 @@ router.post('/register/finish', async (req, res) => {
       return res.status(400).json({ error: 'Verification failed' });
     }
 
-    const { credentialPublicKey, credentialID } = registrationInfo;
+    const { credentialPublicKey, credentialID, counter } = registrationInfo;
 
     // Save the new device
     const device = {
       credentialID: base64url(credentialID),
       credentialPublicKey: base64url(credentialPublicKey),
-      counter: 0
+      counter: counter || 0,
+      createdAt: Date.now()
     };
     
     user.devices.push(device);
     challengeDB.delete(username);
 
-    res.json({ success: true });
+    res.json({ 
+      success: true,
+      message: 'Registration successful'
+    });
   } catch (error) {
     console.error('Registration verification error:', error);
     res.status(500).json({ error: 'Internal server error' });
