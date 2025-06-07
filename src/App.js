@@ -216,8 +216,7 @@ function App() {
                 <Route path="/auth-success" element={<AuthSuccess />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
-                <Route path="/demo" element={<Demo />} />
-                <Route path="/webauthn-demo" element={<WebAuthnDemo />} />
+                <Route path="/passkeys-demo" element={<WebAuthnDemo />} />
 
                 {/* Protected routes */}
                 <Route path="/" element={<ProtectedLayout />}>

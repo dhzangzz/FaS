@@ -213,7 +213,7 @@ const LandingPage = () => {
               </Button>
               <Button
                 component={Link}
-                to="/demo"
+                to="/passkeys-demo"
                 variant="outlined"
                 sx={{
                   py: 1.5,

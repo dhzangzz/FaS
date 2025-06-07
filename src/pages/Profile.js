@@ -36,6 +36,7 @@ import { getCurrentUser, logout, logoutAll } from '../services/auth';
 import Loading from '../components/Loading';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import LanguageIcon from '@mui/icons-material/Language';
+import PasskeyRegistration from '../components/PasskeyRegistration';
 
 const PROGRAMMING_LANGUAGES = [
   'JavaScript',
@@ -511,6 +512,10 @@ function Profile() {
           >
             Đăng xuất tất cả thiết bị
           </Button>
+        </Box>
+
+        <Box mt={4}>
+          <PasskeyRegistration />
         </Box>
       </Paper>
 
