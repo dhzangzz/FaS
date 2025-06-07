@@ -53,21 +53,33 @@ const WebAuthnDemo = () => {
       setError('');
       setSuccess('');
 
+      console.log('Calling registration API:', `${API_BASE_URL}/api/webauthn-demo/register/start`);
+
       // 1. Lấy registration options
       const optionsRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/register/start`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
         },
         body: JSON.stringify({ username: email })
       });
 
+      console.log('Registration options response:', optionsRes);
+
       if (!optionsRes.ok) {
-        const err = await optionsRes.json();
-        throw new Error(err.error || 'Không thể lấy thông tin đăng ký');
+        const text = await optionsRes.text();
+        console.error('Registration options error response:', text);
+        try {
+          const err = JSON.parse(text);
+          throw new Error(err.error || 'Không thể lấy thông tin đăng ký');
+        } catch (e) {
+          throw new Error('Không thể kết nối đến server. Vui lòng thử lại sau.');
+        }
       }
 
       const options = await optionsRes.json();
+      console.log('Registration options:', options);
 
       // 2. Gọi WebAuthn API
       let attestationResponse;
@@ -79,7 +91,9 @@ const WebAuthnDemo = () => {
             credProps: true
           }
         });
+        console.log('WebAuthn registration response:', attestationResponse);
       } catch (err) {
+        console.error('WebAuthn API error:', err);
         if (err.name === 'NotAllowedError') {
           throw new Error('Bạn đã hủy quá trình đăng ký');
         }
@@ -87,10 +101,12 @@ const WebAuthnDemo = () => {
       }
 
       // 3. Gửi kết quả về server
+      console.log('Sending verification request:', attestationResponse);
       const verifyRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/register/finish`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
         },
         body: JSON.stringify({ 
           username: email,
@@ -98,9 +114,17 @@ const WebAuthnDemo = () => {
         })
       });
 
+      console.log('Verification response:', verifyRes);
+
       if (!verifyRes.ok) {
-        const err = await verifyRes.json();
-        throw new Error(err.error || 'Xác thực đăng ký thất bại');
+        const text = await verifyRes.text();
+        console.error('Verification error response:', text);
+        try {
+          const err = JSON.parse(text);
+          throw new Error(err.error || 'Xác thực đăng ký thất bại');
+        } catch (e) {
+          throw new Error('Không thể kết nối đến server. Vui lòng thử lại sau.');
+        }
       }
 
       setSuccess('Đăng ký Passkey thành công!');
