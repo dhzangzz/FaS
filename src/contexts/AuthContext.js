@@ -304,6 +304,12 @@ export const AuthProvider = ({ children }) => {
   const handleOAuthCallback = async (accessToken, refreshToken, provider = 'google') => {
     try {
       console.log('Starting OAuth callback handling...');
+      console.log('Received tokens:', {
+        hasAccessToken: !!accessToken,
+        accessTokenLength: accessToken?.length,
+        hasRefreshToken: !!refreshToken
+      });
+
       if (!accessToken) {
         throw new Error('No access token provided');
       }
@@ -313,48 +319,34 @@ export const AuthProvider = ({ children }) => {
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
       }
-      console.log('Tokens saved to localStorage');
+      console.log('Tokens saved to localStorage:', {
+        accessToken: localStorage.getItem('accessToken') ? 'exists' : 'missing',
+        refreshToken: localStorage.getItem('refreshToken') ? 'exists' : 'missing'
+      });
 
       // Update axios default headers
       api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
       console.log('Authorization header set');
 
       // Get user info
-      console.log('Fetching user info after OAuth...');
+      console.log('Fetching user info...');
       const response = await api.get('/api/auth/me');
-      console.log('Full OAuth user info response:', response.data);
-      console.log('User object from response:', response.data?.user);
-      
+      console.log('User info response:', response.data);
+
       if (!response.data || !response.data.user) {
         throw new Error('Invalid user data received');
       }
 
       const userData = response.data.user;
       
-      // Log user data before setting state
-      console.log('User data before setting state:', {
-        id: userData._id,
-        email: userData.email,
-        fullname: userData.fullname,
-        avatar: userData.avatar,
-        picture: userData.picture,
-        status: userData.status,
-        registrationCompleted: userData.registrationCompleted
-      });
-
       // Update auth state
-      console.log('Updating auth state with user data...');
       setUser(userData);
       setIsAuthenticated(true);
       setLoading(false);
 
-      // Log final state
-      console.log('Final auth state:', {
+      console.log('Auth state updated:', {
         hasUser: !!userData,
-        isAuthenticated: true,
-        userStatus: userData.status,
-        userAvatar: userData.avatar,
-        userPicture: userData.picture
+        isAuthenticated: true
       });
 
       return userData;

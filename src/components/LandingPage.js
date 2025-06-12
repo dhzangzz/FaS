@@ -86,82 +86,118 @@ const LandingPage = () => {
             left: '50%', 
             transform: 'translateX(-50%)',
             zIndex: 9999,
-            boxShadow: 3
+            boxShadow: 3,
+            borderRadius: '10px'
           }}
         >
           Đăng nhập thành công!
         </Alert>
       )}
 
-      {user && (
-        <Paper 
-          elevation={3} 
-          sx={{ 
-            p: 3, 
-            mb: 4, 
-            background: 'linear-gradient(45deg, #2196F3 30%, #21CBF3 90%)',
-            color: 'white'
-          }}
-        >
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Avatar 
-                src={user.avatar || user.picture} 
-                alt={user.fullname}
-                sx={{ 
-                  width: 64, 
-                  height: 64,
-                  bgcolor: (user.avatar || user.picture) ? 'transparent' : '#000000',
-                  color: '#ffffff'
-                }}
-              >
-                {user.fullname?.charAt(0) || user.email?.charAt(0)}
-              </Avatar>
-              <Box>
-                <Typography variant="h5" fontWeight="bold">
-                  Xin chào, {user.fullname}!
-                </Typography>
-                <Typography variant="body1">
-                  {user.email}
-                </Typography>
+      <Container maxWidth="lg" sx={{ pt: 2, pb: 8 }}>
+        {user && (
+          <Paper 
+            elevation={3} 
+            sx={{ 
+              p: 4,
+              mb: 6,
+              mt: 2,
+              background: 'linear-gradient(135deg, #1a237e 0%, #0d47a1 100%)',
+              color: 'white',
+              borderRadius: '16px',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.2)'
+            }}
+          >
+            <Box sx={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 3
+            }}>
+              <Box sx={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 3,
+                flex: '1 1 auto',
+                minWidth: '300px'
+              }}>
+                <Avatar 
+                  src={user.avatar || user.picture} 
+                  alt={user.fullname}
+                  sx={{ 
+                    width: 80, 
+                    height: 80,
+                    bgcolor: (user.avatar || user.picture) ? 'transparent' : '#000000',
+                    color: '#ffffff',
+                    fontSize: '2rem',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+                  }}
+                >
+                  {user.fullname?.charAt(0) || user.email?.charAt(0)}
+                </Avatar>
+                <Box>
+                  <Typography variant="h4" fontWeight="bold" sx={{ mb: 1 }}>
+                    Xin chào, {user.fullname}!
+                  </Typography>
+                  <Typography variant="body1" sx={{ opacity: 0.9 }}>
+                    {user.email}
+                  </Typography>
+                </Box>
+              </Box>
+              <Box sx={{ 
+                display: 'flex', 
+                gap: 2,
+                flex: '0 0 auto',
+                alignItems: 'center'
+              }}>
+                <Button
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  onClick={handleCreateProject}
+                  sx={{
+                    bgcolor: 'white',
+                    color: '#1a237e',
+                    px: 3,
+                    py: 1.5,
+                    borderRadius: '10px',
+                    fontWeight: 600,
+                    '&:hover': {
+                      bgcolor: 'rgba(255,255,255,0.9)',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 6px 20px rgba(0,0,0,0.2)'
+                    },
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  Tạo Projects
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={<PersonIcon />}
+                  onClick={handleViewProfile}
+                  sx={{
+                    color: 'white',
+                    borderColor: 'rgba(255,255,255,0.5)',
+                    px: 3,
+                    py: 1.5,
+                    borderRadius: '10px',
+                    fontWeight: 600,
+                    '&:hover': {
+                      borderColor: 'white',
+                      bgcolor: 'rgba(255,255,255,0.1)',
+                      transform: 'translateY(-2px)'
+                    },
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  Xem hồ sơ
+                </Button>
               </Box>
             </Box>
-            <Box sx={{ display: 'flex', gap: 2 }}>
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={handleCreateProject}
-                sx={{
-                  bgcolor: 'white',
-                  color: '#2196F3',
-                  '&:hover': {
-                    bgcolor: 'rgba(255,255,255,0.9)',
-                  }
-                }}
-              >
-                Tạo Projects
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<PersonIcon />}
-                onClick={handleViewProfile}
-                sx={{
-                  color: 'white',
-                  borderColor: 'white',
-                  '&:hover': {
-                    borderColor: 'white',
-                    bgcolor: 'rgba(255,255,255,0.1)'
-                  }
-                }}
-              >
-                Xem hồ sơ
-              </Button>
-            </Box>
-          </Box>
-        </Paper>
-      )}
+          </Paper>
+        )}
 
-      <Container maxWidth="lg">
         <nav className="landing-nav">
           <Link to="/" className="nav-brand">FaS</Link>
           <div className="nav-buttons">

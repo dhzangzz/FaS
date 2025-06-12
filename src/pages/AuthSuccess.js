@@ -23,22 +23,16 @@ const AuthSuccess = () => {
           setLoading(false);
         }, 30000); // 30 seconds timeout
 
-        console.log('Processing auth success...');
-        console.log('Current URL:', window.location.href);
-        console.log('Search params:', Object.fromEntries(searchParams.entries()));
-        console.log('Current location:', location);
-
         // Get params from URL
         const accessToken = searchParams.get('accessToken');
         const refreshToken = searchParams.get('refreshToken');
         const provider = searchParams.get('provider') || 'google';
         const destination = searchParams.get('destination') || '/';
 
-        console.log('Parsed params:', { 
-          hasAccessToken: !!accessToken, 
-          hasRefreshToken: !!refreshToken,
-          accessTokenLength: accessToken?.length,
-          refreshTokenLength: refreshToken?.length,
+        console.log('=== Auth Success Debug ===');
+        console.log('1. Tokens from URL:', { 
+          accessToken: accessToken ? `${accessToken.substring(0, 10)}...` : null,
+          refreshToken: refreshToken ? 'exists' : 'none',
           provider,
           destination
         });
@@ -46,45 +40,43 @@ const AuthSuccess = () => {
         // Validate token
         if (!accessToken) {
           clearTimeout(timeoutId);
+          console.error('2. Error: No access token found in URL');
           throw new Error('Không tìm thấy access token trong URL');
         }
 
-        // Save tokens
-        localStorage.setItem('accessToken', accessToken);
-        if (refreshToken) {
-          localStorage.setItem('refreshToken', refreshToken);
-        }
-
         // Update auth context and wait for user data
-        console.log('Calling handleOAuthCallback...');
+        console.log('3. Calling handleOAuthCallback...');
         const userData = await handleOAuthCallback(accessToken, refreshToken, provider);
-        console.log('Received user data:', userData);
+        console.log('4. User data received:', {
+          id: userData?._id,
+          email: userData?.email,
+          status: userData?.status,
+          registrationCompleted: userData?.registrationCompleted
+        });
 
         // Clear timeout since we got the response
         clearTimeout(timeoutId);
 
-        // Double check auth state
-        console.log('Auth state after callback:', { 
-          user: !!userData,
-          isAuthenticated,
-          destination
+        // Check user status and registration
+        const redirectPath = userData.status === 'pending' || !userData.registrationCompleted 
+          ? '/complete-profile' 
+          : '/?login_success=true';
+        
+        console.log('5. Redirect decision:', {
+          status: userData?.status,
+          registrationCompleted: userData?.registrationCompleted,
+          redirectingTo: redirectPath
         });
 
-        // Check if there's a return path saved
-        const returnTo = localStorage.getItem('returnTo');
-        localStorage.removeItem('returnTo'); // Clear it after getting
-
-        // Check user status and registration
-        if (userData.status === 'pending' || !userData.registrationCompleted) {
-          console.log('User needs to complete registration, redirecting to /complete-profile');
-          navigate('/complete-profile', { replace: true });
-        } else {
-          console.log('Redirecting to home page with success message');
-          navigate('/?login_success=true', { replace: true });
-        }
+        navigate(redirectPath, { replace: true });
 
       } catch (error) {
         console.error('Auth success error:', error);
+        console.error('Full error details:', {
+          message: error.message,
+          stack: error.stack,
+          response: error.response?.data
+        });
         setError(error.message);
       } finally {
         setLoading(false);
