@@ -6,6 +6,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../contexts/AuthContext';
 import './LandingPage.css';
+import { Fingerprint, Shield, Globe, KeyRound } from 'lucide-react';
 
 // Import SVG icons
 import { ReactComponent as SecurityIcon } from '../assets/images/security.svg';
@@ -439,22 +440,30 @@ const LandingPage = () => {
 
             <div className="security-grid">
               <div className="security-card fade-in">
-                <div className="security-icon">📱</div>
+                <div className="security-icon">
+                  <Fingerprint size={32} strokeWidth={1.5} />
+                </div>
                 <h3>Passkey</h3>
                 <p>Đăng nhập nhanh chóng và an toàn với sinh trắc học</p>
               </div>
               <div className="security-card fade-in delay-1">
-                <div className="security-icon">🔒</div>
+                <div className="security-icon">
+                  <KeyRound size={32} strokeWidth={1.5} />
+                </div>
                 <h3>MFA/2FA</h3>
                 <p>Xác thực đa yếu tố với Google Authenticator</p>
               </div>
               <div className="security-card fade-in delay-2">
-                <div className="security-icon">🌐</div>
+                <div className="security-icon">
+                  <Globe size={32} strokeWidth={1.5} />
+                </div>
                 <h3>SSO</h3>
                 <p>Đăng nhập một lần với Google và Microsoft</p>
               </div>
               <div className="security-card fade-in delay-3">
-                <div className="security-icon">🛡️</div>
+                <div className="security-icon">
+                  <Shield size={32} strokeWidth={1.5} />
+                </div>
                 <h3>Bảo mật cao</h3>
                 <p>Tuân thủ các tiêu chuẩn bảo mật mới nhất</p>
               </div>

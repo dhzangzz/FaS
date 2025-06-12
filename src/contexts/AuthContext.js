@@ -82,6 +82,7 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
+    console.log('AuthProvider mounted - checking auth state');
     checkAuth();
   }, []);
 
@@ -328,12 +329,23 @@ export const AuthProvider = ({ children }) => {
       api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
       console.log('Authorization header set');
 
+      // Verify token can be decoded
+      try {
+        const decoded = jwtDecode(accessToken);
+        console.log('Token verification successful:', {
+          exp: new Date(decoded.exp * 1000)
+        });
+      } catch (error) {
+        console.error('Token verification failed:', error);
+        throw new Error('Invalid token format');
+      }
+
       // Get user info
       console.log('Fetching user info...');
       const response = await api.get('/api/auth/me');
       console.log('User info response:', response.data);
 
-      if (!response.data || !response.data.user) {
+      if (!response.data?.user) {
         throw new Error('Invalid user data received');
       }
 
@@ -343,6 +355,7 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       setIsAuthenticated(true);
       setLoading(false);
+      setError(null);
 
       console.log('Auth state updated:', {
         hasUser: !!userData,
@@ -352,6 +365,11 @@ export const AuthProvider = ({ children }) => {
       return userData;
     } catch (error) {
       console.error('OAuth callback error:', error);
+      // Clear tokens on error
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      delete api.defaults.headers.common['Authorization'];
+      
       setError(error.message || 'Failed to complete authentication');
       setIsAuthenticated(false);
       setUser(null);
