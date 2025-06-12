@@ -1,42 +1,50 @@
 import React, { useState } from 'react';
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
+import axios from 'axios';
 
 const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
   const [loading, setLoading] = useState(false);
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
+
+  // Add auth token to requests if available
+  api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('accessToken');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
 
   const handleRegister = async () => {
     try {
       setLoading(true);
       
       // Lấy registration options
-      const optionsRes = await fetch('/api/webauthn/register/start', {
-        method: 'POST',
+      const { data: options } = await api.post('/webauthn/register/start', {}, {
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+          Authorization: `Bearer ${localStorage.getItem('accessToken')}`
         }
       });
-      
-      if (!optionsRes.ok) throw new Error('Failed to get registration options');
-      
-      const options = await optionsRes.json();
       
       // Gọi WebAuthn API
       const attestationResponse = await startRegistration(options);
       
       // Gửi kết quả về server
-      const verificationRes = await fetch('/api/webauthn/register/finish', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: JSON.stringify(attestationResponse)
-      });
-      
-      if (!verificationRes.ok) throw new Error('Failed to verify registration');
-      
-      const verification = await verificationRes.json();
+      const { data: verification } = await api.post('/webauthn/register/finish', 
+        attestationResponse,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem('accessToken')}`
+          }
+        }
+      );
       
       if (verification.success) {
         onSuccess('Passkey registered successfully');
@@ -45,7 +53,7 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
       }
     } catch (error) {
       console.error('Registration error:', error);
-      onError(error.message);
+      onError(error.response?.data?.message || error.message);
     } finally {
       setLoading(false);
     }
@@ -56,36 +64,16 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
       setLoading(true);
       
       // Lấy authentication options
-      const optionsRes = await fetch('/api/webauthn/authenticate/start', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email })
-      });
-      
-      if (!optionsRes.ok) throw new Error('Failed to get authentication options');
-      
-      const options = await optionsRes.json();
+      const { data: options } = await api.post('/webauthn/authenticate/start', { email });
       
       // Gọi WebAuthn API
       const assertionResponse = await startAuthentication(options);
       
       // Gửi kết quả về server
-      const verificationRes = await fetch('/api/webauthn/authenticate/finish', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email,
-          credential: assertionResponse
-        })
+      const { data: verification } = await api.post('/webauthn/authenticate/finish', {
+        email,
+        credential: assertionResponse
       });
-      
-      if (!verificationRes.ok) throw new Error('Failed to verify authentication');
-      
-      const verification = await verificationRes.json();
       
       if (verification.success) {
         // Lưu tokens
@@ -99,7 +87,7 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
       }
     } catch (error) {
       console.error('Authentication error:', error);
-      onError(error.message);
+      onError(error.response?.data?.message || error.message);
     } finally {
       setLoading(false);
     }

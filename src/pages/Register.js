@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Box, Typography, TextField, Button, Container, Link, Divider, Alert } from '@mui/material';
+import { Box, Typography, TextField, Button, Container, Link, Divider, Alert, Paper, CircularProgress } from '@mui/material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import WebAuthnButton from '../components/WebAuthn/WebAuthnButton';
 import Header from '../components/Header';
+import { startRegistration } from '@simplewebauthn/browser';
+import axios from 'axios';
 
 const Register = () => {
   const [email, setEmail] = useState('');
@@ -13,8 +15,16 @@ const Register = () => {
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,54 +62,110 @@ const Register = () => {
     setError(error || 'Có lỗi xảy ra khi đăng ký passkey');
   };
 
-  // Đăng ký tài khoản mới chỉ bằng passkey
-  const handleRegisterWithPasskey = async () => {
-    setError('');
-    setSuccess('');
-    setIsPasskeyLoading(true);
+  const handlePasskeyRegister = async (e) => {
+    e.preventDefault();
+    
+    if (!email || !fullname) {
+      setError('Vui lòng nhập đầy đủ thông tin');
+      return;
+    }
+
     try {
-      if (!email || !fullname) {
-        setError('Vui lòng nhập đầy đủ họ tên và email');
-        return;
-      }
-      // Lấy registration options từ backend
-      const optionsRes = await fetch('/api/webauthn/passkey-register/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, fullname })
+      setIsPasskeyLoading(true);
+      setError('');
+
+      // Get registration options
+      const { data: optionsResponse } = await api.post('/webauthn/passkey-register/start', {
+        email,
+        fullname
       });
-      if (!optionsRes.ok) {
-        const err = await optionsRes.json();
-        throw new Error(err.error || 'Không lấy được registration options');
-      }
-      const options = await optionsRes.json();
-      // Gọi WebAuthn API
-      const attestationResponse = await window.startRegistration(options);
-      // Gửi kết quả về backend
-      const verifyRes = await fetch('/api/webauthn/passkey-register/finish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, credential: attestationResponse })
+
+      // Start registration
+      const attResp = await startRegistration(optionsResponse);
+
+      // Verify registration
+      const { data: verifyResponse } = await api.post('/webauthn/passkey-register/finish', {
+        email,
+        fullname,
+        attestationResponse: attResp
       });
-      if (!verifyRes.ok) {
-        const err = await verifyRes.json();
-        throw new Error(err.error || 'Xác thực đăng ký thất bại');
+
+      if (verifyResponse.success) {
+        // Save tokens
+        localStorage.setItem('accessToken', verifyResponse.accessToken);
+        if (verifyResponse.refreshToken) {
+          localStorage.setItem('refreshToken', verifyResponse.refreshToken);
+        }
+
+        // Redirect based on user status
+        if (verifyResponse.user.status === 'pending') {
+          navigate('/complete-profile');
+        } else {
+          navigate('/projects');
+        }
+      } else {
+        throw new Error(verifyResponse.message || 'Đăng ký thất bại');
       }
-      const verify = await verifyRes.json();
-      // Lưu token và chuyển hướng
-      localStorage.setItem('accessToken', verify.accessToken);
-      if (verify.refreshToken) {
-        localStorage.setItem('refreshToken', verify.refreshToken);
-      }
-      setSuccess('Đăng ký tài khoản bằng Passkey thành công!');
-      setTimeout(() => {
-        navigate('/');
-      }, 2000);
-    } catch (err) {
-      console.error('Passkey registration error:', err);
-      setError(err.message || 'Có lỗi xảy ra khi đăng ký bằng passkey');
+
+    } catch (error) {
+      console.error('Registration error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký');
     } finally {
       setIsPasskeyLoading(false);
+    }
+  };
+
+  const handlePasswordRegister = async (e) => {
+    e.preventDefault();
+
+    if (!email || !password || !fullname) {
+      setError('Vui lòng nhập đầy đủ thông tin');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError('');
+
+      const { data } = await api.post('/auth/register', {
+        email,
+        password,
+        fullname
+      });
+
+      if (data.success) {
+        // Save tokens
+        localStorage.setItem('accessToken', data.accessToken);
+        if (data.refreshToken) {
+          localStorage.setItem('refreshToken', data.refreshToken);
+        }
+
+        // Redirect based on user status
+        if (data.user.status === 'pending') {
+          navigate('/complete-profile');
+        } else {
+          navigate('/projects');
+        }
+      } else {
+        throw new Error(data.message || 'Đăng ký thất bại');
+      }
+
+    } catch (error) {
+      console.error('Registration error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    if (name === 'email') {
+      setEmail(value);
+    } else if (name === 'password') {
+      setPassword(value);
+    } else if (name === 'fullname') {
+      setFullname(value);
     }
   };
 
@@ -146,7 +212,7 @@ const Register = () => {
             </Alert>
           )}
 
-          <Box component="form" sx={{ width: '100%' }} onSubmit={handleSubmit}>
+          <Box component="form" sx={{ width: '100%' }} onSubmit={handlePasskeyRegister}>
             <TextField
               margin="normal"
               required
@@ -157,7 +223,7 @@ const Register = () => {
               autoComplete="name"
               autoFocus
               value={fullname}
-              onChange={(e) => setFullname(e.target.value)}
+              onChange={handleChange}
               disabled={isLoading || isPasskeyLoading}
               sx={{
                 '& .MuiOutlinedInput-root': {
@@ -183,7 +249,7 @@ const Register = () => {
               name="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={handleChange}
               disabled={isLoading || isPasskeyLoading}
               sx={{
                 '& .MuiOutlinedInput-root': {
@@ -210,7 +276,7 @@ const Register = () => {
               type="password"
               autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={handleChange}
               disabled={isLoading || isPasskeyLoading}
               sx={{
                 '& .MuiOutlinedInput-root': {
@@ -242,7 +308,11 @@ const Register = () => {
                 }
               }}
             >
-              {isLoading ? 'Đang đăng ký...' : 'Đăng ký'}
+              {isLoading ? (
+                <CircularProgress size={24} />
+              ) : (
+                'Đăng ký với Passkey'
+              )}
             </Button>
 
             <Divider sx={{ my: 2 }}>Hoặc</Divider>
@@ -251,7 +321,7 @@ const Register = () => {
               fullWidth
               variant="outlined"
               disabled={isLoading || isPasskeyLoading}
-              onClick={handleRegisterWithPasskey}
+              onClick={handlePasswordRegister}
               sx={{ 
                 mb: 2, 
                 py: 1.5,
@@ -263,7 +333,11 @@ const Register = () => {
                 }
               }}
             >
-              {isPasskeyLoading ? 'Đang xử lý...' : 'Đăng ký bằng Passkey'}
+              {isLoading ? (
+                <CircularProgress size={24} />
+              ) : (
+                'Đăng ký với mật khẩu'
+              )}
             </Button>
 
             <Box sx={{ mt: 2, textAlign: 'center' }}>
@@ -275,6 +349,27 @@ const Register = () => {
               </Typography>
             </Box>
           </Box>
+
+          <Divider sx={{ my: 2 }}>Hoặc</Divider>
+
+          <Button
+            fullWidth
+            variant="outlined"
+            onClick={loginWithGoogle}
+            disabled={isLoading || isPasskeyLoading}
+            sx={{ 
+              mb: 2, 
+              py: 1.5,
+              borderColor: '#4CAF50',
+              color: '#4CAF50',
+              '&:hover': {
+                borderColor: '#45a049',
+                backgroundColor: 'rgba(76, 175, 80, 0.1)'
+              }
+            }}
+          >
+            Đăng ký với Google
+          </Button>
         </Box>
       </Container>
     </>

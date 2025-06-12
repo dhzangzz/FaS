@@ -26,19 +26,23 @@ import {
   CircularProgress,
   Breadcrumbs,
   Link,
+  Container,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import SecurityIcon from '@mui/icons-material/Security';
+import { useAuth } from '../contexts/AuthContext';
+import axios from 'axios';
 
 const ProjectDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [project, setProject] = useState(null);
   const [credentials, setCredentials] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selectedCredential, setSelectedCredential] = useState(null);
@@ -46,21 +50,39 @@ const ProjectDetail = () => {
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [newName, setNewName] = useState('');
   const [copySuccess, setCopySuccess] = useState('');
+  const [openDialog, setOpenDialog] = useState(false);
+  const [editData, setEditData] = useState({ name: '', allowedOrigins: '' });
 
-  const fetchProject = async () => {
-    setLoading(true);
-    setError('');
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
+
+  // Add auth token to requests
+  api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('accessToken');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
+
+  const fetchProjectDetails = async () => {
     try {
-      const res = await fetch(`/api/projects/${id}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
-      if (!res.ok) throw new Error('Không lấy được thông tin project');
-      const data = await res.json();
+      setLoading(true);
+      const { data } = await api.get(`/projects/${id}`);
       setProject(data);
-    } catch (err) {
-      setError(err.message || 'Lỗi không xác định');
+      setEditData({
+        name: data.name,
+        allowedOrigins: data.allowedOrigins.join(', ')
+      });
+      setError('');
+    } catch (error) {
+      console.error('Error fetching project details:', error);
+      setError('Không thể tải thông tin project');
     } finally {
       setLoading(false);
     }
@@ -70,13 +92,8 @@ const ProjectDetail = () => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/webauthn/projects/${id}/credentials`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
-      if (!res.ok) throw new Error('Không lấy được danh sách credentials');
-      const data = await res.json();
+      const res = await api.get(`/webauthn/projects/${id}/credentials`);
+      const data = await res.data;
       setCredentials(data);
     } catch (err) {
       setError(err.message || 'Lỗi không xác định');
@@ -86,7 +103,7 @@ const ProjectDetail = () => {
   };
 
   useEffect(() => {
-    fetchProject();
+    fetchProjectDetails();
     fetchCredentials();
   }, [id]);
 
@@ -96,14 +113,7 @@ const ProjectDetail = () => {
     setError('');
     setSuccess('');
     try {
-      const res = await fetch(`/api/webauthn/credentials/${selectedCredential._id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: JSON.stringify({ name: newName })
-      });
+      const res = await api.patch(`/webauthn/credentials/${selectedCredential._id}`, { name: newName });
       if (!res.ok) throw new Error('Không sửa được credential');
       setSuccess('Sửa credential thành công!');
       setEditDialog(false);
@@ -123,12 +133,7 @@ const ProjectDetail = () => {
     setError('');
     setSuccess('');
     try {
-      const res = await fetch(`/api/webauthn/credentials/${selectedCredential._id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
+      const res = await api.delete(`/webauthn/credentials/${selectedCredential._id}`);
       if (!res.ok) throw new Error('Không xóa được credential');
       setSuccess('Xóa credential thành công!');
       setDeleteDialog(false);
@@ -157,222 +162,160 @@ const ProjectDetail = () => {
     });
   };
 
+  const handleUpdate = async () => {
+    try {
+      setLoading(true);
+      const { data } = await api.put(`/projects/${id}`, {
+        name: editData.name,
+        allowedOrigins: editData.allowedOrigins.split(',').map(origin => origin.trim())
+      });
+      
+      setProject(data);
+      setSuccess('Cập nhật project thành công');
+      setOpenDialog(false);
+      setError('');
+    } catch (error) {
+      console.error('Error updating project:', error);
+      setError('Không thể cập nhật project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSecret = async () => {
+    if (!window.confirm('Bạn có chắc chắn muốn reset client secret?')) return;
+
+    try {
+      setLoading(true);
+      const { data } = await api.post(`/projects/${id}/reset-secret`);
+      setProject(data);
+      setSuccess('Reset client secret thành công');
+    } catch (error) {
+      console.error('Error resetting client secret:', error);
+      setError('Không thể reset client secret');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loading && !project) {
     return (
-      <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 4, px: 2 }}>
-        <Skeleton variant="text" width={200} height={40} />
-        <Skeleton variant="rectangular" height={200} sx={{ mt: 2 }} />
-        <Skeleton variant="rectangular" height={400} sx={{ mt: 2 }} />
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+        <CircularProgress />
       </Box>
     );
   }
 
-  if (!project) return null;
+  if (!project) {
+    return (
+      <Container>
+        <Alert severity="error" sx={{ mt: 4 }}>
+          Không tìm thấy project
+        </Alert>
+      </Container>
+    );
+  }
 
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 4, px: 2 }}>
-      <Box sx={{ mb: 3 }}>
-        <Breadcrumbs>
-          <Link 
-            component="button"
-            variant="body1" 
-            onClick={() => navigate('/projects')}
-            sx={{ display: 'flex', alignItems: 'center' }}
-          >
-            <ArrowBackIcon sx={{ mr: 0.5 }} fontSize="small" />
-            Danh sách Project
-          </Link>
-          <Typography color="text.primary">{project.name}</Typography>
-        </Breadcrumbs>
+    <Container maxWidth="lg">
+      <Box sx={{ mt: 4, mb: 4 }}>
+        <Typography variant="h4" component="h1" gutterBottom>
+          Chi tiết Project
+        </Typography>
+
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+
+        {success && (
+          <Alert severity="success" sx={{ mb: 2 }}>
+            {success}
+          </Alert>
+        )}
+
+        <Paper sx={{ p: 3, mb: 3 }}>
+          <Grid container spacing={3}>
+            <Grid item xs={12} md={6}>
+              <Typography variant="h6" gutterBottom>
+                Thông tin cơ bản
+              </Typography>
+              <Typography><strong>Tên:</strong> {project.name}</Typography>
+              <Typography><strong>Client ID:</strong> {project.clientID}</Typography>
+              <Typography><strong>Client Secret:</strong> {project.clientSecret}</Typography>
+              <Typography><strong>Allowed Origins:</strong> {project.allowedOrigins.join(', ')}</Typography>
+              <Typography><strong>Ngày tạo:</strong> {new Date(project.createdAt).toLocaleDateString()}</Typography>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Typography variant="h6" gutterBottom>
+                Thống kê
+              </Typography>
+              <Typography><strong>Số lượng users:</strong> {project.userCount || 0}</Typography>
+              <Typography><strong>Số lượng authentications:</strong> {project.authCount || 0}</Typography>
+            </Grid>
+          </Grid>
+
+          <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
+            <Button
+              variant="contained"
+              onClick={() => setOpenDialog(true)}
+            >
+              Chỉnh sửa
+            </Button>
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={handleResetSecret}
+            >
+              Reset Client Secret
+            </Button>
+            <Button
+              variant="outlined"
+              color="error"
+              onClick={() => {
+                setSelectedCredential(null);
+                setDeleteDialog(true);
+              }}
+            >
+              Xóa Project
+            </Button>
+          </Box>
+        </Paper>
       </Box>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-      {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
-      {copySuccess && <Alert severity="success" sx={{ mb: 2 }}>{copySuccess}</Alert>}
-
-      <Grid container spacing={3}>
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <SecurityIcon color="primary" sx={{ mr: 1 }} />
-                <Typography variant="h6">Thông tin Project</Typography>
-              </Box>
-              <Divider sx={{ mb: 2 }} />
-              
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-                Tên Project
-              </Typography>
-              <Typography color="text.secondary" gutterBottom>
-                {project.name}
-              </Typography>
-
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ mt: 2 }}>
-                Mô tả
-              </Typography>
-              <Typography color="text.secondary" gutterBottom>
-                {project.description || '(Không có mô tả)'}
-              </Typography>
-
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ mt: 2 }}>
-                Client ID
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <Typography 
-                  color="text.secondary"
-                  sx={{ 
-                    fontFamily: 'monospace',
-                    bgcolor: 'grey.100',
-                    p: 1,
-                    borderRadius: 1,
-                    mr: 1,
-                    flex: 1
-                  }}
-                >
-                  {project.clientID}
-                </Typography>
-                <Tooltip title="Sao chép Client ID">
-                  <IconButton 
-                    size="small"
-                    onClick={() => handleCopy(project.clientID)}
-                  >
-                    <ContentCopyIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Box>
-
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ mt: 2 }}>
-                Allowed Origins
-              </Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {project.allowedOrigins && project.allowedOrigins.length > 0 ? (
-                  project.allowedOrigins.map((origin, index) => (
-                    <Chip 
-                      key={index}
-                      label={origin}
-                      size="small"
-                      onDelete={() => handleCopy(origin)}
-                      deleteIcon={<ContentCopyIcon />}
-                    />
-                  ))
-                ) : (
-                  <Typography color="text.secondary">(Không có)</Typography>
-                )}
-              </Box>
-
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ mt: 2 }}>
-                Ngày tạo
-              </Typography>
-              <Typography color="text.secondary">
-                {formatDate(project.createdAt)}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <SecurityIcon color="primary" sx={{ mr: 1 }} />
-                <Typography variant="h6">Danh sách Credentials</Typography>
-              </Box>
-              <Divider sx={{ mb: 2 }} />
-              
-              <List>
-                {credentials.map((credential) => (
-                  <ListItem 
-                    key={credential._id} 
-                    divider
-                    sx={{
-                      '&:hover': {
-                        bgcolor: 'action.hover'
-                      }
-                    }}
-                  >
-                    <ListItemText
-                      primary={
-                        <Typography variant="subtitle2">
-                          {credential.name || 'Không tên'}
-                        </Typography>
-                      }
-                      secondary={
-                        <Box sx={{ mt: 0.5 }}>
-                          <Typography variant="caption" display="block" sx={{ fontFamily: 'monospace' }}>
-                            ID: {credential.credentialID}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Tạo ngày: {formatDate(credential.createdAt)}
-                          </Typography>
-                        </Box>
-                      }
-                    />
-                    <ListItemSecondaryAction>
-                      <Tooltip title="Sửa tên">
-                        <IconButton 
-                          size="small" 
-                          color="primary" 
-                          onClick={() => { 
-                            setSelectedCredential(credential); 
-                            setNewName(credential.name || ''); 
-                            setEditDialog(true); 
-                          }}
-                        >
-                          <EditIcon />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Xóa">
-                        <IconButton 
-                          size="small" 
-                          color="error" 
-                          onClick={() => { 
-                            setSelectedCredential(credential); 
-                            setDeleteDialog(true); 
-                          }}
-                        >
-                          <DeleteIcon />
-                        </IconButton>
-                      </Tooltip>
-                    </ListItemSecondaryAction>
-                  </ListItem>
-                ))}
-                {credentials.length === 0 && (
-                  <Typography color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-                    Chưa có credential nào.
-                  </Typography>
-                )}
-              </List>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      <Dialog 
-        open={editDialog} 
-        onClose={() => setEditDialog(false)}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogTitle>Sửa tên credential</DialogTitle>
+      <Dialog open={openDialog} onClose={() => setOpenDialog(false)}>
+        <DialogTitle>
+          Chỉnh sửa Project
+        </DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             margin="dense"
-            label="Tên credential"
+            label="Tên Project"
             fullWidth
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
+            value={editData.name}
+            onChange={(e) => setEditData({ ...editData, name: e.target.value })}
+          />
+          <TextField
+            margin="dense"
+            label="Allowed Origins (phân cách bằng dấu phẩy)"
+            fullWidth
+            value={editData.allowedOrigins}
+            onChange={(e) => setEditData({ ...editData, allowedOrigins: e.target.value })}
+            helperText="Ví dụ: https://example.com, https://app.example.com"
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setEditDialog(false)}>Hủy</Button>
+          <Button onClick={() => setOpenDialog(false)}>
+            Hủy
+          </Button>
           <Button 
-            onClick={handleEdit} 
-            color="primary"
-            disabled={loading}
-            startIcon={loading && <CircularProgress size={20} />}
+            onClick={handleUpdate}
+            variant="contained"
           >
-            Lưu
+            Cập nhật
           </Button>
         </DialogActions>
       </Dialog>
@@ -386,7 +329,7 @@ const ProjectDetail = () => {
         <DialogTitle>Xác nhận xóa</DialogTitle>
         <DialogContent>
           <Typography>
-            Bạn có chắc chắn muốn xóa credential này không?
+            Bạn có chắc chắn muốn xóa project này không?
           </Typography>
           <Typography color="error" variant="caption" sx={{ mt: 1, display: 'block' }}>
             Lưu ý: Hành động này không thể hoàn tác.
@@ -395,7 +338,10 @@ const ProjectDetail = () => {
         <DialogActions>
           <Button onClick={() => setDeleteDialog(false)}>Hủy</Button>
           <Button 
-            onClick={handleDelete} 
+            onClick={() => {
+              handleDelete();
+              setDeleteDialog(false);
+            }}
             color="error"
             disabled={loading}
             startIcon={loading && <CircularProgress size={20} />}
@@ -404,7 +350,7 @@ const ProjectDetail = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Container>
   );
 };
 

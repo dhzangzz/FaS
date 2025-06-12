@@ -23,6 +23,11 @@ import {
   Stack,
   Divider,
   Avatar,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  CircularProgress
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -35,6 +40,7 @@ import GitHubIcon from '@mui/icons-material/GitHub';
 import PersonIcon from '@mui/icons-material/Person';
 import ProjectForm from '../components/Project/ProjectForm';
 import { useAuth } from '../contexts/AuthContext';
+import axios from 'axios';
 
 const Projects = () => {
   const [searchParams] = useSearchParams();
@@ -42,7 +48,7 @@ const Projects = () => {
   const { user, fetchUserData } = useAuth();
   const [projects, setProjects] = useState([]);
   const [showForm, setShowForm] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
@@ -52,25 +58,37 @@ const Projects = () => {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const limit = 9;
+  const [openDialog, setOpenDialog] = useState(false);
+  const [newProject, setNewProject] = useState({ name: '', allowedOrigins: '' });
+  const [editingProject, setEditingProject] = useState(null);
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
+
+  // Add auth token to requests
+  api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('accessToken');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
 
   const fetchProjects = async () => {
-    setLoading(true);
-    setError('');
     try {
-      const res = await fetch(
-        `/api/projects?q=${search}&status=${status}&page=${page}&limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-          }
-        }
-      );
-      if (!res.ok) throw new Error('Không lấy được danh sách project');
-      const data = await res.json();
-      setProjects(data.data);
-      setTotal(data.total);
-    } catch (err) {
-      setError(err.message || 'Lỗi không xác định');
+      setLoading(true);
+      const { data } = await api.get('/projects');
+      setProjects(data);
+      setTotal(data.length);
+      setError('');
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+      setError('Không thể tải danh sách projects');
     } finally {
       setLoading(false);
     }
@@ -78,30 +96,20 @@ const Projects = () => {
 
   useEffect(() => {
     fetchProjects();
-  }, [search, status, page, sortBy, sortOrder]);
+  }, []);
 
   const handleCreate = async (values) => {
     setLoading(true);
     setError('');
     setSuccess('');
     try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: JSON.stringify(values)
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Tạo project thất bại');
-      }
+      const { data } = await api.post('/projects', values);
       setSuccess('Tạo project thành công!');
       setShowForm(false);
-      fetchProjects();
+      setProjects([...projects, data]);
+      setTotal(total + 1);
     } catch (err) {
-      setError(err.message || 'Lỗi không xác định');
+      setError(err.response?.data?.error || 'Lỗi không xác định');
     } finally {
       setLoading(false);
     }
@@ -112,17 +120,12 @@ const Projects = () => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/projects/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
-      if (!res.ok) throw new Error('Không xóa được project');
+      await api.delete(`/projects/${id}`);
       setSuccess('Đã xóa project thành công');
-      fetchProjects();
+      setProjects(projects.filter(p => p._id !== id));
+      setTotal(total - 1);
     } catch (err) {
-      setError(err.message || 'Lỗi không xác định');
+      setError(err.response?.data?.error || 'Lỗi không xác định');
     } finally {
       setLoading(false);
     }
@@ -172,6 +175,46 @@ const Projects = () => {
       </Button>
     </Box>
   );
+
+  const handleEditClick = (project) => {
+    setEditingProject(project);
+    setNewProject({
+      name: project.name,
+      allowedOrigins: project.allowedOrigins.join(', ')
+    });
+    setOpenDialog(true);
+  };
+
+  const handleUpdateProject = async () => {
+    if (!editingProject) return;
+
+    try {
+      setLoading(true);
+      const { data } = await api.put(`/projects/${editingProject._id}`, {
+        name: newProject.name,
+        allowedOrigins: newProject.allowedOrigins.split(',').map(origin => origin.trim())
+      });
+
+      setProjects(projects.map(p => p._id === editingProject._id ? data : p));
+      setOpenDialog(false);
+      setEditingProject(null);
+      setNewProject({ name: '', allowedOrigins: '' });
+      setError('');
+    } catch (error) {
+      console.error('Error updating project:', error);
+      setError('Không thể cập nhật project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading && !projects.length) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 4, px: 2 }}>
@@ -427,7 +470,7 @@ const Projects = () => {
                     <IconButton 
                       size="small"
                       color="primary"
-                      onClick={() => navigate(`/projects/${project._id}/edit`)}
+                      onClick={() => handleEditClick(project)}
                     >
                       <EditIcon />
                     </IconButton>
@@ -461,6 +504,41 @@ const Projects = () => {
           />
         </Box>
       )}
+
+      <Dialog open={openDialog} onClose={() => setOpenDialog(false)}>
+        <DialogTitle>
+          {editingProject ? 'Cập nhật Project' : 'Tạo Project Mới'}
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            margin="dense"
+            label="Tên Project"
+            fullWidth
+            value={newProject.name}
+            onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
+          />
+          <TextField
+            margin="dense"
+            label="Allowed Origins (phân cách bằng dấu phẩy)"
+            fullWidth
+            value={newProject.allowedOrigins}
+            onChange={(e) => setNewProject({ ...newProject, allowedOrigins: e.target.value })}
+            helperText="Ví dụ: https://example.com, https://app.example.com"
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenDialog(false)}>
+            Hủy
+          </Button>
+          <Button 
+            onClick={editingProject ? handleUpdateProject : handleCreate}
+            variant="contained"
+          >
+            {editingProject ? 'Cập nhật' : 'Tạo'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

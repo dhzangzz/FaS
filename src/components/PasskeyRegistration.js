@@ -2,11 +2,29 @@ import React, { useState } from 'react';
 import { Box, Button, Alert, Typography } from '@mui/material';
 import { startRegistration } from '@simplewebauthn/browser';
 import KeyIcon from '@mui/icons-material/Key';
+import axios from 'axios';
 
 const PasskeyRegistration = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
+
+  // Add auth token to requests
+  api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('accessToken');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
 
   const handleRegisterPasskey = async () => {
     try {
@@ -15,53 +33,28 @@ const PasskeyRegistration = () => {
       setSuccess('');
 
       // 1. Lấy registration options từ server
-      const optionsRes = await fetch('/api/webauthn/register/options', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
-
-      if (!optionsRes.ok) {
-        const error = await optionsRes.json();
-        throw new Error(error.error || 'Không thể lấy registration options');
-      }
-
-      const options = await optionsRes.json();
+      const { data: options } = await api.post('/webauthn/register/options');
 
       // 2. Gọi WebAuthn API để đăng ký passkey
       const attResp = await startRegistration(options);
 
       // 3. Gửi kết quả về server để verify
-      const verifyRes = await fetch('/api/webauthn/register/verify', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        },
-        body: JSON.stringify({
-          attestationResponse: attResp
-        })
+      const { data } = await api.post('/webauthn/register/verify', {
+        attestationResponse: attResp
       });
-
-      if (!verifyRes.ok) {
-        const error = await verifyRes.json();
-        throw new Error(error.error || 'Xác thực đăng ký thất bại');
-      }
 
       setSuccess('Đăng ký Passkey thành công! Bây giờ bạn có thể sử dụng nó để đăng nhập.');
 
-    } catch (err) {
-      console.error('Passkey registration error:', err);
-      setError(err.message || 'Có lỗi xảy ra khi đăng ký Passkey');
+    } catch (error) {
+      console.error('Passkey registration error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký passkey');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Box sx={{ mt: 4 }}>
+    <Box sx={{ mt: 2 }}>
       <Typography variant="h6" gutterBottom>
         Đăng ký Passkey
       </Typography>
@@ -84,10 +77,12 @@ const PasskeyRegistration = () => {
       )}
 
       <Button
-        variant="outlined"
-        startIcon={<KeyIcon />}
+        variant="contained"
+        color="primary"
         onClick={handleRegisterPasskey}
         disabled={loading}
+        startIcon={<KeyIcon />}
+        fullWidth
       >
         {loading ? 'Đang xử lý...' : 'Đăng ký Passkey'}
       </Button>

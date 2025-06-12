@@ -15,6 +15,7 @@ import {
   Alert,
   Grid,
   Paper,
+  CircularProgress
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useAuth } from '../contexts/AuthContext';
@@ -44,6 +45,23 @@ const Dashboard = () => {
   });
   const [loading, setLoading] = useState(false);
 
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
+
+  // Add auth token to requests
+  api.interceptors.request.use((config) => {
+    const token = localStorage.getItem('accessToken');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -51,32 +69,29 @@ const Dashboard = () => {
 
   const handleDeleteCredential = async (credentialId) => {
     try {
-      await axios.delete('/api/webauthn/credentials', {
+      await api.delete('/webauthn/credentials', {
         data: { credentialId }
       });
 
       // Refresh user data
-      const response = await axios.get('/api/me');
-      setUser(response.data.user);
-    } catch (err) {
-      setError('Không thể xóa thông tin xác thực');
+      const { data } = await api.get('/auth/me');
+      setUser(data.user);
+    } catch (error) {
+      console.error('Delete credential error:', error);
+      setError(error.response?.data?.message || 'Không thể xóa thông tin xác thực');
     }
   };
 
   const fetchStats = async () => {
-    setLoading(true);
-    setError('');
     try {
-      const res = await fetch('/api/stats', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
-      if (!res.ok) throw new Error('Không lấy được thống kê');
-      const data = await res.json();
+      setLoading(true);
+      setError('');
+
+      const { data } = await api.get('/stats');
       setStats(data);
-    } catch (err) {
-      setError(err.message || 'Lỗi không xác định');
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+      setError(error.response?.data?.message || 'Không thể tải thống kê');
     } finally {
       setLoading(false);
     }
@@ -161,55 +176,116 @@ const Dashboard = () => {
       <Grid container spacing={3}>
         {/* Thống kê tổng quan */}
         <Grid item xs={12} md={3}>
-          <Card>
-            <CardContent>
-              <Typography color="textSecondary" gutterBottom>Tổng số Project</Typography>
-              <Typography variant="h4">{stats.totalProjects}</Typography>
-            </CardContent>
-          </Card>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Tổng số dự án
+            </Typography>
+            <Typography variant="h4">
+              {loading ? <CircularProgress size={24} /> : stats.totalProjects}
+            </Typography>
+          </Paper>
         </Grid>
         <Grid item xs={12} md={3}>
-          <Card>
-            <CardContent>
-              <Typography color="textSecondary" gutterBottom>Tổng số Credentials</Typography>
-              <Typography variant="h4">{stats.totalCredentials}</Typography>
-            </CardContent>
-          </Card>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Tổng số thông tin xác thực
+            </Typography>
+            <Typography variant="h4">
+              {loading ? <CircularProgress size={24} /> : stats.totalCredentials}
+            </Typography>
+          </Paper>
         </Grid>
         <Grid item xs={12} md={3}>
-          <Card>
-            <CardContent>
-              <Typography color="textSecondary" gutterBottom>Xác thực thành công</Typography>
-              <Typography variant="h4">{stats.successfulAuths}</Typography>
-            </CardContent>
-          </Card>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Xác thực thành công
+            </Typography>
+            <Typography variant="h4" color="success.main">
+              {loading ? <CircularProgress size={24} /> : stats.successfulAuths}
+            </Typography>
+          </Paper>
         </Grid>
         <Grid item xs={12} md={3}>
-          <Card>
-            <CardContent>
-              <Typography color="textSecondary" gutterBottom>Xác thực thất bại</Typography>
-              <Typography variant="h4">{stats.failedAuths}</Typography>
-            </CardContent>
-          </Card>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Xác thực thất bại
+            </Typography>
+            <Typography variant="h4" color="error.main">
+              {loading ? <CircularProgress size={24} /> : stats.failedAuths}
+            </Typography>
+          </Paper>
         </Grid>
 
         {/* Biểu đồ hoạt động */}
         <Grid item xs={12}>
           <Paper sx={{ p: 2 }}>
-            <Typography variant="h6" mb={2}>Hoạt động gần đây</Typography>
-            <Box sx={{ height: 400 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.recentActivity}>
+            <Typography variant="h6" gutterBottom>
+              Thống kê xác thực
+            </Typography>
+            {loading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart
+                  data={[
+                    {
+                      name: 'Xác thực',
+                      thanhcong: stats.successfulAuths,
+                      thatbai: stats.failedAuths,
+                    },
+                  ]}
+                  margin={{
+                    top: 5,
+                    right: 30,
+                    left: 20,
+                    bottom: 5,
+                  }}
+                >
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
+                  <XAxis dataKey="name" />
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="successful" name="Thành công" fill="#4caf50" />
-                  <Bar dataKey="failed" name="Thất bại" fill="#f44336" />
+                  <Bar dataKey="thanhcong" fill="#4caf50" name="Thành công" />
+                  <Bar dataKey="thatbai" fill="#f44336" name="Thất bại" />
                 </BarChart>
               </ResponsiveContainer>
-            </Box>
+            )}
+          </Paper>
+        </Grid>
+
+        {/* Recent Activity */}
+        <Grid item xs={12}>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Hoạt động gần đây
+            </Typography>
+            {loading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
+                <CircularProgress />
+              </Box>
+            ) : (
+              <List>
+                {stats.recentActivity.map((activity, index) => (
+                  <React.Fragment key={activity.id}>
+                    <ListItem>
+                      <ListItemText
+                        primary={activity.action}
+                        secondary={new Date(activity.timestamp).toLocaleString('vi-VN')}
+                      />
+                    </ListItem>
+                    {index < stats.recentActivity.length - 1 && <Divider />}
+                  </React.Fragment>
+                ))}
+                {stats.recentActivity.length === 0 && (
+                  <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
+                    Chưa có hoạt động nào
+                  </Typography>
+                )}
+              </List>
+            )}
           </Paper>
         </Grid>
       </Grid>

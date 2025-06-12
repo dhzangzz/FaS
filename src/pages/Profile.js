@@ -236,9 +236,15 @@ function Profile() {
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 4 }}>
           <Avatar
             src={user.avatar}
-            sx={{ width: 100, height: 100, mr: 3 }}
+            sx={{ 
+              width: 100, 
+              height: 100, 
+              mr: 3,
+              bgcolor: user.avatar ? 'transparent' : '#000000',
+              color: '#ffffff'
+            }}
           >
-            {user.fullname?.charAt(0)}
+            {user.fullname?.charAt(0) || user.email?.charAt(0)}
           </Avatar>
           <Box sx={{ flex: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>

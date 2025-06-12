@@ -3,6 +3,7 @@ import { Box, Typography, TextField, Button, Paper, Alert, Container, Divider } 
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import KeyIcon from '@mui/icons-material/Key';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 
 const WebAuthnDemo = () => {
   const [email, setEmail] = useState('');
@@ -13,8 +14,14 @@ const WebAuthnDemo = () => {
 
   // API Base URL và WebAuthn config
   const API_BASE_URL = 'https://fas-l450.onrender.com';
-  const RP_ID = 'fas-l450.onrender.com';
-  const ORIGIN = 'https://fas-l450.onrender.com';
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: API_BASE_URL,
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
 
   // Kiểm tra browser support
   useEffect(() => {
@@ -31,335 +38,151 @@ const WebAuthnDemo = () => {
     }
   }, []);
 
-  // Validate email
-  const validateEmail = (email) => {
-    const re = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    return re.test(email);
-  };
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    
+    if (!email) {
+      setError('Vui lòng nhập email');
+      return;
+    }
 
-  const handleRegister = async () => {
     try {
-      if (!email) {
-        setError('Vui lòng nhập email');
-        return;
-      }
-
-      if (!validateEmail(email)) {
-        setError('Email không hợp lệ');
-        return;
-      }
-
       setLoading(true);
       setError('');
+      
+      // Get registration options
+      const { data: optionsResponse } = await api.post('/api/webauthn-demo/register/start', {
+        email,
+        authenticatorType: 'platform'
+      });
+
+      // Start registration
+      const attResp = await startRegistration(optionsResponse);
+
+      // Verify registration
+      const { data: verifyResponse } = await api.post('/api/webauthn-demo/register/finish', {
+        email,
+        attestationResponse: attResp
+      });
+
+      if (verifyResponse.success) {
+        setSuccess('Đăng ký passkey thành công!');
+        setError('');
+      } else {
+        throw new Error(verifyResponse.message || 'Đăng ký thất bại');
+      }
+
+    } catch (error) {
+      console.error('Registration error:', error);
+      setError(error.message || 'Có lỗi xảy ra khi đăng ký');
       setSuccess('');
-
-      console.log('Calling registration API:', `${API_BASE_URL}/api/webauthn-demo/register/start`);
-
-      // 1. Lấy registration options
-      const optionsRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/register/start`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({ username: email })
-      });
-
-      console.log('Registration options response:', optionsRes);
-
-      if (!optionsRes.ok) {
-        const text = await optionsRes.text();
-        console.error('Registration options error response:', text);
-        try {
-          const err = JSON.parse(text);
-          throw new Error(err.error || 'Không thể lấy thông tin đăng ký');
-        } catch (e) {
-          throw new Error('Không thể kết nối đến server. Vui lòng thử lại sau.');
-        }
-      }
-
-      const options = await optionsRes.json();
-      console.log('Registration options:', options);
-
-      // 2. Gọi WebAuthn API
-      let attestationResponse;
-      try {
-        attestationResponse = await startRegistration({
-          ...options,
-          rpId: RP_ID,
-          extensions: {
-            credProps: true
-          }
-        });
-        console.log('WebAuthn registration response:', attestationResponse);
-      } catch (err) {
-        console.error('WebAuthn API error:', err);
-        if (err.name === 'NotAllowedError') {
-          throw new Error('Bạn đã hủy quá trình đăng ký');
-        }
-        throw err;
-      }
-
-      // 3. Gửi kết quả về server
-      console.log('Sending verification request:', attestationResponse);
-      const verifyRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/register/finish`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({ 
-          username: email,
-          attestation: attestationResponse
-        })
-      });
-
-      console.log('Verification response:', verifyRes);
-
-      if (!verifyRes.ok) {
-        const text = await verifyRes.text();
-        console.error('Verification error response:', text);
-        try {
-          const err = JSON.parse(text);
-          throw new Error(err.error || 'Xác thực đăng ký thất bại');
-        } catch (e) {
-          throw new Error('Không thể kết nối đến server. Vui lòng thử lại sau.');
-        }
-      }
-
-      setSuccess('Đăng ký Passkey thành công!');
-      setIsSignIn(true);
-    } catch (err) {
-      console.error('Registration error:', err);
-      setError(err.message || 'Có lỗi xảy ra khi đăng ký');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogin = async () => {
+  const handleAuthenticate = async (e) => {
+    e.preventDefault();
+    
+    if (!email) {
+      setError('Vui lòng nhập email');
+      return;
+    }
+
     try {
-      if (!email) {
-        setError('Vui lòng nhập email');
-        return;
-      }
-
-      if (!validateEmail(email)) {
-        setError('Email không hợp lệ');
-        return;
-      }
-
       setLoading(true);
       setError('');
+
+      // Get authentication options
+      const { data: optionsResponse } = await api.post('/api/webauthn-demo/authenticate/start', {
+        email
+      });
+
+      // Start authentication
+      const asseResp = await startAuthentication(optionsResponse);
+
+      // Verify authentication
+      const { data: verifyResponse } = await api.post('/api/webauthn-demo/authenticate/finish', {
+        email,
+        assertionResponse: asseResp
+      });
+
+      if (verifyResponse.success) {
+        setSuccess('Xác thực thành công!');
+        setError('');
+      } else {
+        throw new Error(verifyResponse.message || 'Xác thực thất bại');
+      }
+
+    } catch (error) {
+      console.error('Authentication error:', error);
+      setError(error.message || 'Có lỗi xảy ra khi xác thực');
       setSuccess('');
-
-      // 1. Lấy authentication options
-      const optionsRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/authenticate/start`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ username: email })
-      });
-
-      if (!optionsRes.ok) {
-        const err = await optionsRes.json();
-        throw new Error(err.error || 'Không thể lấy thông tin xác thực');
-      }
-
-      const options = await optionsRes.json();
-
-      // 2. Gọi WebAuthn API
-      let assertionResponse;
-      try {
-        assertionResponse = await startAuthentication({
-          ...options,
-          rpId: RP_ID,
-          userVerification: 'required',
-          timeout: 60000
-        });
-      } catch (err) {
-        if (err.name === 'NotAllowedError') {
-          throw new Error('Bạn đã hủy quá trình đăng nhập');
-        }
-        throw err;
-      }
-
-      // 3. Gửi kết quả về server
-      const verifyRes = await fetch(`${API_BASE_URL}/api/webauthn-demo/authenticate/finish`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ 
-          username: email,
-          assertion: assertionResponse
-        })
-      });
-
-      if (!verifyRes.ok) {
-        const err = await verifyRes.json();
-        throw new Error(err.error || 'Xác thực đăng nhập thất bại');
-      }
-
-      setSuccess('Đăng nhập thành công!');
-    } catch (err) {
-      console.error('Authentication error:', err);
-      setError(err.message || 'Có lỗi xảy ra khi đăng nhập');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Container maxWidth="sm" sx={{ mt: 8 }}>
-      <Box sx={{ textAlign: 'center', mb: 4 }}>
-        <Typography variant="h3" component="h1" gutterBottom sx={{ color: '#ffffff' }}>
-          Dùng thử Passkey
+    <Container maxWidth="sm">
+      <Box sx={{ my: 4 }}>
+        <Typography variant="h4" component="h1" gutterBottom align="center">
+          WebAuthn Demo
         </Typography>
-        <Typography variant="body1" sx={{ color: '#ffffff' }}>
-          Cách sử dụng demo?{' '}
-          <Link 
-            to="/docs/passkeys" 
-            style={{ 
-              color: '#ffffff',
-              textDecoration: 'none',
-              '&:hover': {
-                textDecoration: 'underline'
-              }
-            }}
+        
+        <Box sx={{ mb: 4 }}>
+          <Button
+            variant={isSignIn ? 'contained' : 'outlined'}
+            onClick={() => setIsSignIn(true)}
+            sx={{ mr: 1 }}
           >
-            Tìm hiểu thêm.
-          </Link>
-        </Typography>
-      </Box>
-
-      <Paper 
-        sx={{ 
-          p: 4,
-          borderRadius: 2,
-          boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-          backgroundColor: 'transparent'
-        }}
-      >
-        <Typography variant="h4" component="h2" gutterBottom sx={{ color: '#ffffff' }}>
-          {isSignIn ? 'Đăng nhập' : 'Tạo tài khoản'}
-        </Typography>
-
-        <TextField
-          label="Email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          disabled={loading}
-          fullWidth
-          sx={{ 
-            mb: 2,
-            '& .MuiInputLabel-root': {
-              color: '#ffffff'
-            },
-            '& .MuiOutlinedInput-root': {
-              '& fieldset': {
-                borderColor: '#ffffff'
-              },
-              '&:hover fieldset': {
-                borderColor: '#ffffff'
-              },
-              '&.Mui-focused fieldset': {
-                borderColor: '#ffffff'
-              }
-            },
-            '& .MuiInputBase-input': {
-              color: '#ffffff'
-            }
-          }}
-        />
+            Đăng nhập
+          </Button>
+          <Button
+            variant={!isSignIn ? 'contained' : 'outlined'}
+            onClick={() => setIsSignIn(false)}
+          >
+            Đăng ký
+          </Button>
+        </Box>
 
         {error && (
-          <Alert severity="error" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
             {error}
           </Alert>
         )}
 
         {success && (
-          <Alert severity="success" sx={{ mb: 2, backgroundColor: 'transparent', color: '#ffffff' }}>
+          <Alert severity="success" sx={{ mb: 2 }}>
             {success}
           </Alert>
         )}
 
-        <Button
-          variant="outlined"
-          onClick={isSignIn ? handleLogin : handleRegister}
-          disabled={loading}
-          fullWidth
-          sx={{ 
-            mb: 2,
-            py: 1.5,
-            backgroundColor: 'transparent',
-            color: '#ffffff',
-            borderColor: '#ffffff',
-            '&:hover': {
-              backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              borderColor: '#ffffff',
-              color: '#ffffff'
-            }
-          }}
-        >
-          {loading ? 'Đang xử lý...' : 'Tiếp tục'}
-        </Button>
-
-        {isSignIn && (
-          <>
-            <Box sx={{ display: 'flex', alignItems: 'center', my: 3 }}>
-              <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
-              <Typography variant="body2" sx={{ mx: 2, color: '#ffffff' }}>
-                hoặc
-              </Typography>
-              <Divider sx={{ flex: 1, borderColor: '#ffffff' }} />
-            </Box>
+        <Paper sx={{ p: 3 }}>
+          <form onSubmit={isSignIn ? handleAuthenticate : handleRegister}>
+            <TextField
+              fullWidth
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={loading}
+              required
+              sx={{ mb: 2 }}
+            />
 
             <Button
-              variant="outlined"
-              onClick={handleLogin}
-              disabled={loading}
               fullWidth
-              startIcon={<KeyIcon sx={{ color: '#ffffff' }} />}
-              sx={{ 
-                py: 1.5,
-                backgroundColor: 'transparent',
-                borderColor: '#ffffff',
-                color: '#ffffff',
-                '&:hover': {
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  borderColor: '#ffffff',
-                  color: '#ffffff'
-                }
-              }}
+              variant="contained"
+              type="submit"
+              disabled={loading}
+              startIcon={<KeyIcon />}
             >
-              {loading ? 'Đang xử lý...' : 'Đăng nhập bằng Passkey'}
+              {loading ? 'Đang xử lý...' : (isSignIn ? 'Đăng nhập với Passkey' : 'Đăng ký Passkey')}
             </Button>
-          </>
-        )}
-
-        <Box sx={{ mt: 3, textAlign: 'center' }}>
-          <Button
-            onClick={() => {
-              setIsSignIn(!isSignIn);
-              setError('');
-              setSuccess('');
-            }}
-            sx={{ 
-              color: '#ffffff',
-              '&:hover': {
-                backgroundColor: 'transparent',
-                textDecoration: 'underline'
-              }
-            }}
-          >
-            {isSignIn ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}
-          </Button>
-        </Box>
-      </Paper>
+          </form>
+        </Paper>
+      </Box>
     </Container>
   );
 };

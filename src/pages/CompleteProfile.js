@@ -17,6 +17,7 @@ import {
   Chip,
   Autocomplete
 } from '@mui/material';
+import axios from 'axios';
 
 const PROGRAMMING_LANGUAGES = [
   'JavaScript',
@@ -57,17 +58,28 @@ const EXPERIENCE_LEVELS = [
 
 const CompleteProfile = () => {
   const navigate = useNavigate();
-  const { user, updateUserProfile } = useAuth();
+  const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     fullname: user?.fullname || '',
+    organization: '',
+    position: '',
     github: '',
     portfolio: '',
     experienceLevel: '',
     programmingLanguages: [],
     frameworks: [],
     bio: ''
+  });
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+    }
   });
 
   const handleChange = (e) => {
@@ -87,46 +99,32 @@ const CompleteProfile = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
+
+    const { fullname, organization, position, github, portfolio, experienceLevel, programmingLanguages, frameworks, bio } = formData;
+    if (!fullname || !organization || !position || !github || !experienceLevel || programmingLanguages.length === 0) {
+      setError('Vui lòng nhập đầy đủ thông tin');
+      return;
+    }
 
     try {
-      // Validate form data
-      if (!formData.fullname || !formData.github || !formData.experienceLevel) {
-        throw new Error('Vui lòng điền các thông tin bắt buộc (Họ tên, GitHub, Kinh nghiệm)');
-      }
+      setLoading(true);
+      setError('');
 
-      if (formData.programmingLanguages.length === 0) {
-        throw new Error('Vui lòng chọn ít nhất một ngôn ngữ lập trình');
-      }
-
-      // Validate GitHub URL format
-      const githubRegex = /^(https?:\/\/)?(www\.)?github\.com\/[a-zA-Z0-9_-]+\/?$/;
-      if (!githubRegex.test(formData.github)) {
-        throw new Error('GitHub URL không hợp lệ');
-      }
-
-      // Validate portfolio URL if provided
-      if (formData.portfolio) {
-        try {
-          new URL(formData.portfolio);
-        } catch {
-          throw new Error('Portfolio URL không hợp lệ');
-        }
-      }
-
-      // Update profile
-      await updateUserProfile({
+      const { data } = await api.put('/users/complete-profile', {
         ...formData,
         status: 'active',
         registrationCompleted: true
       });
 
-      // Redirect to projects page
-      navigate('/projects');
+      if (data.success) {
+        updateUser(data.user);
+        navigate('/projects');
+      } else {
+        throw new Error(data.message || 'Cập nhật thông tin thất bại');
+      }
     } catch (error) {
       console.error('Complete profile error:', error);
-      setError(error.message);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi cập nhật thông tin');
     } finally {
       setLoading(false);
     }
@@ -154,12 +152,35 @@ const CompleteProfile = () => {
           <form onSubmit={handleSubmit}>
             <TextField
               fullWidth
-              label="Full Name"
+              label="Họ và tên"
               name="fullname"
               value={formData.fullname}
               onChange={handleChange}
-              margin="normal"
+              disabled={loading}
               required
+              sx={{ mb: 2 }}
+            />
+
+            <TextField
+              fullWidth
+              label="Tổ chức"
+              name="organization"
+              value={formData.organization}
+              onChange={handleChange}
+              disabled={loading}
+              required
+              sx={{ mb: 2 }}
+            />
+
+            <TextField
+              fullWidth
+              label="Chức vụ"
+              name="position"
+              value={formData.position}
+              onChange={handleChange}
+              disabled={loading}
+              required
+              sx={{ mb: 2 }}
             />
 
             <TextField

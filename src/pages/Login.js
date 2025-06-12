@@ -1,6 +1,6 @@
 // Login.js
 import React, { useState } from 'react';
-import { Box, Typography, TextField, Button, Container, Link, Divider, Alert, Paper } from '@mui/material';
+import { Box, Typography, TextField, Button, Container, Link, Divider, Alert, Paper, CircularProgress } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -9,15 +9,25 @@ import Header from '../components/Header';
 import '../components/WebAuthn/WebAuthnButton.css';
 import { startAuthentication } from '@simplewebauthn/browser';
 import KeyIcon from '@mui/icons-material/Key';
+import axios from 'axios';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const { login, loginWithPasskey, authenticateWithPasskey } = useAuth();
+  const { login, loginWithPasskey, authenticateWithPasskey, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Tạo axios instance
+  const api = axios.create({
+    baseURL: '/api',
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,61 +80,96 @@ const Login = () => {
     }
   };
 
-  const handlePasskeyLogin = async () => {
+  const handlePasskeyLogin = async (e) => {
+    e.preventDefault();
+    
+    if (!email) {
+      setError('Vui lòng nhập email');
+      return;
+    }
+
     try {
-      setIsPasskeyLoading(true);
+      setLoading(true);
       setError('');
-      setSuccess('');
 
-      // 1. Lấy authentication options
-      const optionsRes = await fetch('/api/webauthn/authenticate/start', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
+      // Get authentication options
+      const { data: optionsResponse } = await api.post('/webauthn/authenticate/start', {
+        email
+      });
+
+      // Start authentication
+      const assertionResponse = await startAuthentication(optionsResponse);
+
+      // Verify authentication
+      const { data: verifyResponse } = await api.post('/webauthn/authenticate/finish', {
+        email,
+        assertionResponse
+      });
+
+      if (verifyResponse.success) {
+        // Save tokens
+        localStorage.setItem('accessToken', verifyResponse.accessToken);
+        if (verifyResponse.refreshToken) {
+          localStorage.setItem('refreshToken', verifyResponse.refreshToken);
         }
-      });
 
-      if (!optionsRes.ok) {
-        const error = await optionsRes.json();
-        throw new Error(error.error || 'Không thể lấy authentication options');
+        // Redirect based on user status
+        if (verifyResponse.user.status === 'pending') {
+          navigate('/complete-profile');
+        } else {
+          navigate('/projects');
+        }
+      } else {
+        throw new Error(verifyResponse.message || 'Xác thực thất bại');
       }
 
-      const options = await optionsRes.json();
-
-      // 2. Gọi WebAuthn API để xác thực
-      const assertionResponse = await startAuthentication(options);
-
-      // 3. Gửi kết quả về server để verify
-      const verifyRes = await fetch('/api/webauthn/authenticate/finish', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          assertionResponse
-        })
-      });
-
-      if (!verifyRes.ok) {
-        const error = await verifyRes.json();
-        throw new Error(error.error || 'Xác thực thất bại');
-      }
-
-      const { token, user } = await verifyRes.json();
-      
-      // Lưu token và thông tin user
-      localStorage.setItem('accessToken', token);
-      setSuccess('Đăng nhập thành công!');
-      
-      // Chuyển hướng sau khi đăng nhập
-      const redirectPath = location?.state?.from?.pathname || '/';
-      navigate(redirectPath);
-
-    } catch (err) {
-      console.error('Passkey authentication error:', err);
-      setError(err.message || 'Có lỗi xảy ra khi đăng nhập bằng Passkey');
+    } catch (error) {
+      console.error('Authentication error:', error);
+      setError(error.message || 'Có lỗi xảy ra khi xác thực');
     } finally {
-      setIsPasskeyLoading(false);
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordLogin = async (e) => {
+    e.preventDefault();
+    
+    if (!email || !password) {
+      setError('Vui lòng nhập đầy đủ thông tin');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError('');
+
+      const { data } = await api.post('/auth/login', {
+        email,
+        password
+      });
+
+      if (data.success) {
+        // Save tokens
+        localStorage.setItem('accessToken', data.accessToken);
+        if (data.refreshToken) {
+          localStorage.setItem('refreshToken', data.refreshToken);
+        }
+
+        // Redirect based on user status
+        if (data.user.status === 'pending') {
+          navigate('/complete-profile');
+        } else {
+          navigate('/?login_success=true');
+        }
+      } else {
+        throw new Error(data.message || 'Đăng nhập thất bại');
+      }
+
+    } catch (error) {
+      console.error('Login error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng nhập');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -150,7 +195,7 @@ const Login = () => {
           )}
 
           <Paper sx={{ p: 4 }}>
-            <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box component="form" onSubmit={handlePasskeyLogin} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <TextField
                 margin="normal"
                 required
@@ -162,37 +207,61 @@ const Login = () => {
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-              />
-              <TextField
-                margin="normal"
-                required
-                fullWidth
-                name="password"
-                label="Mật khẩu"
-                type="password"
-                id="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                disabled={loading}
               />
               <Button
                 type="submit"
                 variant="contained"
                 fullWidth
+                disabled={loading}
               >
-                Đăng nhập
+                {loading ? (
+                  <CircularProgress size={24} />
+                ) : (
+                  'Đăng nhập với Passkey'
+                )}
               </Button>
+
+              <Divider sx={{ my: 2 }}>hoặc</Divider>
+
+              <form onSubmit={handlePasswordLogin}>
+                <TextField
+                  margin="normal"
+                  required
+                  fullWidth
+                  name="password"
+                  label="Mật khẩu"
+                  type="password"
+                  id="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  fullWidth
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <CircularProgress size={24} />
+                  ) : (
+                    'Đăng nhập với mật khẩu'
+                  )}
+                </Button>
+              </form>
 
               <Divider sx={{ my: 2 }}>hoặc</Divider>
 
               <Button
                 variant="outlined"
                 startIcon={<KeyIcon />}
-                onClick={handlePasskeyLogin}
-                disabled={isPasskeyLoading}
+                onClick={loginWithGoogle}
+                disabled={loading}
                 fullWidth
               >
-                {isPasskeyLoading ? 'Đang xử lý...' : 'Đăng nhập bằng Passkey'}
+                Đăng nhập với Google
               </Button>
 
               <Box sx={{ mt: 2, textAlign: 'center' }}>

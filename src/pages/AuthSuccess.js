@@ -79,8 +79,8 @@ const AuthSuccess = () => {
           console.log('User needs to complete registration, redirecting to /complete-profile');
           navigate('/complete-profile', { replace: true });
         } else {
-          console.log('Redirecting to home page');
-          navigate('/', { replace: true });
+          console.log('Redirecting to home page with success message');
+          navigate('/?login_success=true', { replace: true });
         }
 
       } catch (error) {

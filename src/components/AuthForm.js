@@ -46,12 +46,12 @@ const AuthForm = ({ type, redirectPath }) => {
             throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
           }
           
-          navigate(finalRedirectPath);
+          navigate('/?login_success=true');
         }
       } else {
         result = await register(formData.email, formData.password, formData.fullname);
         if (result.success) {
-          navigate(finalRedirectPath);
+          navigate('/?login_success=true');
         }
       }
 

@@ -282,7 +282,7 @@ router.get('/google/callback',
       delete req.session.oauth;
 
       // Redirect with tokens
-      const redirectUrl = `${defaultRedirectUri}?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
+      const redirectUrl = `${defaultRedirectUri}?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=/?login_success=true`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
