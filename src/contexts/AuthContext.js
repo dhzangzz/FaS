@@ -22,57 +22,6 @@ const api = axios.create({
   }
 });
 
-// Thêm interceptor để xử lý token
-api.interceptors.request.use((config) => {
-  const accessToken = localStorage.getItem('accessToken');
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return config;
-}, (error) => {
-  return Promise.reject(error);
-});
-
-// Thêm interceptor để xử lý lỗi token
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    // Nếu lỗi 401 và chưa thử refresh token
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-
-      try {
-        // Thử refresh token
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (!refreshToken) {
-          throw new Error('No refresh token available');
-        }
-
-        const response = await api.post('/api/auth/refresh-token', {
-          refreshToken
-        });
-
-        if (response.data?.accessToken) {
-          localStorage.setItem('accessToken', response.data.accessToken);
-          if (response.data.refreshToken) {
-            localStorage.setItem('refreshToken', response.data.refreshToken);
-          }
-          api.defaults.headers.common['Authorization'] = `Bearer ${response.data.accessToken}`;
-          return api(originalRequest);
-        }
-      } catch (refreshError) {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        window.location.href = '/login?error=session_expired';
-        return Promise.reject(refreshError);
-      }
-    }
-    return Promise.reject(error);
-  }
-);
-
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
@@ -97,21 +46,37 @@ export const AuthProvider = ({ children }) => {
         }
         return config;
       },
-      (error) => {
-        return Promise.reject(error);
-      }
+      (error) => Promise.reject(error)
     );
 
     // Response interceptor
     const responseInterceptor = api.interceptors.response.use(
       (response) => response,
       async (error) => {
-        if (error.response?.status === 401) {
-          // Token expired or invalid
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          setUser(null);
-          setIsAuthenticated(false);
+        const originalRequest = error.config;
+        if (error.response?.status === 401 && !originalRequest._retry) {
+          originalRequest._retry = true;
+          const refreshToken = localStorage.getItem('refreshToken');
+          if (!refreshToken) {
+            localStorage.clear();
+            window.location.href = '/login';
+            return Promise.reject(error);
+          }
+          try {
+            const response = await axios.post(`${API_BASE_URL}/api/auth/refresh-token`, { refreshToken });
+            if (response.data?.accessToken) {
+              localStorage.setItem('accessToken', response.data.accessToken);
+              if (response.data.refreshToken) {
+                localStorage.setItem('refreshToken', response.data.refreshToken);
+              }
+              originalRequest.headers.Authorization = `Bearer ${response.data.accessToken}`;
+              return api(originalRequest);
+            }
+          } catch (refreshError) {
+            localStorage.clear();
+            window.location.href = '/login';
+            return Promise.reject(refreshError);
+          }
         }
         return Promise.reject(error);
       }
@@ -127,27 +92,15 @@ export const AuthProvider = ({ children }) => {
   const checkAuth = async () => {
     const accessToken = localStorage.getItem('accessToken');
     console.log('Checking auth - Access token exists:', !!accessToken);
-    
     if (accessToken) {
       try {
-        // Update axios default headers
-        api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
-        console.log('Set Authorization header');
-
         const decoded = jwtDecode(accessToken);
-        console.log('Decoded token:', decoded);
-
         if (!decoded || Date.now() >= decoded.exp * 1000) {
           throw new Error('Token expired');
         }
-
-        // Get user info
-        console.log('Fetching user info...');
+        api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
         const response = await api.get('/api/auth/me');
-        console.log('User info response:', response.data);
-
         if (response.data?.user) {
-          console.log('Setting user state:', response.data.user);
           setUser(response.data.user);
           setIsAuthenticated(true);
         } else {
@@ -155,10 +108,11 @@ export const AuthProvider = ({ children }) => {
         }
       } catch (error) {
         console.error('Auth check error:', error);
-        handleAuthError(error);
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        setUser(null);
+        setIsAuthenticated(false);
       }
-    } else {
-      console.log('No access token found');
     }
     setLoading(false);
   };
@@ -250,15 +204,13 @@ export const AuthProvider = ({ children }) => {
   const loginWithGoogle = () => {
     try {
       const destination = window.location.pathname === '/login' ? '/projects' : window.location.pathname;
-      
       const params = new URLSearchParams({
-        destination: destination,
+        destination,
         client_origin: CURRENT_DOMAIN,
-        redirect_uri: `${CURRENT_DOMAIN}/oauth-callback`,
+        redirect_uri: `${CURRENT_DOMAIN}/auth-success`,
         client_id: GOOGLE_CLIENT_ID,
         timestamp: Date.now()
       });
-
       window.location.href = `${API_BASE_URL}/api/auth/google?${params.toString()}`;
     } catch (error) {
       console.error('Google login error:', error);
@@ -426,7 +378,7 @@ export const AuthProvider = ({ children }) => {
 
   const verifyEmail = async (token) => {
     try {
-      const response = await axios.post(`${API_BASE_URL}/auth/verify-email`, { token });
+      const response = await api.post('/api/auth/verify-email', { token });
       return response.data;
     } catch (error) {
       console.error('Email verification error:', error);
@@ -452,6 +404,7 @@ export const AuthProvider = ({ children }) => {
     user,
     loading,
     error,
+    isAuthenticated,
     login,
     logout,
     loginWithGoogle,

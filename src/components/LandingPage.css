@@ -227,10 +227,6 @@
   transition: transform 0.3s ease;
 }
 
-.feature-card:first-child {
-  grid-column: 2;
-}
-
 .feature-card:hover {
   transform: translateY(-5px);
   background: rgba(255, 255, 255, 0.08);
@@ -238,9 +234,32 @@
 }
 
 .feature-card .feature-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  transition: all 0.3s ease;
+}
+
+.feature-card .feature-icon svg {
   width: 48px;
   height: 48px;
-  margin-bottom: 1.5rem;
+  stroke: #ffffff;
+  transition: all 0.3s ease;
+}
+
+.feature-card:hover .feature-icon {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-5px);
+}
+
+.feature-card:hover .feature-icon svg {
+  stroke: #4a90e2;
+  transform: scale(1.1);
 }
 
 .feature-card h3 {

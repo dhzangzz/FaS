@@ -6,7 +6,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../contexts/AuthContext';
 import './LandingPage.css';
-import { Fingerprint, Shield, Globe, KeyRound } from 'lucide-react';
+import { Fingerprint, Shield, Globe, KeyRound, BarChart2, UserRound, Lock } from 'lucide-react';
 
 // Import SVG icons
 import { ReactComponent as SecurityIcon } from '../assets/images/security.svg';
@@ -402,17 +402,17 @@ const LandingPage = () => {
 
             <div className="features-grid">
               <div className="feature-card fade-in">
-                <SecurityIcon className="feature-icon" />
+                <Fingerprint className="feature-icon" size={48} strokeWidth={1.5} />
                 <h3>Xác thực không mật khẩu</h3>
                 <p>Đăng nhập an toàn với vân tay, khuôn mặt hoặc mã PIN qua FIDO2/WebAuthn</p>
               </div>
               <div className="feature-card fade-in delay-1">
-                <IntegrationIcon className="feature-icon" />
+                <BarChart2 className="feature-icon" size={48} strokeWidth={1.5} />
                 <h3>Tích hợp dễ dàng</h3>
                 <p>API đơn giản, tài liệu chi tiết và SDK cho nhiều nền tảng</p>
               </div>
               <div className="feature-card fade-in delay-2">
-                <BiometricIcon className="feature-icon" />
+                <UserRound className="feature-icon" size={48} strokeWidth={1.5} />
                 <h3>Sinh trắc học</h3>
                 <p>Hỗ trợ đầy đủ các phương thức xác thực sinh trắc học hiện đại</p>
               </div>
@@ -459,13 +459,6 @@ const LandingPage = () => {
                 </div>
                 <h3>SSO</h3>
                 <p>Đăng nhập một lần với Google và Microsoft</p>
-              </div>
-              <div className="security-card fade-in delay-3">
-                <div className="security-icon">
-                  <Shield size={32} strokeWidth={1.5} />
-                </div>
-                <h3>Bảo mật cao</h3>
-                <p>Tuân thủ các tiêu chuẩn bảo mật mới nhất</p>
               </div>
             </div>
           </Container>

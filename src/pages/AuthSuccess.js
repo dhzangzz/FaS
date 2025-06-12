@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Box, CircularProgress, Typography, Alert } from '@mui/material';
 
 const AuthSuccess = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { handleOAuthCallback, user, isAuthenticated } = useAuth();
+  const { handleOAuthCallback } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -84,7 +83,7 @@ const AuthSuccess = () => {
     };
 
     handleSuccess();
-  }, [searchParams, handleOAuthCallback, navigate, location, isAuthenticated]);
+  }, [searchParams, handleOAuthCallback, navigate]);
 
   if (loading) {
     return (
