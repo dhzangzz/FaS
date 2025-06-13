@@ -76,9 +76,9 @@ const CompleteProfile = () => {
   // Tạo axios instance
   const api = axios.create({
     baseURL: '/api',
+    withCredentials: true,
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+      'Content-Type': 'application/json'
     }
   });
 
@@ -110,7 +110,7 @@ const CompleteProfile = () => {
       setLoading(true);
       setError('');
 
-      const { data } = await api.put('/users/complete-profile', {
+      const { data } = await api.put('/users/profile', {
         ...formData,
         status: 'active',
         registrationCompleted: true
