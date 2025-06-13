@@ -3,9 +3,14 @@ const User = require('../models/User');
 
 const authenticateToken = async (req, res, next) => {
   try {
-    // Lấy token từ header Authorization
+    // Lấy token từ header Authorization hoặc cookie (ưu tiên header nếu có)
     const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+    let token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+
+    // Nếu chưa có token ở header, thử lấy từ cookie (đã được đặt dạng HttpOnly)
+    if (!token && req.cookies && req.cookies.accessToken) {
+      token = req.cookies.accessToken;
+    }
 
     console.log('Auth middleware - Token:', token ? 'Present' : 'Missing');
 

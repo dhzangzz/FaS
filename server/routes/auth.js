@@ -432,6 +432,14 @@ router.post('/refresh-token', async (req, res) => {
     // Tạo refresh token mới
     const newRefreshToken = await generateRefreshToken(user, req);
 
+    // Gửi cookie mới cho accessToken để client tiếp tục gửi trong các request khác
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'None',
+      maxAge: 60 * 60 * 1000 // 1h
+    });
+
     res.json({
       accessToken,
       refreshToken: newRefreshToken,
