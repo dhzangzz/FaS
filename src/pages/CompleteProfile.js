@@ -50,10 +50,10 @@ const FRAMEWORKS = [
 ];
 
 const EXPERIENCE_LEVELS = [
-  'Beginner (< 1 year)',
-  'Junior (1-3 years)',
-  'Mid-level (3-5 years)',
-  'Senior (5+ years)'
+  'Mới bắt đầu (< 1 năm)',
+  'Junior (1-3 năm)',
+  'Trung cấp (3-5 năm)',
+  'Senior (5+ năm)'
 ];
 
 const CompleteProfile = () => {
@@ -140,7 +140,7 @@ const CompleteProfile = () => {
       <Box sx={{ mt: 8, mb: 4 }}>
         <Paper elevation={3} sx={{ p: 4 }}>
           <Typography variant="h5" component="h1" gutterBottom align="center">
-            Complete Your Developer Profile
+            Hoàn tất hồ sơ nhà phát triển
           </Typography>
 
           {error && (
@@ -149,7 +149,7 @@ const CompleteProfile = () => {
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <TextField
               fullWidth
               label="Họ và tên"
@@ -185,29 +185,29 @@ const CompleteProfile = () => {
 
             <TextField
               fullWidth
-              label="GitHub Profile URL"
+              label="URL hồ sơ GitHub"
               name="github"
               value={formData.github}
               onChange={handleChange}
               margin="normal"
               required
-              placeholder="https://github.com/username"
-              helperText="Enter your GitHub profile URL"
+              placeholder="https://github.com/tai-khoan"
+              helperText="Nhập URL hồ sơ GitHub của bạn"
             />
 
             <TextField
               fullWidth
-              label="Portfolio/Website URL"
+              label="URL Portfolio / Website"
               name="portfolio"
               value={formData.portfolio}
               onChange={handleChange}
               margin="normal"
-              placeholder="https://your-portfolio.com"
-              helperText="Optional: Link to your portfolio or personal website"
+              placeholder="https://trang-cua-ban.com"
+              helperText="Tùy chọn: Liên kết tới portfolio hoặc website cá nhân của bạn"
             />
 
             <FormControl fullWidth margin="normal" required>
-              <InputLabel>Experience Level</InputLabel>
+              <InputLabel>Cấp độ kinh nghiệm</InputLabel>
               <Select
                 name="experienceLevel"
                 value={formData.experienceLevel}
@@ -224,16 +224,22 @@ const CompleteProfile = () => {
 
             <Autocomplete
               multiple
+              freeSolo
+              filterSelectedOptions
+              disableCloseOnSelect
+              openOnFocus
+              autoHighlight
               options={PROGRAMMING_LANGUAGES}
               value={formData.programmingLanguages}
               onChange={handleArrayChange('programmingLanguages')}
+              isOptionEqualToValue={(option, value) => option === value}
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  label="Programming Languages"
+                  label="Ngôn ngữ lập trình"
                   margin="normal"
                   required
-                  helperText="Select the programming languages you're familiar with"
+                  helperText="Chọn hoặc nhập các ngôn ngữ lập trình bạn thành thạo"
                 />
               )}
               renderTags={(value, getTagProps) =>
@@ -245,15 +251,21 @@ const CompleteProfile = () => {
 
             <Autocomplete
               multiple
+              freeSolo
+              filterSelectedOptions
+              disableCloseOnSelect
+              openOnFocus
+              autoHighlight
               options={FRAMEWORKS}
               value={formData.frameworks}
               onChange={handleArrayChange('frameworks')}
+              isOptionEqualToValue={(option, value) => option === value}
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  label="Frameworks & Technologies"
+                  label="Framework / Công nghệ"
                   margin="normal"
-                  helperText="Optional: Select the frameworks you're familiar with"
+                  helperText="Tùy chọn: Chọn hoặc nhập các framework / công nghệ bạn quen thuộc"
                 />
               )}
               renderTags={(value, getTagProps) =>
@@ -265,15 +277,15 @@ const CompleteProfile = () => {
 
             <TextField
               fullWidth
-              label="Bio"
+              label="Giới thiệu"
               name="bio"
               value={formData.bio}
               onChange={handleChange}
               margin="normal"
               multiline
               rows={4}
-              placeholder="Tell us about yourself, your interests, and what you're looking to work on..."
-              helperText="Optional: Write a short bio about yourself"
+              placeholder="Hãy giới thiệu ngắn gọn về bản thân, sở thích và mục tiêu công việc của bạn..."
+              helperText="Tùy chọn: Viết đoạn giới thiệu ngắn về bản thân"
             />
 
             <Button
@@ -283,7 +295,7 @@ const CompleteProfile = () => {
               sx={{ mt: 3 }}
               disabled={loading}
             >
-              {loading ? <CircularProgress size={24} /> : 'Complete Profile'}
+              {loading ? <CircularProgress size={24} /> : 'Hoàn tất hồ sơ'}
             </Button>
           </form>
         </Paper>
