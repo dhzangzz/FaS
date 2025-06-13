@@ -19,7 +19,7 @@ const webauthnConfig = {
     authenticatorAttachment: 'platform',
     requireResidentKey: true,
     residentKey: 'required',
-    userVerification: 'required',
+    userVerification: 'preferred',
   },
   // Supported algorithms
   supportedAlgorithmIDs: [-7, -257],

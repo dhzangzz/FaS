@@ -105,7 +105,14 @@ const PublicLayout = ({ children }) => {
     return <Navigate to="/" replace />;
   }
 
-  return children;
+  return (
+    <>
+      <Navbar />
+      <main className="main-content">
+        {children}
+      </main>
+    </>
+  );
 };
 
 // Auth Route Components

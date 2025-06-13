@@ -101,7 +101,7 @@ const CompleteProfile = () => {
     e.preventDefault();
 
     const { fullname, organization, position, github, portfolio, experienceLevel, programmingLanguages, frameworks, bio } = formData;
-    if (!fullname || !organization || !position || !github || !experienceLevel || programmingLanguages.length === 0) {
+    if (!fullname || !organization || !position || !experienceLevel || programmingLanguages.length === 0) {
       setError('Vui lòng nhập đầy đủ thông tin');
       return;
     }
@@ -140,7 +140,7 @@ const CompleteProfile = () => {
       <Box sx={{ mt: 8, mb: 4 }}>
         <Paper elevation={3} sx={{ p: 4 }}>
           <Typography variant="h5" component="h1" gutterBottom align="center">
-            Hoàn tất hồ sơ nhà phát triển
+            Hoàn thành hồ sơ
           </Typography>
 
           {error && (
@@ -190,9 +190,8 @@ const CompleteProfile = () => {
               value={formData.github}
               onChange={handleChange}
               margin="normal"
-              required
               placeholder="https://github.com/tai-khoan"
-              helperText="Nhập URL hồ sơ GitHub của bạn"
+              helperText="Tùy chọn: Nhập URL hồ sơ GitHub của bạn"
             />
 
             <TextField
@@ -295,7 +294,7 @@ const CompleteProfile = () => {
               sx={{ mt: 3 }}
               disabled={loading}
             >
-              {loading ? <CircularProgress size={24} /> : 'Hoàn tất hồ sơ'}
+              {loading ? <CircularProgress size={24} /> : 'Hoàn thành'}
             </Button>
           </form>
         </Paper>
