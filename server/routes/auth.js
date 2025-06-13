@@ -178,10 +178,22 @@ router.post('/login', authLimiter, async (req, res) => {
     );
     const refreshToken = await generateRefreshToken(user, req);
 
+    // Gửi cookie an toàn
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'None',
+      maxAge: 60 * 60 * 1000
+    });
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'None',
+      maxAge: 30 * 24 * 60 * 60 * 1000
+    });
+
     res.json({
       message: 'Đăng nhập thành công',
-      accessToken,
-      refreshToken,
       user: {
         id: user._id,
         email: user.email,
@@ -201,7 +213,13 @@ router.get('/google',
     console.log('Starting Google OAuth flow...');
     const { destination, client_origin, redirect_uri } = req.query;
     console.log('OAuth params:', { destination, client_origin, redirect_uri });
-    req.session.oauth = { destination, client_origin, redirect_uri };
+
+    // Generate anti-CSRF state parameter
+    const state = crypto.randomBytes(16).toString('hex');
+    req.session.oauth = { destination, client_origin, redirect_uri, state };
+
+    // Attach state to passport authenticate options by temporarily storing it on req object
+    req.oauthState = state;
     next();
   },
   passport.authenticate('google', {
@@ -220,6 +238,11 @@ router.get('/google/callback',
     console.log('Google callback received');
     console.log('Query params:', req.query);
     console.log('Session:', req.session);
+    // Validate state parameter
+    if (req.query.state !== req.session?.oauth?.state) {
+      console.error('Invalid OAuth state');
+      return res.status(400).send('Invalid state');
+    }
     next();
   },
   passport.authenticate('google', { session: false }),
@@ -249,40 +272,33 @@ router.get('/google/callback',
       // Cập nhật lastLogin
       await User.findByIdAndUpdate(req.user._id, { lastLogin: new Date() });
 
-      // Generate access token
+      // Generate tokens
       const accessToken = jwt.sign(
         { userId: req.user._id, email: req.user.email },
         process.env.JWT_SECRET,
         { expiresIn: '1h' }
       );
-
-      // Generate refresh token
       const refreshToken = await generateRefreshToken(req.user, req);
 
-      console.log('Generated tokens:', { 
-        accessTokenLength: accessToken.length,
-        refreshTokenLength: refreshToken.length,
-        accessTokenValid: !!accessToken,
-        refreshTokenValid: !!refreshToken
+      // Send tokens via secure HttpOnly cookies
+      res.cookie('accessToken', accessToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        maxAge: 60 * 60 * 1000 // 1h
       });
-
-      // Verify token can be decoded
-      try {
-        const decoded = jwt.verify(accessToken, process.env.JWT_SECRET);
-        console.log('Token verification successful:', {
-          userId: decoded.userId,
-          email: decoded.email,
-          exp: new Date(decoded.exp * 1000)
-        });
-      } catch (error) {
-        console.error('Token verification failed:', error);
-      }
+      res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        maxAge: 30 * 24 * 60 * 60 * 1000 //30d
+      });
 
       // Clear oauth session data
       delete req.session.oauth;
 
-      // Redirect with tokens
-      const redirectUrl = `${defaultRedirectUri}?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=/?login_success=true`;
+      // Redirect WITHOUT tokens in URL
+      const redirectUrl = `${defaultRedirectUri}?destination=/`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
@@ -338,23 +354,33 @@ router.get('/microsoft/callback',
       // Cập nhật lastLogin
       await User.findByIdAndUpdate(req.user._id, { lastLogin: new Date() });
 
-      // Generate access token
+      // Generate tokens
       const accessToken = jwt.sign(
         { userId: req.user._id, email: req.user.email },
         process.env.JWT_SECRET,
         { expiresIn: '1h' }
       );
-
-      // Generate refresh token
       const refreshToken = await generateRefreshToken(req.user, req);
 
-      console.log('Tokens generated successfully');
+      // Send tokens via secure HttpOnly cookies
+      res.cookie('accessToken', accessToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        maxAge: 60 * 60 * 1000 // 1h
+      });
+      res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        maxAge: 30 * 24 * 60 * 60 * 1000 //30d
+      });
 
       // Clear oauth session data
       delete req.session.oauth;
 
-      // Redirect with tokens
-      const redirectUrl = `${defaultClientOrigin}/auth-success?accessToken=${accessToken}&refreshToken=${refreshToken}&destination=${destination}`;
+      // Redirect WITHOUT tokens in URL
+      const redirectUrl = `${defaultClientOrigin}/auth-success?destination=${destination || '/'}`;
       console.log('Redirecting to:', redirectUrl);
       res.redirect(redirectUrl);
     } catch (error) {
@@ -370,7 +396,7 @@ router.get('/microsoft/callback',
 
 // Refresh token
 router.post('/refresh-token', async (req, res) => {
-  const { refreshToken } = req.body;
+  const refreshToken = req.body.refreshToken || req.cookies.refreshToken;
   if (!refreshToken) {
     return res.status(401).json({ error: 'No refresh token provided' });
   }
@@ -435,6 +461,10 @@ router.post('/logout', async (req, res) => {
       );
       console.log('Refresh token revoked:', refreshToken);
     }
+
+    // Xóa cookie
+    res.clearCookie('accessToken', { httpOnly: true, secure: true, sameSite: 'None' });
+    res.clearCookie('refreshToken', { httpOnly: true, secure: true, sameSite: 'None' });
 
     // Xóa session
     if (req.session) {

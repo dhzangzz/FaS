@@ -11,6 +11,7 @@ const User = require('./models/User');
 const MongoStore = require('connect-mongo');
 const { google } = require('googleapis');
 const securityMiddleware = require('./middleware/security');
+const cookieParser = require('cookie-parser');
 
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
@@ -41,6 +42,7 @@ app.use(cors);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 // Session configuration
 app.use(session({
@@ -98,7 +100,7 @@ app.use((req, res, next) => {
 });
 
 // Serve static files from the React app with cache control
-app.use(express.static(path.join(__dirname, '../client/build'), {
+app.use(express.static(path.join(__dirname, '../build'), {
   maxAge: '1y',
   etag: true,
   lastModified: true

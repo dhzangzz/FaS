@@ -22,31 +22,20 @@ const AuthSuccess = () => {
           setLoading(false);
         }, 30000); // 30 seconds timeout
 
-        // Get params from URL
-        const accessToken = searchParams.get('accessToken');
-        const refreshToken = searchParams.get('refreshToken');
         const provider = searchParams.get('provider') || 'google';
         const destination = searchParams.get('destination') || '/';
 
-        console.log('=== Auth Success Debug ===');
-        console.log('1. Tokens from URL:', { 
-          accessToken: accessToken ? `${accessToken.substring(0, 10)}...` : null,
-          refreshToken: refreshToken ? 'exists' : 'none',
-          provider,
-          destination
-        });
+        console.log('=== Auth Success Debug (cookie mode) ===');
+        console.log('Provider:', provider, 'Dest:', destination);
 
-        // Validate token
-        if (!accessToken) {
-          clearTimeout(timeoutId);
-          console.error('2. Error: No access token found in URL');
-          throw new Error('Không tìm thấy access token trong URL');
+        // Update auth context and wait for user data via cookies
+        const userData = await handleOAuthCallback();
+
+        if (!userData || !userData._id) {
+          throw new Error('Không lấy được thông tin người dùng. Vui lòng thử lại.');
         }
 
-        // Update auth context and wait for user data
-        console.log('3. Calling handleOAuthCallback...');
-        const userData = await handleOAuthCallback(accessToken, refreshToken, provider);
-        console.log('4. User data received:', {
+        console.log('User data received:', {
           id: userData?._id,
           email: userData?.email,
           status: userData?.status,
@@ -59,13 +48,9 @@ const AuthSuccess = () => {
         // Check user status and registration
         const redirectPath = userData.status === 'pending' || !userData.registrationCompleted 
           ? '/complete-profile' 
-          : '/?login_success=true';
+          : destination;
         
-        console.log('5. Redirect decision:', {
-          status: userData?.status,
-          registrationCompleted: userData?.registrationCompleted,
-          redirectingTo: redirectPath
-        });
+        console.log('Computed redirectPath:', redirectPath);
 
         navigate(redirectPath, { replace: true });
 
