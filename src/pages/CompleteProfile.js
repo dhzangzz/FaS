@@ -50,10 +50,10 @@ const FRAMEWORKS = [
 ];
 
 const EXPERIENCE_LEVELS = [
-  'Mới bắt đầu (< 1 năm)',
-  'Junior (1-3 năm)',
-  'Trung cấp (3-5 năm)',
-  'Senior (5+ năm)'
+  'Beginner (< 1 year)',
+  'Junior (1-3 years)',
+  'Mid-level (3-5 years)',
+  'Senior (5+ years)'
 ];
 
 const CompleteProfile = () => {
@@ -118,7 +118,7 @@ const CompleteProfile = () => {
 
       if (data.success) {
         updateUser(data.user);
-        navigate('/projects');
+        navigate('/');
       } else {
         throw new Error(data.message || 'Cập nhật thông tin thất bại');
       }
