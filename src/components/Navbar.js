@@ -60,8 +60,8 @@ const Navbar = () => {
         backdropFilter: 'blur(10px)',
       }}
     >
-      <Container maxWidth="lg">
-        <Toolbar sx={{ justifyContent: 'space-between', minHeight: '72px' }}>
+      <Container maxWidth={false} disableGutters sx={{ px: 2 }}>
+        <Toolbar sx={{ justifyContent: 'space-between', minHeight: '64px', px: 0 }}>
           <Typography 
             variant="h6" 
             component={RouterLink} 

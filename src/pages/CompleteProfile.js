@@ -116,8 +116,8 @@ const CompleteProfile = () => {
         registrationCompleted: true
       });
 
-      if (data.success) {
-        updateUser(data.user);
+      if (data && data._id) {
+        updateUser(data);
         navigate('/');
       } else {
         throw new Error(data.message || 'Cập nhật thông tin thất bại');
