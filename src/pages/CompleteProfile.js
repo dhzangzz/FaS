@@ -118,7 +118,7 @@ const CompleteProfile = () => {
 
       if (data && data._id) {
         updateUser(data);
-        navigate('/');
+        navigate('/projects');
       } else {
         throw new Error(data.message || 'Cập nhật thông tin thất bại');
       }

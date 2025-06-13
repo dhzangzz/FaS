@@ -225,7 +225,7 @@ function App() {
                 <Route path="/passkeys-demo" element={<WebAuthnDemo />} />
 
                 {/* Protected routes */}
-                <Route path="/" element={<ProtectedLayout />}>
+                <Route path="/*" element={<ProtectedLayout />}>
                   <Route path="complete-profile" element={<CompleteProfile />} />
                   <Route path="projects" element={<Projects />} />
                   <Route path="projects/:id" element={<ProjectDetail />} />
