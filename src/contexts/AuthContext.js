@@ -189,7 +189,7 @@
 
     const loginWithGoogle = () => {
       try {
-        const destination = window.location.pathname === '/login' ? '/' : window.location.pathname;
+        const destination = window.location.pathname === '/login' ? '/projects' : window.location.pathname;
         const params = new URLSearchParams({
           destination,
           client_origin: CURRENT_DOMAIN,
@@ -209,8 +209,9 @@
         const destination = window.location.pathname === '/login' ? '/projects' : window.location.pathname;
         
         const params = new URLSearchParams({
-          destination: destination,
+          destination,
           client_origin: CURRENT_DOMAIN,
+          redirect_uri: `${CURRENT_DOMAIN}/auth-success`,
           client_id: MICROSOFT_CLIENT_ID,
           timestamp: Date.now()
         });

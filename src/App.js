@@ -101,8 +101,8 @@ const PublicLayout = ({ children }) => {
     if (!user.registrationCompleted) {
       return <Navigate to="/complete-profile" replace />;
     }
-    // Otherwise redirect to home
-    return <Navigate to="/" replace />;
+    // Otherwise redirect to projects page
+    return <Navigate to="/projects" replace />;
   }
 
   return (

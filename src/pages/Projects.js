@@ -10,16 +10,10 @@ import {
   FormControl,
   InputLabel,
   Pagination,
-  IconButton,
   Alert,
   Paper,
-  Skeleton,
   Chip,
   Grid,
-  Card,
-  CardContent,
-  CardActions,
-  Tooltip,
   Stack,
   Divider,
   Avatar,
@@ -29,9 +23,6 @@ import {
   DialogActions,
   CircularProgress
 } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
-import VisibilityIcon from '@mui/icons-material/Visibility';
 import SortIcon from '@mui/icons-material/Sort';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
@@ -41,6 +32,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import ProjectForm from '../components/Project/ProjectForm';
 import { useAuth } from '../contexts/AuthContext';
 import axios from 'axios';
+import ProjectsTable from '../components/Project/ProjectsTable';
 
 const Projects = () => {
   const [searchParams] = useSearchParams();
@@ -65,6 +57,7 @@ const Projects = () => {
   // Tạo axios instance
   const api = axios.create({
     baseURL: '/api',
+    withCredentials: true,
     headers: {
       'Content-Type': 'application/json'
     }
@@ -390,105 +383,20 @@ const Projects = () => {
       </Paper>
 
       {loading ? (
-        <Grid container spacing={3}>
-          {Array(limit).fill(0).map((_, index) => (
-            <Grid item xs={12} sm={6} md={4} key={index}>
-              <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 2 }} />
-            </Grid>
-          ))}
-        </Grid>
+        <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}>
+          <CircularProgress />
+        </Box>
       ) : projects.length === 0 ? (
         <Paper sx={{ p: 3 }}>
           <EmptyState />
         </Paper>
       ) : (
-        <Grid container spacing={3}>
-          {projects.map((project) => (
-            <Grid item xs={12} sm={6} md={4} key={project._id}>
-              <Card 
-                sx={{ 
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  transition: 'transform 0.2s, box-shadow 0.2s',
-                  '&:hover': {
-                    transform: 'translateY(-4px)',
-                    boxShadow: (theme) => theme.shadows[4]
-                  }
-                }}
-              >
-                <CardContent sx={{ flexGrow: 1 }}>
-                  <Typography variant="h6" gutterBottom noWrap>
-                    {project.name}
-                  </Typography>
-                  <Typography 
-                    color="text.secondary" 
-                    sx={{ 
-                      mb: 2,
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden'
-                    }}
-                  >
-                    {project.description || '(Không có mô tả)'}
-                  </Typography>
-                  <Stack direction="row" spacing={1} mb={2}>
-                    <Chip 
-                      label={project.status === 'active' ? 'Đang hoạt động' : 'Đã xóa'}
-                      color={project.status === 'active' ? 'success' : 'error'}
-                      size="small"
-                    />
-                    {project.isPublic && (
-                      <Chip 
-                        label="Công khai"
-                        color="info"
-                        size="small"
-                      />
-                    )}
-                  </Stack>
-                  <Divider sx={{ my: 1 }} />
-                  <Typography variant="caption" color="text.secondary" display="block">
-                    Tạo ngày: {formatDate(project.createdAt)}
-                  </Typography>
-                  {project.updatedAt && (
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Cập nhật: {formatDate(project.updatedAt)}
-                    </Typography>
-                  )}
-                </CardContent>
-                <CardActions sx={{ justifyContent: 'flex-end', p: 2 }}>
-                  <Tooltip title="Xem chi tiết">
-                    <IconButton 
-                      size="small"
-                      onClick={() => navigate(`/projects/${project._id}`)}
-                    >
-                      <VisibilityIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Chỉnh sửa">
-                    <IconButton 
-                      size="small"
-                      color="primary"
-                      onClick={() => handleEditClick(project)}
-                    >
-                      <EditIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Xóa">
-                    <IconButton 
-                      size="small"
-                      color="error"
-                      onClick={() => handleDelete(project._id)}
-                    >
-                      <DeleteIcon />
-                    </IconButton>
-                  </Tooltip>
-                </CardActions>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
+        <ProjectsTable 
+          projects={projects} 
+          onView={(project) => navigate(`/projects/${project._id}`)}
+          onEdit={handleEditClick}
+          onDelete={handleDelete}
+        />
       )}
 
       {total > limit && (

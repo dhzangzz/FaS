@@ -7,8 +7,9 @@ const userService = {
   getProfile: async () => {
     try {
       const response = await axios.get(`${API_URL}/users/profile`, {
+        withCredentials: true,
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+          Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
         },
       });
       return response.data;
@@ -24,8 +25,9 @@ const userService = {
         `${API_URL}/users/profile`,
         userData,
         {
+          withCredentials: true,
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+            Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
           },
         }
       );
@@ -39,8 +41,9 @@ const userService = {
   deleteAccount: async () => {
     try {
       const response = await axios.delete(`${API_URL}/users/profile`, {
+        withCredentials: true,
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+          Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
         },
       });
       return response.data;
@@ -53,8 +56,9 @@ const userService = {
   getCredentials: async () => {
     try {
       const response = await axios.get(`${API_URL}/users/credentials`, {
+        withCredentials: true,
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+          Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
         },
       });
       return response.data;
@@ -69,8 +73,9 @@ const userService = {
       const response = await axios.delete(
         `${API_URL}/users/credentials/${credentialId}`,
         {
+          withCredentials: true,
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
+            Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
           },
         }
       );
