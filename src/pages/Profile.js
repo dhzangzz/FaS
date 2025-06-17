@@ -32,7 +32,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { useAuth } from '../contexts/AuthContext';
 import userService from '../services/userService';
-import { getCurrentUser, logout, logoutAll } from '../services/auth';
+import { logout, logoutAll } from '../services/auth';
 import Loading from '../components/Loading';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import LanguageIcon from '@mui/icons-material/Language';
@@ -78,7 +78,9 @@ const EXPERIENCE_LEVELS = [
 function Profile() {
   const navigate = useNavigate();
   const { user: authUser, logout: authLogout, updateUserProfile } = useAuth();
-  const [user, setUser] = useState(null);
+
+  // Khởi tạo state user bằng authUser (nếu đã có) để tránh flash loading
+  const [user, setUser] = useState(authUser);
   const [editMode, setEditMode] = useState(false);
   const [formData, setFormData] = useState({
     fullname: '',
@@ -99,37 +101,40 @@ function Profile() {
   const [logoutAllDialogOpen, setLogoutAllDialogOpen] = useState(false);
 
   useEffect(() => {
-    const fetchUser = async () => {
+    const loadProfile = async () => {
       try {
-        const currentUser = getCurrentUser();
-        if (!currentUser) {
+        // Nếu chưa có thông tin người dùng, điều hướng về đăng nhập
+        if (!authUser) {
           navigate('/login');
           return;
         }
-        setUser(currentUser);
+
+        // Lưu thông tin user vào state
+        setUser(authUser);
         setFormData({
-          fullname: currentUser.fullname,
-          email: currentUser.email,
-          github: currentUser.github,
-          portfolio: currentUser.portfolio,
-          experienceLevel: currentUser.experienceLevel,
-          programmingLanguages: currentUser.programmingLanguages,
-          frameworks: currentUser.frameworks,
-          bio: currentUser.bio,
+          fullname: authUser.fullname,
+          email: authUser.email,
+          github: authUser.github,
+          portfolio: authUser.portfolio,
+          experienceLevel: authUser.experienceLevel,
+          programmingLanguages: authUser.programmingLanguages,
+          frameworks: authUser.frameworks,
+          bio: authUser.bio,
         });
-        const [credentialsData] = await Promise.all([
-          userService.getCredentials(),
-        ]);
+
+        // Lấy danh sách credential (nếu cần)
+        const credentialsData = await userService.getCredentials();
         setCredentials(credentialsData);
       } catch (err) {
+        console.error('Profile load error:', err);
         setError('Không thể tải thông tin người dùng');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchUser();
-  }, [navigate]);
+    loadProfile();
+  }, [authUser, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

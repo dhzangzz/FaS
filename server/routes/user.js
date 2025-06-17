@@ -1,13 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
-const auth = require('../middleware/auth');
+const { authenticateToken } = require('../middleware/auth');
+const Credential = require('../models/Credential');
 const { validateObjectId } = require('../utils/validation');
 
 // Get user profile
-router.get('/profile', auth, async (req, res) => {
+router.get('/profile', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
+    const user = await User.findById(req.user.userId).select('-password');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -19,7 +20,7 @@ router.get('/profile', auth, async (req, res) => {
 });
 
 // Update user profile
-router.put('/profile', auth, async (req, res) => {
+router.put('/profile', authenticateToken, async (req, res) => {
   try {
     const { fullname, email, currentPassword, newPassword } = req.body;
     
@@ -29,7 +30,7 @@ router.put('/profile', auth, async (req, res) => {
     }
 
     // Lấy thông tin user hiện tại
-    const currentUser = await User.findById(req.user.id);
+    const currentUser = await User.findById(req.user.userId);
     if (!currentUser) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -37,7 +38,7 @@ router.put('/profile', auth, async (req, res) => {
     // Check if email is already taken by another user
     const existingUser = await User.findOne({ 
       email, 
-      _id: { $ne: req.user.id }
+      _id: { $ne: req.user.userId }
     });
     if (existingUser) {
       return res.status(400).json({ message: 'Email đã được sử dụng' });
@@ -77,7 +78,7 @@ router.put('/profile', auth, async (req, res) => {
     }
 
     // Trả về user đã cập nhật (không bao gồm password)
-    const updatedUser = await User.findById(req.user.id).select('-password');
+    const updatedUser = await User.findById(req.user.userId).select('-password');
     res.json(updatedUser);
   } catch (error) {
     console.error('Error updating user profile:', error);
@@ -86,15 +87,15 @@ router.put('/profile', auth, async (req, res) => {
 });
 
 // Delete user account
-router.delete('/profile', auth, async (req, res) => {
+router.delete('/profile', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user.userId);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     // Delete user's credentials
-    await Credential.deleteMany({ user: req.user.id });
+    await Credential.deleteMany({ user: req.user.userId });
 
     // Delete user
     await user.remove();
@@ -107,9 +108,9 @@ router.delete('/profile', auth, async (req, res) => {
 });
 
 // Get user's credentials
-router.get('/credentials', auth, async (req, res) => {
+router.get('/credentials', authenticateToken, async (req, res) => {
   try {
-    const credentials = await Credential.find({ user: req.user.id });
+    const credentials = await Credential.find({ user: req.user.userId });
     res.json(credentials);
   } catch (error) {
     console.error('Error fetching user credentials:', error);
@@ -118,7 +119,7 @@ router.get('/credentials', auth, async (req, res) => {
 });
 
 // Delete a specific credential
-router.delete('/credentials/:id', auth, async (req, res) => {
+router.delete('/credentials/:id', authenticateToken, async (req, res) => {
   try {
     if (!validateObjectId(req.params.id)) {
       return res.status(400).json({ message: 'Invalid credential ID' });
@@ -126,7 +127,7 @@ router.delete('/credentials/:id', auth, async (req, res) => {
 
     const credential = await Credential.findOne({
       _id: req.params.id,
-      user: req.user.id
+      user: req.user.userId
     });
 
     if (!credential) {

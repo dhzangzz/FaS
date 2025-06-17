@@ -1,20 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const Project = require('../models/Project');
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
-
-// Middleware xác thực JWT
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'No token provided' });
-  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-    if (err) return res.status(403).json({ error: 'Invalid token' });
-    req.user = user;
-    next();
-  });
-};
+const { authenticateToken } = require('../middleware/auth');
+const { v4: uuidv4 } = require('uuid');
 
 // Tạo project mới
 router.post('/', authenticateToken, async (req, res) => {
@@ -137,6 +125,25 @@ router.delete('/:id/force', authenticateToken, async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Không xóa vĩnh viễn được project' });
+  }
+});
+
+// Reset client secret
+router.post('/:id/reset-secret', authenticateToken, async (req, res) => {
+  try {
+    const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
+    if (!project) {
+      return res.status(404).json({ error: 'Project không tồn tại' });
+    }
+
+    // Tạo secret mới và lưu
+    project.clientSecret = uuidv4();
+    await project.save();
+
+    res.json(project);
+  } catch (error) {
+    console.error('Reset client secret error:', error);
+    res.status(500).json({ error: 'Không thể reset client secret' });
   }
 });
 
