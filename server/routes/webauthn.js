@@ -126,6 +126,9 @@ router.post('/register/verify',
         return res.status(400).json({ error: 'Verification failed' });
       }
 
+      // Debug logging để xem registrationInfo structure
+      console.log('Registration Info:', JSON.stringify(registrationInfo, null, 2));
+
       const {
         credentialPublicKey,
         credentialID,
@@ -134,14 +137,25 @@ router.post('/register/verify',
         credentialBackedUp,
       } = registrationInfo;
 
+      // Validation để đảm bảo có đủ data
+      if (!credentialID) {
+        console.error('Missing credentialID in registrationInfo');
+        return res.status(400).json({ error: 'Invalid registration data: missing credentialID' });
+      }
+
+      if (!credentialPublicKey) {
+        console.error('Missing credentialPublicKey in registrationInfo');
+        return res.status(400).json({ error: 'Invalid registration data: missing credentialPublicKey' });
+      }
+
       // Lưu thông tin authenticator
       const newAuthenticator = new Authenticator({
         userId: user._id,
         credentialID: Buffer.from(credentialID),
         credentialPublicKey: Buffer.from(credentialPublicKey),
-        counter,
-        credentialDeviceType,
-        credentialBackedUp,
+        counter: counter || 0,
+        credentialDeviceType: credentialDeviceType || 'platform',
+        credentialBackedUp: credentialBackedUp || false,
         transports: attestationResponse.response.transports || [],
       });
 
