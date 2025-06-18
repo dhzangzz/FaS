@@ -53,7 +53,7 @@ router.post('/register/options',
       const options = await generateRegistrationOptions({
         rpName: webauthnConfig.rpName,
         rpID: webauthnConfig.rpID,
-        userID: user._id.toString(),
+        userID: Buffer.from(user._id.toString(), 'utf8'),
         userName: user.email,
         userDisplayName: user.fullname || user.email,
         excludeCredentials,
