@@ -38,10 +38,19 @@ router.post('/register/options',
   webauthnRegistrationLimiter,
   async (req, res) => {
     try {
+      console.log('WebAuthn register/options - User ID:', req.user?.userId);
+      
       const user = await User.findById(req.user.userId);
       if (!user) {
-        return res.status(400).json({ error: 'User not found' });
+        console.error('User not found for ID:', req.user.userId);
+        return res.status(400).json({ 
+          error: 'User not found',
+          code: 'USER_NOT_FOUND',
+          details: 'The user account associated with this token could not be found'
+        });
       }
+      
+      console.log('User found:', user.email);
 
       // Lấy danh sách authenticator đã đăng ký
       const authenticators = await Authenticator.find({ userId: user._id });
@@ -74,6 +83,9 @@ router.post('/register/options',
 
       // Lưu challenge để verify sau này
       req.session.challenge = options.challenge;
+      console.log('Session challenge saved:', options.challenge);
+      console.log('Session ID:', req.sessionID);
+      console.log('Session object keys:', Object.keys(req.session));
 
       res.json(options);
     } catch (error) {
@@ -100,16 +112,30 @@ router.post('/register/verify',
     const { attestationResponse, expectedChallenge } = req.body;
 
     try {
+      console.log('WebAuthn register/verify - User ID:', req.user?.userId);
+      console.log('Session ID:', req.sessionID);
+      console.log('Session challenge:', req.session?.challenge);
+      console.log('Expected challenge from request:', expectedChallenge);
+      
       const user = await User.findById(req.user.userId);
       if (!user) {
-        return res.status(400).json({ error: 'User not found' });
+        console.error('User not found for ID:', req.user.userId);
+        return res.status(400).json({ 
+          error: 'User not found',
+          code: 'USER_NOT_FOUND',
+          details: 'The user account associated with this token could not be found'
+        });
       }
 
       const challengeToCheck = expectedChallenge || req.session?.challenge;
+      console.log('Challenge to check:', challengeToCheck);
+      
       if (!challengeToCheck) {
+        console.error('No challenge found - Session challenge:', req.session?.challenge, 'Expected challenge:', expectedChallenge);
         return res.status(400).json({ 
           error: 'Challenge not found',
-          code: 'INVALID_CHALLENGE'
+          code: 'INVALID_CHALLENGE',
+          details: 'No challenge found in session or request. Please restart the registration process.'
         });
       }
 

@@ -71,8 +71,8 @@ app.use(morgan('dev'));
 // Rate limiting for all routes except demo
 app.use(/^(?!\/api\/webauthn-demo).*$/, apiLimiter);
 
-// Auth middleware for all routes except demo and public routes
-app.use(/^(?!\/api\/webauthn-demo|\/api\/public).*$/, authenticateToken);
+// Auth middleware for all routes except demo, public routes, and webauthn (since webauthn handles its own auth)
+app.use(/^(?!\/api\/webauthn-demo|\/api\/public|\/api\/webauthn).*$/, authenticateToken);
 
 // Routes
 app.use('/api/auth', require('./routes/auth'));

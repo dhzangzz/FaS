@@ -34,29 +34,103 @@ const PasskeyRegistration = ({ onSuccess }) => {
       setError('');
       setSuccess('');
 
+      console.log('Starting passkey registration process...');
+      console.log('Authenticator type:', attachment);
+
+      // Check if browser supports WebAuthn
+      if (!window.PublicKeyCredential) {
+        throw new Error('WebAuthn is not supported in this browser');
+      }
+
+      // Check authentication state
+      const token = localStorage.getItem('accessToken');
+      if (!token) {
+        throw new Error('You must be logged in to register a passkey');
+      }
+
+      console.log('Token present:', !!token);
+
       // 1. Lấy registration options từ server
+      console.log('Requesting registration options...');
       const { data: options } = await api.post('/webauthn/register/options', {
         authenticatorType: attachment
       });
 
+      console.log('Registration options received:', options);
+
+      // Validate options
+      if (!options.challenge) {
+        throw new Error('Server did not provide a challenge');
+      }
+
+      if (!options.user || !options.user.id) {
+        throw new Error('Server did not provide valid user information');
+      }
+
       // 2. Gọi WebAuthn API để đăng ký passkey
+      console.log('Starting WebAuthn registration...');
       const attResp = await startRegistration(options);
+      console.log('WebAuthn registration completed:', attResp);
+
+      // Validate response
+      if (!attResp.id) {
+        throw new Error('WebAuthn registration did not return a valid credential ID');
+      }
 
       // 3. Gửi kết quả về server để verify
+      console.log('Sending verification request to server...');
       const { data } = await api.post('/webauthn/register/verify', {
         attestationResponse: attResp,
         expectedChallenge: options.challenge
       });
 
-      setSuccess('Đăng ký Passkey thành công! Bây giờ bạn có thể sử dụng nó để đăng nhập.');
-      if (typeof onSuccess === 'function') {
-        onSuccess();
+      console.log('Verification response:', data);
+
+      if (data.success) {
+        setSuccess('Đăng ký Passkey thành công! Bây giờ bạn có thể sử dụng nó để đăng nhập.');
+        if (typeof onSuccess === 'function') {
+          onSuccess();
+        }
+      } else {
+        throw new Error(data.error || 'Registration failed');
       }
 
     } catch (error) {
       console.error('Passkey registration error:', error);
-      const msg = error.response?.data?.error || error.response?.data?.message;
-      setError(msg || 'Có lỗi xảy ra khi đăng ký passkey');
+      
+      let errorMessage = 'Có lỗi xảy ra khi đăng ký passkey';
+      
+      if (error.response) {
+        // Server responded with error status
+        console.error('Server error response:', error.response.data);
+        console.error('Status:', error.response.status);
+        console.error('Headers:', error.response.headers);
+        
+        const serverError = error.response.data?.error || error.response.data?.message;
+        if (serverError) {
+          errorMessage = serverError;
+        } else {
+          errorMessage = `Server error: ${error.response.status}`;
+        }
+      } else if (error.request) {
+        // Network error
+        console.error('Network error:', error.request);
+        errorMessage = 'Không thể kết nối đến server. Vui lòng kiểm tra kết nối mạng.';
+      } else if (error.name === 'NotAllowedError') {
+        errorMessage = 'Bạn đã từ chối hoặc hủy quá trình đăng ký passkey.';
+      } else if (error.name === 'InvalidStateError') {
+        errorMessage = 'Thiết bị này đã được đăng ký rồi.';
+      } else if (error.name === 'NotSupportedError') {
+        errorMessage = 'Thiết bị này không hỗ trợ passkey.';
+      } else if (error.name === 'SecurityError') {
+        errorMessage = 'Có lỗi bảo mật xảy ra. Vui lòng thử lại.';
+      } else {
+        // Other errors
+        console.error('Other error:', error);
+        errorMessage = error.message || errorMessage;
+      }
+      
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
