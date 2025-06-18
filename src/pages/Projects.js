@@ -75,7 +75,16 @@ const Projects = () => {
   const fetchProjects = async () => {
     try {
       setLoading(true);
-      const { data } = await api.get('/projects');
+      const params = {
+        q: search || undefined,
+        status,
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+      };
+      const queryString = new URLSearchParams(params).toString();
+      const { data } = await api.get(`/projects?${queryString}`);
       // Backend may return { data:[...], total, ... } or raw array
       const list = Array.isArray(data) ? data : data.data;
       setProjects(list);
@@ -91,7 +100,7 @@ const Projects = () => {
 
   useEffect(() => {
     fetchProjects();
-  }, []);
+  }, [search, status, sortBy, sortOrder, page]);
 
   const handleCreate = async (values) => {
     setLoading(true);

@@ -26,7 +26,7 @@ router.post('/', authenticateToken, async (req, res) => {
 // Lấy danh sách project của user (tìm kiếm, lọc, phân trang)
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    const { q, status = 'active', page = 1, limit = 10 } = req.query;
+    const { q, status = 'active', page = 1, limit = 10, sortBy = 'updatedAt', sortOrder = 'desc' } = req.query;
     const query = { owner: req.user.userId };
     if (status) query.status = status;
     if (q) {
@@ -37,8 +37,14 @@ router.get('/', authenticateToken, async (req, res) => {
     }
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const total = await Project.countDocuments(query);
+
+    // Build sort object dynamically
+    const sortDirection = sortOrder === 'asc' ? 1 : -1;
+    const sortObj = {};
+    sortObj[sortBy] = sortDirection;
+
     const projects = await Project.find(query)
-      .sort({ updatedAt: -1 })
+      .sort(sortObj)
       .skip(skip)
       .limit(parseInt(limit));
     res.json({

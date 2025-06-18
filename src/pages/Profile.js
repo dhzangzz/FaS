@@ -309,7 +309,7 @@ function Profile() {
             Programming Languages
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {user.programmingLanguages?.map((lang) => (
+            {(Array.isArray(user.programmingLanguages) ? user.programmingLanguages : []).map((lang) => (
               <Chip key={lang} label={lang} />
             ))}
           </Box>
@@ -320,7 +320,7 @@ function Profile() {
             Frameworks & Technologies
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {user.frameworks?.map((framework) => (
+            {(Array.isArray(user.frameworks) ? user.frameworks : []).map((framework) => (
               <Chip key={framework} label={framework} />
             ))}
           </Box>
