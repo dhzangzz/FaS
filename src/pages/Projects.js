@@ -45,7 +45,7 @@ const Projects = () => {
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('active');
-  const [sortBy, setSortBy] = useState('createdAt');
+  const [sortBy, setSortBy] = useState('updatedAt');
   const [sortOrder, setSortOrder] = useState('desc');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);

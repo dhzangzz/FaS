@@ -477,7 +477,7 @@ function Profile() {
             Registered Credentials
           </Typography>
           <List>
-            {credentials.map((credential) => (
+            {(Array.isArray(credentials) ? credentials : []).map((credential) => (
               <ListItem key={credential._id}>
                 <ListItemText
                   primary={credential.name || 'Unnamed Credential'}
