@@ -121,14 +121,14 @@ function Profile() {
         // Lưu thông tin user vào state
         setUser(authUser);
         setFormData({
-          fullname: authUser.fullname,
-          email: authUser.email,
-          github: authUser.github,
-          portfolio: authUser.portfolio,
-          experienceLevel: authUser.experienceLevel,
-          programmingLanguages: authUser.programmingLanguages,
-          frameworks: authUser.frameworks,
-          bio: authUser.bio,
+          fullname: authUser.fullname || '',
+          email: authUser.email || '',
+          github: authUser.github || '',
+          portfolio: authUser.portfolio || '',
+          experienceLevel: authUser.experienceLevel || '',
+          programmingLanguages: Array.isArray(authUser.programmingLanguages) ? authUser.programmingLanguages : [],
+          frameworks: Array.isArray(authUser.frameworks) ? authUser.frameworks : [],
+          bio: authUser.bio || '',
         });
 
         // Lấy danh sách credential (nếu cần)
@@ -506,7 +506,7 @@ function Profile() {
                   Passkey đã đăng ký
                 </Typography>
                 
-                {credentials.length > 0 ? (
+                {(Array.isArray(credentials) && credentials.length > 0) ? (
                   <List sx={{ pt: 1 }}>
                     {credentials.map((credential) => (
                       <ListItem 
@@ -606,14 +606,14 @@ function Profile() {
         onClose={() => {
           setEditMode(false);
           setFormData({
-            fullname: user.fullname,
-            email: user.email,
-            github: user.github,
-            portfolio: user.portfolio,
-            experienceLevel: user.experienceLevel,
-            programmingLanguages: user.programmingLanguages,
-            frameworks: user.frameworks,
-            bio: user.bio,
+            fullname: user.fullname || '',
+            email: user.email || '',
+            github: user.github || '',
+            portfolio: user.portfolio || '',
+            experienceLevel: user.experienceLevel || '',
+            programmingLanguages: Array.isArray(user.programmingLanguages) ? user.programmingLanguages : [],
+            frameworks: Array.isArray(user.frameworks) ? user.frameworks : [],
+            bio: user.bio || '',
           });
         }}
         maxWidth="sm"
@@ -680,7 +680,7 @@ function Profile() {
           <Autocomplete
             multiple
             options={PROGRAMMING_LANGUAGES}
-            value={formData.programmingLanguages}
+            value={formData.programmingLanguages || []}
             onChange={handleArrayChange('programmingLanguages')}
             renderInput={(params) => (
               <TextField
@@ -691,16 +691,16 @@ function Profile() {
               />
             )}
             renderTags={(value, getTagProps) =>
-              value.map((option, index) => (
+              Array.isArray(value) ? value.map((option, index) => (
                 <Chip label={option} {...getTagProps({ index })} />
-              ))
+              )) : []
             }
           />
 
           <Autocomplete
             multiple
             options={FRAMEWORKS}
-            value={formData.frameworks}
+            value={formData.frameworks || []}
             onChange={handleArrayChange('frameworks')}
             renderInput={(params) => (
               <TextField
@@ -710,9 +710,9 @@ function Profile() {
               />
             )}
             renderTags={(value, getTagProps) =>
-              value.map((option, index) => (
+              Array.isArray(value) ? value.map((option, index) => (
                 <Chip label={option} {...getTagProps({ index })} />
-              ))
+              )) : []
             }
           />
 
