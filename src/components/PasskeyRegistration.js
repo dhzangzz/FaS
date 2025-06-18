@@ -3,12 +3,16 @@ import { Box, Button, Alert, Typography, FormControl, InputLabel, Select, MenuIt
 import { startRegistration } from '@simplewebauthn/browser';
 import KeyIcon from '@mui/icons-material/Key';
 import axios from 'axios';
+import { useAuth } from '../contexts/AuthContext';
 
 const PasskeyRegistration = ({ onSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [attachment, setAttachment] = useState('platform'); // platform | cross-platform
+  
+  // Use AuthContext instead of localStorage
+  const { user, isAuthenticated } = useAuth();
 
   // Tạo axios instance
   const api = axios.create({
@@ -19,7 +23,7 @@ const PasskeyRegistration = ({ onSuccess }) => {
     }
   });
 
-  // Add auth token to requests
+  // Add auth token to requests (if using localStorage, otherwise rely on cookies)
   api.interceptors.request.use((config) => {
     const token = localStorage.getItem('accessToken');
     if (token) {
@@ -42,13 +46,12 @@ const PasskeyRegistration = ({ onSuccess }) => {
         throw new Error('WebAuthn is not supported in this browser');
       }
 
-      // Check authentication state
-      const token = localStorage.getItem('accessToken');
-      if (!token) {
+      // Check authentication state using AuthContext
+      if (!isAuthenticated || !user) {
         throw new Error('You must be logged in to register a passkey');
       }
 
-      console.log('Token present:', !!token);
+      console.log('User authenticated:', user.email);
 
       // 1. Lấy registration options từ server
       console.log('Requesting registration options...');
@@ -176,7 +179,7 @@ const PasskeyRegistration = ({ onSuccess }) => {
         variant="contained"
         color="primary"
         onClick={handleRegisterPasskey}
-        disabled={loading}
+        disabled={loading || !isAuthenticated}
         startIcon={<KeyIcon />}
         fullWidth
       >
