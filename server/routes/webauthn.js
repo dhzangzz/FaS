@@ -96,25 +96,49 @@ router.post('/register/options',
 
       // Lấy danh sách authenticator đã đăng ký
       const authenticators = await Authenticator.find({ userId: user._id });
+      console.log('📋 Found existing authenticators:', authenticators.length);
+      
       const excludeCredentials = authenticators.map(auth => {
+        console.log('🔍 Processing authenticator:', {
+          id: auth._id,
+          credentialID: auth.credentialID,
+          credentialIDType: typeof auth.credentialID,
+          isBuffer: Buffer.isBuffer(auth.credentialID)
+        });
+        
         // Convert credential ID to base64url string as expected by @simplewebauthn/server
         let credentialIDString;
-        if (Buffer.isBuffer(auth.credentialID)) {
-          credentialIDString = isoBase64URL.fromBuffer(auth.credentialID);
-        } else if (typeof auth.credentialID === 'string') {
-          credentialIDString = auth.credentialID;
-        } else {
-          // Convert from base64 string to Buffer then to base64url
-          const buffer = Buffer.from(auth.credentialID, 'base64');
-          credentialIDString = isoBase64URL.fromBuffer(buffer);
+        try {
+          if (Buffer.isBuffer(auth.credentialID)) {
+            credentialIDString = isoBase64URL.fromBuffer(auth.credentialID);
+            console.log('✅ Converted Buffer to base64url:', credentialIDString);
+          } else if (typeof auth.credentialID === 'string') {
+            // Assume it's already base64url or try to convert
+            credentialIDString = auth.credentialID;
+            console.log('✅ Using string as-is:', credentialIDString);
+          } else {
+            // Convert from base64 string to Buffer then to base64url
+            const buffer = Buffer.from(auth.credentialID, 'base64');
+            credentialIDString = isoBase64URL.fromBuffer(buffer);
+            console.log('✅ Converted base64 to base64url:', credentialIDString);
+          }
+        } catch (conversionError) {
+          console.error('❌ Error converting credential ID:', conversionError);
+          // Fallback: use raw value
+          credentialIDString = auth.credentialID.toString();
         }
         
-        return {
+        const excludeItem = {
           id: credentialIDString,
           type: 'public-key',
           transports: auth.transports || [],
         };
+        
+        console.log('🚫 Exclude credential:', excludeItem);
+        return excludeItem;
       });
+      
+      console.log('🚫 Total exclude credentials:', excludeCredentials.length);
 
       const { authenticatorType = 'platform' } = req.body;
       const attachment = ['platform', 'cross-platform'].includes(authenticatorType)
