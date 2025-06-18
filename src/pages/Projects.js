@@ -76,8 +76,10 @@ const Projects = () => {
     try {
       setLoading(true);
       const { data } = await api.get('/projects');
-      setProjects(data);
-      setTotal(data.length);
+      // Backend may return { data:[...], total, ... } or raw array
+      const list = Array.isArray(data) ? data : data.data;
+      setProjects(list);
+      setTotal(Array.isArray(data) ? data.length : data.total);
       setError('');
     } catch (error) {
       console.error('Error fetching projects:', error);

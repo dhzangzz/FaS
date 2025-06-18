@@ -29,7 +29,7 @@ const ProjectsTable = ({ projects, onView, onEdit, onDelete }) => {
           </TableRow>
         </TableHead>
         <TableBody>
-          {projects.map((project) => (
+          {(Array.isArray(projects) ? projects : []).map((project) => (
             <TableRow key={project._id} hover>
               <TableCell component="th" scope="row">
                 {project.name}
