@@ -1,7 +1,7 @@
 {
   "name": "auth-server",
   "version": "1.0.0",
-  "description": "Authentication server",
+  "description": "Authentication server with email support",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
