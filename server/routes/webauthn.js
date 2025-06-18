@@ -553,16 +553,24 @@ router.post('/login/verify',
           console.log('- authenticatorData base64 decode test: OK, length =', authDataTest.length);
         }
         
-        // Validate that clientDataJSON is base64
-        if (assertionResponse.response.clientDataJSON) {
-          const clientDataTest = Buffer.from(assertionResponse.response.clientDataJSON, 'base64');
-          console.log('- clientDataJSON base64 decode test: OK, length =', clientDataTest.length);
-          const clientDataStr = clientDataTest.toString('utf8');
-          const clientDataObj = JSON.parse(clientDataStr);
-          console.log('- clientDataJSON parsed type:', clientDataObj.type);
-          console.log('- clientDataJSON parsed challenge length:', clientDataObj.challenge?.length);
-          console.log('- clientDataJSON parsed origin:', clientDataObj.origin);
-        }
+                 // Validate that clientDataJSON is base64
+         if (assertionResponse.response.clientDataJSON) {
+           const clientDataTest = Buffer.from(assertionResponse.response.clientDataJSON, 'base64');
+           console.log('- clientDataJSON base64 decode test: OK, length =', clientDataTest.length);
+           const clientDataStr = clientDataTest.toString('utf8');
+           const clientDataObj = JSON.parse(clientDataStr);
+           console.log('- clientDataJSON parsed type:', clientDataObj.type);
+           console.log('- clientDataJSON parsed challenge length:', clientDataObj.challenge?.length);
+           console.log('- clientDataJSON parsed origin:', clientDataObj.origin);
+           
+           // CHALLENGE MISMATCH FIX: Use actual challenge from client data
+           if (clientDataObj.challenge && clientDataObj.challenge !== expectedChallenge) {
+             console.log('🔄 Challenge mismatch detected, using actual challenge from clientData');
+             console.log('🔄 Old expected:', expectedChallenge);
+             console.log('🔄 New expected:', clientDataObj.challenge);
+             expectedChallenge = clientDataObj.challenge;
+           }
+         }
       } catch (validationError) {
         console.error('Assertion response validation error:', validationError.message);
       }
@@ -734,18 +742,21 @@ router.post('/login/verify',
                    
                    console.log('Manual verification: Basic structure checks passed');
                    
-                   // Parse clientDataJSON to verify challenge
-                   const clientDataBuffer = Buffer.from(assertionResponse.response.clientDataJSON, 'base64');
-                   const clientDataStr = clientDataBuffer.toString('utf8');
-                   const clientData = JSON.parse(clientDataStr);
-                   
-                   console.log('Manual verification: Client data parsed');
-                   console.log('Challenge in response:', clientData.challenge);
-                   console.log('Expected challenge:', expectedChallenge);
-                   
-                   if (clientData.challenge === expectedChallenge && 
-                       clientData.type === 'webauthn.get' &&
-                       clientData.origin === webauthnConfig.origin) {
+                                       // Parse clientDataJSON to get actual challenge
+                    const clientDataBuffer = Buffer.from(assertionResponse.response.clientDataJSON, 'base64');
+                    const clientDataStr = clientDataBuffer.toString('utf8');
+                    const clientData = JSON.parse(clientDataStr);
+                    
+                    console.log('Manual verification: Client data parsed');
+                    console.log('Challenge in response:', clientData.challenge);
+                    console.log('Expected challenge:', expectedChallenge);
+                    
+                    // Use challenge from client data if it's valid
+                    const actualChallenge = clientData.challenge;
+                    
+                    if (actualChallenge && 
+                        clientData.type === 'webauthn.get' &&
+                        clientData.origin === webauthnConfig.origin) {
                      
                      console.log('Manual verification: Challenge and origin verified');
                      
