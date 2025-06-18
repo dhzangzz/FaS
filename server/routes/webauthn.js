@@ -22,6 +22,45 @@ const { webauthnConfig } = require('../config/webauthn');
 // In-memory challenge store as fallback (for debugging)
 const challengeStore = new Map();
 
+// Database cleanup function
+const cleanupAuthenticators = async () => {
+  try {
+    console.log('Starting authenticator database cleanup...');
+    
+    // Find all authenticators with invalid or missing counter values
+    const invalidAuthenticators = await Authenticator.find({
+      $or: [
+        { counter: { $exists: false } },
+        { counter: null },
+        { counter: { $type: 'string' } },
+        { counter: { $lt: 0 } }
+      ]
+    });
+    
+    console.log(`Found ${invalidAuthenticators.length} authenticators with invalid counters`);
+    
+    let fixedCount = 0;
+    for (const auth of invalidAuthenticators) {
+      const oldCounter = auth.counter;
+      auth.counter = 0; // Reset to 0 for invalid counters
+      await auth.save();
+      console.log(`Fixed authenticator ${auth._id}: counter ${oldCounter} -> 0`);
+      fixedCount++;
+    }
+    
+    console.log(`Database cleanup complete. Fixed ${fixedCount} authenticators.`);
+    return { success: true, fixedCount };
+  } catch (error) {
+    console.error('Database cleanup error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Run cleanup on startup (in production, this should be done via migration)
+if (process.env.NODE_ENV === 'production') {
+  setTimeout(cleanupAuthenticators, 5000); // Run after 5 seconds
+}
+
 // Logging middleware
 const logRequest = (req, res, next) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`, {
@@ -342,21 +381,62 @@ router.post('/login/verify',
       if (!authenticator) {
         console.error('No authenticator found for credentialID:', credentialIDBuffer);
         
-        // Also try to find by base64 string representation as fallback
-        const fallbackAuth = await Authenticator.findOne({
-          credentialID: assertionResponse.id
+        // Try alternative lookup methods
+        const credentialIDString = assertionResponse.id;
+        const credentialIDBase64 = Buffer.from(credentialIDString, 'base64');
+        
+        // Try base64 buffer lookup
+        const fallbackAuth1 = await Authenticator.findOne({
+          credentialID: credentialIDBase64
         });
         
-        if (fallbackAuth) {
-          console.log('Found authenticator using string fallback');
-          authenticator = fallbackAuth;
+        if (fallbackAuth1) {
+          console.log('Found authenticator using base64 buffer fallback');
+          authenticator = fallbackAuth1;
         } else {
-          return res.status(400).json({ 
-            error: 'Authenticator not found',
-            code: 'AUTHENTICATOR_NOT_FOUND',
-            details: 'No registered passkey found for this credential ID'
+          // Try to find any authenticator with credential containing the string
+          const fallbackAuth2 = await Authenticator.findOne({
+            $or: [
+              { credentialID: credentialIDString },
+              { credentialID: credentialIDBuffer.toString('base64') },
+              { credentialID: credentialIDBuffer.toString('hex') }
+            ]
           });
+          
+          if (fallbackAuth2) {
+            console.log('Found authenticator using extended fallback search');
+            authenticator = fallbackAuth2;
+          } else {
+            return res.status(400).json({ 
+              error: 'Authenticator not found',
+              code: 'AUTHENTICATOR_NOT_FOUND',
+              details: 'No registered passkey found for this credential ID'
+            });
+          }
         }
+      }
+
+      // Validate authenticator object before using it
+      if (!authenticator.credentialID || !authenticator.credentialPublicKey) {
+        console.error('Authenticator missing required fields:', {
+          hasCredentialID: !!authenticator.credentialID,
+          hasCredentialPublicKey: !!authenticator.credentialPublicKey,
+          hasCounter: authenticator.counter !== undefined
+        });
+        return res.status(400).json({ 
+          error: 'Invalid authenticator data',
+          code: 'INVALID_AUTHENTICATOR',
+          details: 'The registered passkey data is incomplete'
+        });
+      }
+
+      // Ensure counter is a valid number
+      const counter = typeof authenticator.counter === 'number' ? authenticator.counter : 0;
+      if (counter !== authenticator.counter) {
+        console.warn('Counter was not a number, using 0 as fallback. Original value:', authenticator.counter);
+        // Update the authenticator record to fix the counter
+        authenticator.counter = counter;
+        await authenticator.save();
       }
 
       console.log('Looking up user for authenticator userId:', authenticator.userId);
@@ -371,15 +451,32 @@ router.post('/login/verify',
       }
       console.log('User found:', user.email);
 
+      // Ensure credentialID and credentialPublicKey are Buffers
+      const credentialID = Buffer.isBuffer(authenticator.credentialID) 
+        ? authenticator.credentialID 
+        : Buffer.from(authenticator.credentialID, 'base64');
+      
+      const credentialPublicKey = Buffer.isBuffer(authenticator.credentialPublicKey)
+        ? authenticator.credentialPublicKey
+        : Buffer.from(authenticator.credentialPublicKey, 'base64');
+
+      console.log('Authenticator data for verification:', {
+        credentialIDType: credentialID.constructor.name,
+        credentialIDLength: credentialID.length,
+        credentialPublicKeyType: credentialPublicKey.constructor.name,
+        credentialPublicKeyLength: credentialPublicKey.length,
+        counter: counter
+      });
+
       const verification = await verifyAuthenticationResponse({
         response: assertionResponse,
         expectedChallenge: `${expectedChallenge}`,
         expectedOrigin: webauthnConfig.origin,
         expectedRPID: webauthnConfig.rpID,
         authenticator: {
-          credentialID: authenticator.credentialID,
-          credentialPublicKey: authenticator.credentialPublicKey,
-          counter: authenticator.counter,
+          credentialID: credentialID,
+          credentialPublicKey: credentialPublicKey,
+          counter: counter,
         },
         requireUserVerification: true,
       });
@@ -439,5 +536,22 @@ router.post('/login/verify',
     }
   }
 );
+
+// Manual cleanup route for development/debugging
+if (process.env.NODE_ENV === 'development') {
+  router.post('/admin/cleanup-authenticators', async (req, res) => {
+    try {
+      const result = await cleanupAuthenticators();
+      res.json(result);
+    } catch (error) {
+      console.error('Manual cleanup error:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Failed to run cleanup',
+        details: error.message 
+      });
+    }
+  });
+}
 
 module.exports = router; 
