@@ -105,7 +105,7 @@ const PasskeyRegistration = ({ onSuccess }) => {
       
       if (error.response) {
         // Server responded with error status
-        console.error('Server error response:', error.response.data);
+        console.error('Server error response data:', JSON.stringify(error.response.data, null, 2));
         console.error('Status:', error.response.status);
         console.error('Headers:', error.response.headers);
         
