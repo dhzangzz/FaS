@@ -18,7 +18,7 @@ app.set('trust proxy', 1);
 app.use(session({
   secret: process.env.SESSION_SECRET || '678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c',
   resave: false,
-  saveUninitialized: false, // Don't create session until something stored
+  saveUninitialized: true, // Create session for WebAuthn challenges
   store: MongoStore.create({
     mongoUrl: process.env.MONGODB_URI,
     ttl: 24 * 60 * 60, // = 1 day
@@ -29,6 +29,12 @@ app.use(session({
     httpOnly: true, // Prevents client side JS from reading the cookie 
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  },
+  // Add session debugging
+  genid: function(req) {
+    const sessionId = require('crypto').randomBytes(16).toString('hex');
+    console.log('Generated new session ID:', sessionId);
+    return sessionId;
   }
 }));
 

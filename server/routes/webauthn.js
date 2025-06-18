@@ -19,6 +19,9 @@ const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 
 const { webauthnConfig } = require('../config/webauthn');
 
+// In-memory challenge store as fallback (for debugging)
+const challengeStore = new Map();
+
 // Logging middleware
 const logRequest = (req, res, next) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`, {
@@ -212,6 +215,9 @@ router.post('/login/options',
   webauthnAuthLimiter,
   async (req, res) => {
     try {
+      console.log('WebAuthn login/options - Session ID:', req.sessionID);
+      console.log('WebAuthn login/options - Session before:', req.session);
+
       const options = await generateAuthenticationOptions({
         rpID: webauthnConfig.rpID,
         allowCredentials: [],
@@ -221,11 +227,34 @@ router.post('/login/options',
 
       // Lưu challenge để verify sau này
       req.session.challenge = options.challenge;
+      
+      // Also store in memory as fallback
+      const challengeKey = `${req.sessionID}_login`;
+      challengeStore.set(challengeKey, {
+        challenge: options.challenge,
+        timestamp: Date.now()
+      });
+      
+      // Force save session
+      await new Promise((resolve, reject) => {
+        req.session.save((err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+      
+      console.log('WebAuthn login/options - Challenge saved in session:', options.challenge);
+      console.log('WebAuthn login/options - Challenge saved in memory:', challengeKey);
+      console.log('WebAuthn login/options - Session after:', req.session);
 
       res.json(options);
     } catch (error) {
       console.error('Authentication options error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error('Error stack:', error.stack);
+      res.status(500).json({ 
+        error: 'Internal server error',
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
     }
   }
 );
@@ -237,28 +266,92 @@ router.post('/login/verify',
     const { assertionResponse } = req.body;
 
     try {
-      const expectedChallenge = req.session.challenge;
+      console.log('WebAuthn login/verify - Session ID:', req.sessionID);
+      console.log('WebAuthn login/verify - Session challenge:', req.session?.challenge);
+      console.log('WebAuthn login/verify - Assertion response ID:', assertionResponse?.id);
+      
+      let expectedChallenge = req.session?.challenge;
+      
+      // If no challenge in session, try fallback memory store
       if (!expectedChallenge) {
+        const challengeKey = `${req.sessionID}_login`;
+        const stored = challengeStore.get(challengeKey);
+        
+        if (stored) {
+          // Check if challenge is not too old (5 minutes max)
+          const age = Date.now() - stored.timestamp;
+          if (age < 5 * 60 * 1000) {
+            expectedChallenge = stored.challenge;
+            console.log('WebAuthn login/verify - Using fallback challenge from memory:', challengeKey);
+            
+            // Clean up used challenge
+            challengeStore.delete(challengeKey);
+          } else {
+            console.error('Stored challenge too old:', age, 'ms');
+            challengeStore.delete(challengeKey);
+          }
+        }
+      }
+      
+      if (!expectedChallenge) {
+        console.error('No challenge found in session or memory store for login verify');
+        console.log('Available challenge keys:', Array.from(challengeStore.keys()));
         return res.status(400).json({ 
           error: 'Challenge not found',
-          code: 'INVALID_CHALLENGE'
+          code: 'INVALID_CHALLENGE',
+          details: 'Please restart the login process. Session may have expired.'
         });
       }
 
-      const authenticator = await Authenticator.findOne({
-        credentialID: Buffer.from(
-          isoBase64URL.toBuffer(assertionResponse.id)
-        ),
+      let credentialIDBuffer;
+      try {
+        credentialIDBuffer = Buffer.from(isoBase64URL.toBuffer(assertionResponse.id));
+        console.log('Converted credentialID buffer:', credentialIDBuffer);
+      } catch (conversionError) {
+        console.error('Error converting credentialID:', conversionError);
+        return res.status(400).json({ 
+          error: 'Invalid credential ID format',
+          code: 'INVALID_CREDENTIAL_ID',
+          details: 'Failed to parse credential ID from assertion response'
+        });
+      }
+
+      let authenticator = await Authenticator.findOne({
+        credentialID: credentialIDBuffer
       });
 
+      console.log('Authenticator lookup result:', authenticator ? 'Found' : 'Not found');
       if (!authenticator) {
-        return res.status(400).json({ error: 'Authenticator not found' });
+        console.error('No authenticator found for credentialID:', credentialIDBuffer);
+        
+        // Also try to find by base64 string representation as fallback
+        const fallbackAuth = await Authenticator.findOne({
+          credentialID: assertionResponse.id
+        });
+        
+        if (fallbackAuth) {
+          console.log('Found authenticator using string fallback');
+          authenticator = fallbackAuth;
+        } else {
+          return res.status(400).json({ 
+            error: 'Authenticator not found',
+            code: 'AUTHENTICATOR_NOT_FOUND',
+            details: 'No registered passkey found for this credential ID'
+          });
+        }
       }
 
+      console.log('Looking up user for authenticator userId:', authenticator.userId);
       const user = await User.findById(authenticator.userId);
       if (!user) {
-        return res.status(400).json({ error: 'User not found' });
+        console.error('User not found for ID:', authenticator.userId);
+        return res.status(400).json({ 
+          error: 'User not found',
+          code: 'USER_NOT_FOUND',
+          details: 'The user associated with this passkey could not be found'
+        });
       }
+      console.log('User found:', user.email);
 
       const verification = await verifyAuthenticationResponse({
         response: assertionResponse,
@@ -274,8 +367,15 @@ router.post('/login/verify',
       });
 
       const { verified, authenticationInfo } = verification;
+      console.log('WebAuthn verification result:', { verified, authenticationInfo });
+      
       if (!verified) {
-        return res.status(400).json({ error: 'Verification failed' });
+        console.error('WebAuthn verification failed');
+        return res.status(400).json({ 
+          error: 'Verification failed',
+          code: 'VERIFICATION_FAILED',
+          details: 'The passkey authentication could not be verified'
+        });
       }
 
       // Cập nhật counter
@@ -296,6 +396,7 @@ router.post('/login/verify',
       // Xóa challenge
       delete req.session.challenge;
 
+      console.log('WebAuthn login successful for user:', user.email);
       res.json({
         success: true,
         token,
@@ -307,7 +408,16 @@ router.post('/login/verify',
       });
     } catch (error) {
       console.error('Authentication verification error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error('Error stack:', error.stack);
+      console.error('Error details:', {
+        message: error.message,
+        name: error.name,
+        code: error.code
+      });
+      res.status(500).json({ 
+        error: 'Internal server error',
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
     }
   }
 );
