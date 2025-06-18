@@ -142,8 +142,11 @@
           fullname
         });
 
-        if (response.data?.success) {
-          return { success: true };
+        if (response.data?.message && response.data?.user) {
+          // Set user state từ response
+          setUser(response.data.user);
+          setIsAuthenticated(true);
+          return { success: true, user: response.data.user };
         }
         throw new Error('Invalid registration response');
       } catch (error) {

@@ -7,6 +7,7 @@ const User = require('../models/User');
 const RefreshToken = require('../models/RefreshToken');
 const { authLimiter } = require('../middleware/rateLimiter');
 const { authenticateToken } = require('../middleware/auth');
+const sendEmail = require('../utils/email');
 
 // Middleware to check if user is authenticated
 const isAuthenticated = (req, res, next) => {
@@ -92,9 +93,9 @@ router.post('/register', authLimiter, async (req, res) => {
       password,
       fullname,
       type: 'user',
-      status: 'active',
+      status: 'pending',
       emailVerified: false,
-      registrationCompleted: true,
+      registrationCompleted: false,
       createdAt: new Date(),
       lastLogin: new Date()
     });
@@ -108,6 +109,25 @@ router.post('/register', authLimiter, async (req, res) => {
         return res.status(400).json({ error: 'Email đã được sử dụng' });
       }
       return res.status(400).json({ error: validationError.message });
+    }
+
+    // Gửi email xác thực
+    const emailToken = crypto.randomBytes(32).toString('hex');
+    user.emailVerificationToken = emailToken;
+    user.emailVerificationExpires = Date.now() + 24 * 60 * 60 * 1000; // 24h
+    await user.save();
+
+    const verifyLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${emailToken}`;
+
+    try {
+      await sendEmail(email, 'Xác thực email FaS', `
+        <p>Chào ${fullname},</p>
+        <p>Nhấn vào liên kết dưới đây để xác thực email:</p>
+        <a href="${verifyLink}">${verifyLink}</a>
+        <p>Liên kết này sẽ hết hạn sau 24 giờ.</p>
+      `);
+    } catch (mailErr) {
+      console.error('Send verification email error:', mailErr);
     }
 
     // Tạo tokens
@@ -128,7 +148,8 @@ router.post('/register', authLimiter, async (req, res) => {
         fullname: user.fullname,
         status: user.status,
         type: user.type,
-        emailVerified: user.emailVerified
+        emailVerified: user.emailVerified,
+        registrationCompleted: user.registrationCompleted
       }
     });
   } catch (error) {
@@ -501,6 +522,152 @@ router.post('/logout-all', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Logout all error:', error);
     res.status(500).json({ error: 'Không thể đăng xuất tất cả thiết bị' });
+  }
+});
+
+// Xác thực email
+router.post('/verify-email', async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token) return res.status(400).json({ error: 'Token is required' });
+
+    const user = await User.findOne({
+      emailVerificationToken: token,
+      emailVerificationExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Token không hợp lệ hoặc đã hết hạn' });
+    }
+
+    user.emailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationExpires = undefined;
+    await user.save();
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Verify email error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Gửi passcode reset password
+router.post('/forgot-password', authLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({ error: 'Email là bắt buộc' });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      // Không tiết lộ thông tin email có tồn tại hay không
+      return res.json({ message: 'Nếu email tồn tại, mã xác thực đã được gửi' });
+    }
+
+    // Kiểm tra nếu là tài khoản OAuth
+    if (user.googleId || user.microsoftId) {
+      return res.status(400).json({ 
+        error: 'Tài khoản này sử dụng đăng nhập bằng Google/Microsoft. Vui lòng sử dụng phương thức đăng nhập tương ứng.',
+        authMethod: user.googleId ? 'google' : 'microsoft'
+      });
+    }
+
+    // Tạo passcode 6 chữ số
+    const passcode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 15 * 60 * 1000; // 15 phút
+
+    user.resetPasswordToken = passcode;
+    user.resetPasswordExpires = expiresAt;
+    await user.save();
+
+    // Gửi email
+    try {
+      await sendEmail(email, 'Mã xác thực đặt lại mật khẩu FaS', `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Đặt lại mật khẩu</h2>
+          <p>Chào ${user.fullname},</p>
+          <p>Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản FaS của mình.</p>
+          <div style="background: #f5f5f5; padding: 20px; text-align: center; margin: 20px 0;">
+            <h3 style="margin: 0; color: #333;">Mã xác thực của bạn:</h3>
+            <div style="font-size: 32px; font-weight: bold; color: #007bff; letter-spacing: 5px; margin: 10px 0;">${passcode}</div>
+          </div>
+          <p><strong>Lưu ý:</strong></p>
+          <ul>
+            <li>Mã này có hiệu lực trong 15 phút</li>
+            <li>Chỉ sử dụng mã này nếu bạn đã yêu cầu đặt lại mật khẩu</li>
+            <li>Không chia sẻ mã này với bất kỳ ai</li>
+          </ul>
+          <p>Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
+          <hr style="margin: 20px 0; border: none; border-top: 1px solid #eee;">
+          <p style="color: #666; font-size: 12px;">Email này được gửi tự động từ hệ thống FaS.</p>
+        </div>
+      `);
+      
+      console.log(`Reset password code sent to ${email}: ${passcode}`);
+    } catch (mailErr) {
+      console.error('Send reset password email error:', mailErr);
+      // Vẫn trả về success để không tiết lộ lỗi email
+    }
+
+    res.json({ message: 'Mã xác thực đã được gửi đến email của bạn' });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ error: 'Đã xảy ra lỗi khi gửi mã xác thực' });
+  }
+});
+
+// Xác thực passcode và đặt lại mật khẩu
+router.post('/reset-password', authLimiter, async (req, res) => {
+  try {
+    const { email, passcode, newPassword } = req.body;
+
+    if (!email || !passcode || !newPassword) {
+      return res.status(400).json({ error: 'Vui lòng điền đầy đủ thông tin' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự' });
+    }
+
+    const user = await User.findOne({
+      email,
+      resetPasswordToken: passcode,
+      resetPasswordExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Mã xác thực không hợp lệ hoặc đã hết hạn' });
+    }
+
+    // Cập nhật mật khẩu mới
+    user.password = newPassword;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+
+    // Gửi email thông báo đổi mật khẩu thành công
+    try {
+      await sendEmail(email, 'Mật khẩu đã được đặt lại thành công', `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #28a745;">Đặt lại mật khẩu thành công</h2>
+          <p>Chào ${user.fullname},</p>
+          <p>Mật khẩu của bạn đã được đặt lại thành công vào lúc ${new Date().toLocaleString('vi-VN')}.</p>
+          <p>Nếu bạn không thực hiện thao tác này, vui lòng liên hệ với chúng tôi ngay lập tức.</p>
+          <hr style="margin: 20px 0; border: none; border-top: 1px solid #eee;">
+          <p style="color: #666; font-size: 12px;">Email này được gửi tự động từ hệ thống FaS.</p>
+        </div>
+      `);
+    } catch (mailErr) {
+      console.error('Send password reset confirmation email error:', mailErr);
+    }
+
+    res.json({ message: 'Mật khẩu đã được đặt lại thành công' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ error: 'Đã xảy ra lỗi khi đặt lại mật khẩu' });
   }
 });
 

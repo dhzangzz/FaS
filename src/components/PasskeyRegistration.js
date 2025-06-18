@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Box, Button, Alert, Typography } from '@mui/material';
+import { Box, Button, Alert, Typography, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
 import { startRegistration } from '@simplewebauthn/browser';
 import KeyIcon from '@mui/icons-material/Key';
 import axios from 'axios';
 
-const PasskeyRegistration = () => {
+const PasskeyRegistration = ({ onSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [attachment, setAttachment] = useState('platform'); // platform | cross-platform
 
   // Tạo axios instance
   const api = axios.create({
@@ -34,17 +35,23 @@ const PasskeyRegistration = () => {
       setSuccess('');
 
       // 1. Lấy registration options từ server
-      const { data: options } = await api.post('/webauthn/register/options');
+      const { data: options } = await api.post('/webauthn/register/options', {
+        authenticatorType: attachment
+      });
 
       // 2. Gọi WebAuthn API để đăng ký passkey
       const attResp = await startRegistration(options);
 
       // 3. Gửi kết quả về server để verify
       const { data } = await api.post('/webauthn/register/verify', {
-        attestationResponse: attResp
+        attestationResponse: attResp,
+        expectedChallenge: options.challenge
       });
 
       setSuccess('Đăng ký Passkey thành công! Bây giờ bạn có thể sử dụng nó để đăng nhập.');
+      if (typeof onSuccess === 'function') {
+        onSuccess();
+      }
 
     } catch (error) {
       console.error('Passkey registration error:', error);
@@ -77,6 +84,19 @@ const PasskeyRegistration = () => {
           {success}
         </Alert>
       )}
+
+      <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+        <InputLabel id="device-select-label">Loại thiết bị</InputLabel>
+        <Select
+          labelId="device-select-label"
+          value={attachment}
+          label="Loại thiết bị"
+          onChange={(e) => setAttachment(e.target.value)}
+        >
+          <MenuItem value="platform">Thiết bị hiện tại (Windows Hello / Touch ID)</MenuItem>
+          <MenuItem value="cross-platform">Security key / Điện thoại</MenuItem>
+        </Select>
+      </FormControl>
 
       <Button
         variant="contained"

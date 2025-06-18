@@ -69,10 +69,10 @@ const FRAMEWORKS = [
 ];
 
 const EXPERIENCE_LEVELS = [
-  'Beginner (< 1 year)',
-  'Junior (1-3 years)',
-  'Mid-level (3-5 years)',
-  'Senior (5+ years)'
+  'Mới bắt đầu (< 1 năm)',
+  'Junior (1-3 năm)',
+  'Trung cấp (3-5 năm)',
+  'Senior (5+ năm)'
 ];
 
 function Profile() {
@@ -100,6 +100,15 @@ function Profile() {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [logoutAllDialogOpen, setLogoutAllDialogOpen] = useState(false);
 
+  const refreshCredentials = async () => {
+    try {
+      const creds = await userService.getCredentials();
+      setCredentials(creds);
+    } catch (e) {
+      console.error('Error fetching credentials:', e);
+    }
+  };
+
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -123,8 +132,7 @@ function Profile() {
         });
 
         // Lấy danh sách credential (nếu cần)
-        const credentialsData = await userService.getCredentials();
-        setCredentials(credentialsData);
+        await refreshCredentials();
       } catch (err) {
         console.error('Profile load error:', err);
         setError('Không thể tải thông tin người dùng');
@@ -235,315 +243,538 @@ function Profile() {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: 8 }}>
-      <Paper elevation={3} sx={{ p: 4, borderRadius: 2 }}>
-        {/* Header */}
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 4 }}>
-          <Avatar
-            src={user.avatar}
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      {/* Notification Alerts */}
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
+      {success && (
+        <Alert severity="success" sx={{ mb: 3 }}>
+          {success}
+        </Alert>
+      )}
+
+      <Grid container spacing={3}>
+        {/* Left Column - Profile Info */}
+        <Grid item xs={12} md={4}>
+          {/* Profile Card */}
+          <Paper 
+            elevation={6} 
             sx={{ 
-              width: 100, 
-              height: 100, 
-              mr: 3,
-              bgcolor: user.avatar ? 'transparent' : '#000000',
-              color: '#ffffff'
+              p: 3, 
+              borderRadius: 3,
+              background: 'linear-gradient(145deg, #ffffff 0%, #f8f9fa 100%)',
+              border: '1px solid rgba(0,0,0,0.08)',
+              position: 'sticky',
+              top: 20
             }}
           >
-            {user.fullname?.charAt(0) || user.email?.charAt(0)}
-          </Avatar>
-          <Box sx={{ flex: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-              <Typography variant="h4" component="h1">
-                {user.fullname}
-              </Typography>
-              <IconButton onClick={() => setEditMode(true)} size="small">
-                <EditIcon />
-              </IconButton>
-            </Box>
-            <Typography color="text.secondary">
-              {user.email}
-            </Typography>
-          </Box>
-        </Box>
-
-        <Divider sx={{ my: 3 }} />
-
-        {/* Links */}
-        <Box sx={{ mb: 4 }}>
-          {user.github && (
-            <Button
-              startIcon={<GitHubIcon />}
-              href={user.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{ mr: 2 }}
-            >
-              GitHub Profile
-            </Button>
-          )}
-          {user.portfolio && (
-            <Button
-              startIcon={<LanguageIcon />}
-              href={user.portfolio}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Portfolio
-            </Button>
-          )}
-        </Box>
-
-        {/* Experience Level */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h6" gutterBottom>
-            Experience Level
-          </Typography>
-          <Typography>
-            {user.experienceLevel || 'Not specified'}
-          </Typography>
-        </Box>
-
-        {/* Skills */}
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h6" gutterBottom>
-            Programming Languages
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {(Array.isArray(user.programmingLanguages) ? user.programmingLanguages : []).map((lang) => (
-              <Chip key={lang} label={lang} />
-            ))}
-          </Box>
-        </Box>
-
-        <Box sx={{ mb: 4 }}>
-          <Typography variant="h6" gutterBottom>
-            Frameworks & Technologies
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {(Array.isArray(user.frameworks) ? user.frameworks : []).map((framework) => (
-              <Chip key={framework} label={framework} />
-            ))}
-          </Box>
-        </Box>
-
-        {/* Bio */}
-        {user.bio && (
-          <Box>
-            <Typography variant="h6" gutterBottom>
-              Bio
-            </Typography>
-            <Typography>
-              {user.bio}
-            </Typography>
-          </Box>
-        )}
-
-        {/* Edit Dialog */}
-        <Dialog 
-          open={editMode} 
-          onClose={() => {
-            setEditMode(false);
-            setFormData({
-              fullname: user.fullname,
-              email: user.email,
-              github: user.github,
-              portfolio: user.portfolio,
-              experienceLevel: user.experienceLevel,
-              programmingLanguages: user.programmingLanguages,
-              frameworks: user.frameworks,
-              bio: user.bio,
-            });
-          }}
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>Edit Profile</DialogTitle>
-          <DialogContent>
-            {error && (
-              <Alert severity="error" sx={{ mb: 2 }}>
-                {error}
-              </Alert>
-            )}
-
-            {success && (
-              <Alert severity="success" sx={{ mb: 2 }}>
-                {success}
-              </Alert>
-            )}
-
-            <TextField
-              fullWidth
-              label="Full Name"
-              name="fullname"
-              value={formData.fullname}
-              onChange={handleChange}
-              margin="normal"
-              required
-            />
-
-            <TextField
-              fullWidth
-              label="GitHub Profile URL"
-              name="github"
-              value={formData.github}
-              onChange={handleChange}
-              margin="normal"
-              required
-              placeholder="https://github.com/username"
-            />
-
-            <TextField
-              fullWidth
-              label="Portfolio URL"
-              name="portfolio"
-              value={formData.portfolio}
-              onChange={handleChange}
-              margin="normal"
-              placeholder="https://your-portfolio.com"
-            />
-
-            <FormControl fullWidth margin="normal" required>
-              <InputLabel>Experience Level</InputLabel>
-              <Select
-                name="experienceLevel"
-                value={formData.experienceLevel}
-                onChange={handleChange}
-                label="Experience Level"
+            <Box sx={{ textAlign: 'center', mb: 3 }}>
+              <Avatar
+                src={user.avatar}
+                sx={{ 
+                  width: 120, 
+                  height: 120, 
+                  mx: 'auto',
+                  mb: 2,
+                  border: '4px solid #fff',
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+                  bgcolor: user.avatar ? 'transparent' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  color: '#ffffff',
+                  fontSize: '2.5rem',
+                  fontWeight: 'bold'
+                }}
               >
-                {EXPERIENCE_LEVELS.map(level => (
-                  <MenuItem key={level} value={level}>
-                    {level}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+                {user.fullname?.charAt(0) || user.email?.charAt(0)}
+              </Avatar>
+              
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1 }}>
+                <Typography variant="h5" component="h1" sx={{ fontWeight: 'bold', color: '#2c3e50' }}>
+                  {user.fullname}
+                </Typography>
+                <IconButton 
+                  onClick={() => setEditMode(true)} 
+                  size="small"
+                  sx={{ 
+                    bgcolor: 'rgba(74, 144, 226, 0.1)',
+                    color: '#4a90e2',
+                    '&:hover': { bgcolor: '#4a90e2', color: 'white' }
+                  }}
+                >
+                  <EditIcon fontSize="small" />
+                </IconButton>
+              </Box>
+              
+              <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
+                {user.email}
+              </Typography>
 
-            <Autocomplete
-              multiple
-              options={PROGRAMMING_LANGUAGES}
-              value={formData.programmingLanguages}
-              onChange={handleArrayChange('programmingLanguages')}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Programming Languages"
-                  margin="normal"
-                  required
+              {user.experienceLevel && (
+                <Chip 
+                  label={user.experienceLevel} 
+                  sx={{ 
+                    bgcolor: '#e3f2fd', 
+                    color: '#1976d2',
+                    fontWeight: 'medium',
+                    mb: 2
+                  }} 
                 />
               )}
-            />
+            </Box>
 
-            <Autocomplete
-              multiple
-              options={FRAMEWORKS}
-              value={formData.frameworks}
-              onChange={handleArrayChange('frameworks')}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Frameworks & Technologies"
-                  margin="normal"
-                />
+            <Divider sx={{ my: 2 }} />
+
+            {/* Quick Links */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {user.github && (
+                <Button
+                  startIcon={<GitHubIcon />}
+                  href={user.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="outlined"
+                  fullWidth
+                  sx={{ 
+                    borderRadius: 2,
+                    textTransform: 'none',
+                    justifyContent: 'flex-start',
+                    px: 2
+                  }}
+                >
+                  GitHub Profile
+                </Button>
               )}
-            />
+              {user.portfolio && (
+                <Button
+                  startIcon={<LanguageIcon />}
+                  href={user.portfolio}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="outlined"
+                  fullWidth
+                  sx={{ 
+                    borderRadius: 2,
+                    textTransform: 'none',
+                    justifyContent: 'flex-start',
+                    px: 2
+                  }}
+                >
+                  Portfolio
+                </Button>
+              )}
+            </Box>
+          </Paper>
+        </Grid>
 
-            <TextField
-              fullWidth
-              label="Bio"
-              name="bio"
-              value={formData.bio}
-              onChange={handleChange}
-              margin="normal"
-              multiline
-              rows={4}
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setEditMode(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleSubmit}
-              variant="contained"
-              disabled={loading}
-            >
-              Save Changes
-            </Button>
-          </DialogActions>
-        </Dialog>
+        {/* Right Column - Details */}
+        <Grid item xs={12} md={8}>
+          <Grid container spacing={3}>
+            {/* Bio Section */}
+            {user.bio && (
+              <Grid item xs={12}>
+                <Paper 
+                  elevation={3} 
+                  sx={{ 
+                    p: 3, 
+                    borderRadius: 3,
+                    background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)',
+                    color: 'white'
+                  }}
+                >
+                  <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box component="span" sx={{ 
+                      width: 8, 
+                      height: 8, 
+                      borderRadius: '50%', 
+                      bgcolor: 'rgba(255,255,255,0.8)' 
+                    }} />
+                    Giới thiệu
+                  </Typography>
+                  <Typography variant="body1" sx={{ lineHeight: 1.7, opacity: 0.95 }}>
+                    {user.bio}
+                  </Typography>
+                </Paper>
+              </Grid>
+            )}
 
-        <Box mt={4}>
-          <Typography variant="h5" gutterBottom>
-            Registered Credentials
-          </Typography>
-          <List>
-            {(Array.isArray(credentials) ? credentials : []).map((credential) => (
-              <ListItem key={credential._id}>
-                <ListItemText
-                  primary={credential.name || 'Unnamed Credential'}
-                  secondary={`Created: ${new Date(credential.createdAt).toLocaleDateString()}`}
-                />
-                <ListItemSecondaryAction>
-                  <IconButton
-                    edge="end"
-                    aria-label="delete"
-                    onClick={() => handleDeleteCredential(credential._id)}
+            {/* Programming Languages */}
+            <Grid item xs={12} md={6}>
+              <Paper 
+                elevation={3} 
+                sx={{ 
+                  p: 3, 
+                  borderRadius: 3,
+                  background: 'linear-gradient(145deg, #ff9a56 0%, #ff6b35 100%)',
+                  color: 'white',
+                  height: '100%'
+                }}
+              >
+                <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box component="span" sx={{ 
+                    width: 8, 
+                    height: 8, 
+                    borderRadius: '50%', 
+                    bgcolor: 'rgba(255,255,255,0.8)' 
+                  }} />
+                  Ngôn ngữ lập trình
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {(Array.isArray(user.programmingLanguages) ? user.programmingLanguages : []).map((lang) => (
+                    <Chip 
+                      key={lang} 
+                      label={lang} 
+                      sx={{ 
+                        bgcolor: 'rgba(255,255,255,0.2)', 
+                        color: 'white',
+                        fontWeight: 'medium',
+                        '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }
+                      }} 
+                    />
+                  ))}
+                  {(!user.programmingLanguages || user.programmingLanguages.length === 0) && (
+                    <Typography variant="body2" sx={{ opacity: 0.8, fontStyle: 'italic' }}>
+                      Chưa cập nhật
+                    </Typography>
+                  )}
+                </Box>
+              </Paper>
+            </Grid>
+
+            {/* Frameworks */}
+            <Grid item xs={12} md={6}>
+              <Paper 
+                elevation={3} 
+                sx={{ 
+                  p: 3, 
+                  borderRadius: 3,
+                  background: 'linear-gradient(145deg, #56ab2f 0%, #a8e6cf 100%)',
+                  color: 'white',
+                  height: '100%'
+                }}
+              >
+                <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box component="span" sx={{ 
+                    width: 8, 
+                    height: 8, 
+                    borderRadius: '50%', 
+                    bgcolor: 'rgba(255,255,255,0.8)' 
+                  }} />
+                  Framework & Công nghệ
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {(Array.isArray(user.frameworks) ? user.frameworks : []).map((framework) => (
+                    <Chip 
+                      key={framework} 
+                      label={framework} 
+                      sx={{ 
+                        bgcolor: 'rgba(255,255,255,0.2)', 
+                        color: 'white',
+                        fontWeight: 'medium',
+                        '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }
+                      }} 
+                    />
+                  ))}
+                  {(!user.frameworks || user.frameworks.length === 0) && (
+                    <Typography variant="body2" sx={{ opacity: 0.8, fontStyle: 'italic' }}>
+                      Chưa cập nhật
+                    </Typography>
+                  )}
+                </Box>
+              </Paper>
+            </Grid>
+
+            {/* Passkeys Section */}
+            <Grid item xs={12}>
+              <Paper 
+                elevation={3} 
+                sx={{ 
+                  p: 3, 
+                  borderRadius: 3,
+                  background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)',
+                  color: 'white'
+                }}
+              >
+                <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box component="span" sx={{ 
+                    width: 8, 
+                    height: 8, 
+                    borderRadius: '50%', 
+                    bgcolor: 'rgba(255,255,255,0.8)' 
+                  }} />
+                  Passkey đã đăng ký
+                </Typography>
+                
+                {credentials.length > 0 ? (
+                  <List sx={{ pt: 1 }}>
+                    {credentials.map((credential) => (
+                      <ListItem 
+                        key={credential._id}
+                        sx={{ 
+                          bgcolor: 'rgba(255,255,255,0.1)',
+                          borderRadius: 2,
+                          mb: 1,
+                          '&:last-child': { mb: 0 }
+                        }}
+                      >
+                        <ListItemText
+                          primary={credential.name || 'Unnamed Credential'}
+                          secondary={
+                            <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)' }}>
+                              Created: {new Date(credential.createdAt).toLocaleDateString()}
+                            </Typography>
+                          }
+                          sx={{ color: 'white' }}
+                        />
+                        <ListItemSecondaryAction>
+                          <IconButton
+                            edge="end"
+                            aria-label="delete"
+                            onClick={() => handleDeleteCredential(credential._id)}
+                            sx={{ color: 'rgba(255,255,255,0.8)', '&:hover': { color: '#ff4444' } }}
+                          >
+                            <DeleteIcon />
+                          </IconButton>
+                        </ListItemSecondaryAction>
+                      </ListItem>
+                    ))}
+                  </List>
+                ) : (
+                  <Typography variant="body2" sx={{ opacity: 0.8, fontStyle: 'italic' }}>
+                    Chưa có passkey nào được đăng ký
+                  </Typography>
+                )}
+                
+                <Box sx={{ mt: 2 }}>
+                  <PasskeyRegistration onSuccess={refreshCredentials} />
+                </Box>
+              </Paper>
+            </Grid>
+
+            {/* Action Buttons */}
+            <Grid item xs={12}>
+              <Paper 
+                elevation={3} 
+                sx={{ 
+                  p: 3, 
+                  borderRadius: 3,
+                  bgcolor: '#f8f9fa',
+                  border: '1px solid rgba(0,0,0,0.08)'
+                }}
+              >
+                <Typography variant="h6" gutterBottom sx={{ color: '#2c3e50', mb: 2 }}>
+                  Tài khoản
+                </Typography>
+                
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    onClick={() => setLogoutDialogOpen(true)}
+                    sx={{ borderRadius: 2 }}
                   >
-                    <DeleteIcon />
-                  </IconButton>
-                </ListItemSecondaryAction>
-              </ListItem>
-            ))}
-          </List>
-        </Box>
+                    Đăng xuất
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    onClick={() => setLogoutAllDialogOpen(true)}
+                    sx={{ borderRadius: 2 }}
+                  >
+                    Đăng xuất tất cả thiết bị
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    startIcon={<DeleteIcon />}
+                    onClick={() => setDeleteDialogOpen(true)}
+                    sx={{ borderRadius: 2 }}
+                  >
+                    Xóa tài khoản
+                  </Button>
+                </Box>
+              </Paper>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Grid>
 
-        <Box mt={4}>
-          <Button
-            variant="outlined"
-            color="error"
-            startIcon={<DeleteIcon />}
-            onClick={() => setDeleteDialogOpen(true)}
-          >
-            Delete Account
-          </Button>
-        </Box>
+      {/* Edit Dialog */}
+      <Dialog 
+        open={editMode} 
+        onClose={() => {
+          setEditMode(false);
+          setFormData({
+            fullname: user.fullname,
+            email: user.email,
+            github: user.github,
+            portfolio: user.portfolio,
+            experienceLevel: user.experienceLevel,
+            programmingLanguages: user.programmingLanguages,
+            frameworks: user.frameworks,
+            bio: user.bio,
+          });
+        }}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: { borderRadius: 3 }
+        }}
+      >
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)', 
+          color: 'white',
+          borderRadius: '12px 12px 0 0'
+        }}>
+          Chỉnh sửa hồ sơ
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
+          <TextField
+            fullWidth
+            label="Họ và tên"
+            name="fullname"
+            value={formData.fullname}
+            onChange={handleChange}
+            margin="normal"
+            required
+          />
 
-        <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
-          <Button
-            variant="outlined"
-            color="primary"
-            onClick={() => setLogoutDialogOpen(true)}
-          >
-            Đăng xuất
-          </Button>
-          <Button
-            variant="outlined"
-            color="error"
-            onClick={() => setLogoutAllDialogOpen(true)}
-          >
-            Đăng xuất tất cả thiết bị
-          </Button>
-        </Box>
+          <TextField
+            fullWidth
+            label="GitHub Profile URL"
+            name="github"
+            value={formData.github}
+            onChange={handleChange}
+            margin="normal"
+            required
+            placeholder="https://github.com/username"
+          />
 
-        <Box mt={4}>
-          <PasskeyRegistration />
-        </Box>
-      </Paper>
+          <TextField
+            fullWidth
+            label="Portfolio URL"
+            name="portfolio"
+            value={formData.portfolio}
+            onChange={handleChange}
+            margin="normal"
+            placeholder="https://your-portfolio.com"
+          />
+
+          <FormControl fullWidth margin="normal" required>
+            <InputLabel>Cấp độ kinh nghiệm</InputLabel>
+            <Select
+              name="experienceLevel"
+              value={formData.experienceLevel}
+              onChange={handleChange}
+              label="Cấp độ kinh nghiệm"
+            >
+              {EXPERIENCE_LEVELS.map(level => (
+                <MenuItem key={level} value={level}>
+                  {level}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          <Autocomplete
+            multiple
+            options={PROGRAMMING_LANGUAGES}
+            value={formData.programmingLanguages}
+            onChange={handleArrayChange('programmingLanguages')}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Ngôn ngữ lập trình"
+                margin="normal"
+                required
+              />
+            )}
+            renderTags={(value, getTagProps) =>
+              value.map((option, index) => (
+                <Chip label={option} {...getTagProps({ index })} />
+              ))
+            }
+          />
+
+          <Autocomplete
+            multiple
+            options={FRAMEWORKS}
+            value={formData.frameworks}
+            onChange={handleArrayChange('frameworks')}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Framework & Công nghệ"
+                margin="normal"
+              />
+            )}
+            renderTags={(value, getTagProps) =>
+              value.map((option, index) => (
+                <Chip label={option} {...getTagProps({ index })} />
+              ))
+            }
+          />
+
+          <TextField
+            fullWidth
+            label="Giới thiệu"
+            name="bio"
+            value={formData.bio}
+            onChange={handleChange}
+            margin="normal"
+            multiline
+            rows={4}
+          />
+        </DialogContent>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setEditMode(false)} sx={{ borderRadius: 2 }}>
+            Hủy
+          </Button>
+          <Button 
+            onClick={handleSubmit}
+            variant="contained"
+            disabled={loading}
+            sx={{ 
+              borderRadius: 2,
+              background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)'
+            }}
+          >
+            {loading ? <CircularProgress size={20} color="inherit" /> : 'Lưu thay đổi'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog
         open={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
+        PaperProps={{
+          sx: { borderRadius: 3 }
+        }}
       >
-        <DialogTitle>Delete Account</DialogTitle>
-        <DialogContent>
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(145deg, #dc3545 0%, #c82333 100%)', 
+          color: 'white',
+          borderRadius: '12px 12px 0 0'
+        }}>
+          Xóa tài khoản
+        </DialogTitle>
+        <DialogContent sx={{ pt: 3 }}>
           <Typography>
-            Are you sure you want to delete your account? This action cannot be undone.
+            Bạn có chắc chắn muốn xóa tài khoản? Hành động này không thể hoàn tác.
           </Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleDeleteAccount} color="error">
-            Delete
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setDeleteDialogOpen(false)} sx={{ borderRadius: 2 }}>
+            Hủy
+          </Button>
+          <Button 
+            onClick={handleDeleteAccount} 
+            color="error" 
+            variant="contained"
+            sx={{ borderRadius: 2 }}
+          >
+            Xóa tài khoản
           </Button>
         </DialogActions>
       </Dialog>

@@ -51,17 +51,19 @@ const Navbar = () => {
   };
 
   return (
-    <AppBar 
-      position="fixed" 
-      sx={{
-        background: 'transparent',
-        boxShadow: 'none',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-        backdropFilter: 'blur(10px)',
-      }}
-    >
-      <Container maxWidth={false} disableGutters sx={{ px: 2 }}>
-        <Toolbar sx={{ justifyContent: 'space-between', minHeight: '64px', px: 0 }}>
+    <>
+      <AppBar 
+        position="fixed" 
+        sx={{
+          background: 'transparent',
+          boxShadow: 'none',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+          backdropFilter: 'blur(10px)',
+          zIndex: 1100,
+        }}
+      >
+        <Container maxWidth={false} disableGutters sx={{ px: 2 }}>
+          <Toolbar sx={{ justifyContent: 'space-between', minHeight: '64px', px: 0 }}>
           <Typography 
             variant="h6" 
             component={RouterLink} 
@@ -179,6 +181,9 @@ const Navbar = () => {
         </Toolbar>
       </Container>
     </AppBar>
+    {/* Spacer to prevent content from being hidden behind fixed navbar */}
+    <Toolbar />
+    </>
   );
 };
 

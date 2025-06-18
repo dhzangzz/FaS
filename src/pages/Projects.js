@@ -301,7 +301,7 @@ const Projects = () => {
               }}
               variant="outlined"
             >
-              View Profile
+              Hồ sơ cá nhân
             </Button>
             {user?.github && (
               <Button

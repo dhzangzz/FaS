@@ -50,6 +50,11 @@ router.post('/register/options',
         transports: auth.transports || [],
       }));
 
+      const { authenticatorType = 'platform' } = req.body;
+      const attachment = ['platform', 'cross-platform'].includes(authenticatorType)
+        ? authenticatorType
+        : 'platform';
+
       const options = await generateRegistrationOptions({
         rpName: webauthnConfig.rpName,
         rpID: webauthnConfig.rpID,
@@ -57,7 +62,11 @@ router.post('/register/options',
         userName: user.email,
         userDisplayName: user.fullname || user.email,
         excludeCredentials,
-        authenticatorSelection: webauthnConfig.authenticatorSelection,
+        authenticatorSelection: {
+          authenticatorAttachment: attachment,
+          residentKey: 'preferred',
+          userVerification: 'required',
+        },
         supportedAlgorithmIDs: webauthnConfig.supportedAlgorithmIDs,
         timeout: webauthnConfig.timeout,
       });
@@ -78,7 +87,7 @@ router.post('/register/verify',
   authenticateToken, 
   webauthnRegistrationLimiter,
   async (req, res) => {
-    const { attestationResponse } = req.body;
+    const { attestationResponse, expectedChallenge } = req.body;
 
     try {
       const user = await User.findById(req.user.userId);
@@ -86,8 +95,8 @@ router.post('/register/verify',
         return res.status(400).json({ error: 'User not found' });
       }
 
-      const expectedChallenge = req.session.challenge;
-      if (!expectedChallenge) {
+      const challengeToCheck = expectedChallenge || req.session?.challenge;
+      if (!challengeToCheck) {
         return res.status(400).json({ 
           error: 'Challenge not found',
           code: 'INVALID_CHALLENGE'
@@ -96,7 +105,7 @@ router.post('/register/verify',
 
       const verification = await verifyRegistrationResponse({
         response: attestationResponse,
-        expectedChallenge: `${expectedChallenge}`,
+        expectedChallenge: `${challengeToCheck}`,
         expectedOrigin: webauthnConfig.origin,
         expectedRPID: webauthnConfig.rpID,
         requireUserVerification: true,
@@ -127,7 +136,7 @@ router.post('/register/verify',
       });
 
       await newAuthenticator.save();
-      delete req.session.challenge;
+      if (req.session) delete req.session.challenge;
 
       res.json({ success: true });
     } catch (error) {
