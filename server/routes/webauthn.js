@@ -96,11 +96,25 @@ router.post('/register/options',
 
       // Lấy danh sách authenticator đã đăng ký
       const authenticators = await Authenticator.find({ userId: user._id });
-      const excludeCredentials = authenticators.map(auth => ({
-        id: Buffer.isBuffer(auth.credentialID) ? auth.credentialID : Buffer.from(auth.credentialID, 'base64'),
-        type: 'public-key',
-        transports: auth.transports || [],
-      }));
+      const excludeCredentials = authenticators.map(auth => {
+        // Convert credential ID to base64url string as expected by @simplewebauthn/server
+        let credentialIDString;
+        if (Buffer.isBuffer(auth.credentialID)) {
+          credentialIDString = isoBase64URL.fromBuffer(auth.credentialID);
+        } else if (typeof auth.credentialID === 'string') {
+          credentialIDString = auth.credentialID;
+        } else {
+          // Convert from base64 string to Buffer then to base64url
+          const buffer = Buffer.from(auth.credentialID, 'base64');
+          credentialIDString = isoBase64URL.fromBuffer(buffer);
+        }
+        
+        return {
+          id: credentialIDString,
+          type: 'public-key',
+          transports: auth.transports || [],
+        };
+      });
 
       const { authenticatorType = 'platform' } = req.body;
       const attachment = ['platform', 'cross-platform'].includes(authenticatorType)
@@ -431,7 +445,7 @@ router.post('/login/verify',
       }
 
       // Ensure counter is a valid number
-      const counter = typeof authenticator.counter === 'number' ? authenticator.counter : 0;
+      let counter = typeof authenticator.counter === 'number' ? authenticator.counter : 0;
       if (counter !== authenticator.counter) {
         console.warn('Counter was not a number, using 0 as fallback. Original value:', authenticator.counter);
         // Update the authenticator record to fix the counter
@@ -515,6 +529,21 @@ router.post('/login/verify',
               flags: flags.toString(2),
               signCount: signCount
             });
+            
+            // Check for counter mismatch
+            if (signCount > counter) {
+              console.warn(`Counter mismatch detected! Database counter: ${counter}, Authenticator signCount: ${signCount}`);
+              console.log('Updating database counter to match authenticator signCount...');
+              
+              // Update database counter to be slightly less than signCount
+              const newCounter = Math.max(0, signCount - 1);
+              authenticator.counter = newCounter;
+              await authenticator.save();
+              console.log(`Updated database counter from ${counter} to ${newCounter}`);
+              
+              // Use the updated counter for verification
+              counter = newCounter;
+            }
           }
         } catch (parseError) {
           console.warn('Could not parse authenticator data:', parseError.message);
