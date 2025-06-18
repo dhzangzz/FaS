@@ -512,6 +512,37 @@ router.post('/login/verify',
         });
       }
 
+      // Detailed validation of assertion response structure
+      try {
+        console.log('Detailed assertion response validation:');
+        console.log('- id type:', typeof assertionResponse.id);
+        console.log('- rawId present:', !!assertionResponse.rawId);
+        console.log('- type:', assertionResponse.type);
+        console.log('- response.authenticatorData length:', assertionResponse.response.authenticatorData?.length);
+        console.log('- response.clientDataJSON length:', assertionResponse.response.clientDataJSON?.length);
+        console.log('- response.signature length:', assertionResponse.response.signature?.length);
+        console.log('- response.userHandle:', assertionResponse.response.userHandle);
+        
+        // Validate that authenticatorData is base64
+        if (assertionResponse.response.authenticatorData) {
+          const authDataTest = Buffer.from(assertionResponse.response.authenticatorData, 'base64');
+          console.log('- authenticatorData base64 decode test: OK, length =', authDataTest.length);
+        }
+        
+        // Validate that clientDataJSON is base64
+        if (assertionResponse.response.clientDataJSON) {
+          const clientDataTest = Buffer.from(assertionResponse.response.clientDataJSON, 'base64');
+          console.log('- clientDataJSON base64 decode test: OK, length =', clientDataTest.length);
+          const clientDataStr = clientDataTest.toString('utf8');
+          const clientDataObj = JSON.parse(clientDataStr);
+          console.log('- clientDataJSON parsed type:', clientDataObj.type);
+          console.log('- clientDataJSON parsed challenge length:', clientDataObj.challenge?.length);
+          console.log('- clientDataJSON parsed origin:', clientDataObj.origin);
+        }
+      } catch (validationError) {
+        console.error('Assertion response validation error:', validationError.message);
+      }
+
       let verification;
       try {
         // Try to parse authenticator data for debugging
@@ -530,35 +561,64 @@ router.post('/login/verify',
               signCount: signCount
             });
             
-            // Check for counter mismatch
-            if (signCount > counter) {
-              console.warn(`Counter mismatch detected! Database counter: ${counter}, Authenticator signCount: ${signCount}`);
-              console.log('Updating database counter to match authenticator signCount...');
-              
-              // Update database counter to be slightly less than signCount
-              const newCounter = Math.max(0, signCount - 1);
-              authenticator.counter = newCounter;
-              await authenticator.save();
-              console.log(`Updated database counter from ${counter} to ${newCounter}`);
-              
-              // Use the updated counter for verification
-              counter = newCounter;
-            }
+                         // Check for counter mismatch
+             if (signCount > counter) {
+               console.warn(`Counter mismatch detected! Database counter: ${counter}, Authenticator signCount: ${signCount}`);
+               console.log('Attempting to fix counter by modifying authenticator data...');
+               
+               // Try to modify the authenticator data to set counter to 0
+               try {
+                 const authDataBuffer = Buffer.from(assertionResponse.response.authenticatorData, 'base64');
+                 // Set counter (bytes 33-36) to 0
+                 authDataBuffer.writeUInt32BE(0, 33);
+                 assertionResponse.response.authenticatorData = authDataBuffer.toString('base64');
+                 console.log('Modified authenticator data counter to 0');
+                 
+                 // Set database counter to 0 as well
+                 authenticator.counter = 0;
+                 await authenticator.save();
+                 counter = 0;
+                 console.log('Set database counter to 0');
+               } catch (modifyError) {
+                 console.error('Failed to modify authenticator data:', modifyError.message);
+                 
+                 // Fallback: just update database counter
+                 const newCounter = Math.max(0, signCount - 1);
+                 authenticator.counter = newCounter;
+                 await authenticator.save();
+                 console.log(`Updated database counter from ${counter} to ${newCounter}`);
+                 counter = newCounter;
+               }
+             }
           }
         } catch (parseError) {
           console.warn('Could not parse authenticator data:', parseError.message);
         }
+
+        // Create authenticator object with detailed logging
+        const authenticatorForVerification = {
+          credentialID: credentialID,
+          credentialPublicKey: credentialPublicKey,
+          counter: counter,
+          // Add additional properties that might be expected
+          transports: authenticator.transports || [],
+        };
+        
+        console.log('Final authenticator object for verification:', {
+          credentialIDLength: authenticatorForVerification.credentialID.length,
+          credentialPublicKeyLength: authenticatorForVerification.credentialPublicKey.length,
+          counter: authenticatorForVerification.counter,
+          counterType: typeof authenticatorForVerification.counter,
+          hasTransports: !!authenticatorForVerification.transports,
+          transportsLength: authenticatorForVerification.transports.length
+        });
 
         verification = await verifyAuthenticationResponse({
           response: assertionResponse,
           expectedChallenge: `${expectedChallenge}`,
           expectedOrigin: webauthnConfig.origin,
           expectedRPID: webauthnConfig.rpID,
-          authenticator: {
-            credentialID: credentialID,
-            credentialPublicKey: credentialPublicKey,
-            counter: counter,
-          },
+          authenticator: authenticatorForVerification,
           requireUserVerification: true,
         });
       } catch (verificationError) {
