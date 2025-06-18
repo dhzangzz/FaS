@@ -12,6 +12,7 @@ const PasskeyRegistration = () => {
   // Tạo axios instance
   const api = axios.create({
     baseURL: '/api',
+    withCredentials: true,
     headers: {
       'Content-Type': 'application/json'
     }
@@ -47,7 +48,8 @@ const PasskeyRegistration = () => {
 
     } catch (error) {
       console.error('Passkey registration error:', error);
-      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký passkey');
+      const msg = error.response?.data?.error || error.response?.data?.message;
+      setError(msg || 'Có lỗi xảy ra khi đăng ký passkey');
     } finally {
       setLoading(false);
     }

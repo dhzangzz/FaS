@@ -37,7 +37,7 @@ router.post('/register/options',
   webauthnRegistrationLimiter,
   async (req, res) => {
     try {
-      const user = await User.findById(req.user.id);
+      const user = await User.findById(req.user.userId);
       if (!user) {
         return res.status(400).json({ error: 'User not found' });
       }
@@ -81,7 +81,7 @@ router.post('/register/verify',
     const { attestationResponse } = req.body;
 
     try {
-      const user = await User.findById(req.user.id);
+      const user = await User.findById(req.user.userId);
       if (!user) {
         return res.status(400).json({ error: 'User not found' });
       }

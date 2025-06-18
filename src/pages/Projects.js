@@ -76,13 +76,15 @@ const Projects = () => {
     try {
       setLoading(true);
       const params = {
-        q: search || undefined,
         status,
         page,
         limit,
         sortBy,
         sortOrder,
       };
+      if (search) {
+        params.q = search;
+      }
       const queryString = new URLSearchParams(params).toString();
       const { data } = await api.get(`/projects?${queryString}`);
       // Backend may return { data:[...], total, ... } or raw array
