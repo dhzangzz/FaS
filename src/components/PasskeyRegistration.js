@@ -91,8 +91,15 @@ const PasskeyRegistration = ({ onSuccess }) => {
 
       if (data.success) {
         setSuccess('Đăng ký Passkey thành công! Bây giờ bạn có thể sử dụng nó để đăng nhập.');
+        console.log('🎉 Passkey registration successful!');
+        console.log('🔄 Calling onSuccess callback...');
+        
         if (typeof onSuccess === 'function') {
+          console.log('✅ onSuccess is a function, calling it...');
           onSuccess();
+          console.log('✅ onSuccess callback completed');
+        } else {
+          console.warn('⚠️ onSuccess is not a function:', typeof onSuccess);
         }
       } else {
         throw new Error(data.error || 'Registration failed');

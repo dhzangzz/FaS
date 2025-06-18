@@ -102,10 +102,25 @@ function Profile() {
 
   const refreshCredentials = async () => {
     try {
+      console.log('🔄 Refreshing credentials...');
       const creds = await userService.getCredentials();
+      console.log('✅ Credentials API response:', creds);
+      console.log('✅ Credentials type:', typeof creds);
+      console.log('✅ Credentials is array:', Array.isArray(creds));
+      console.log('✅ Credentials length:', creds?.length);
+      
       setCredentials(creds);
+      console.log('✅ Credentials state updated');
+      
+      // Show success notification
+      setSuccess('Danh sách passkey đã được cập nhật');
+      setTimeout(() => setSuccess(''), 3000);
+      
     } catch (e) {
-      console.error('Error fetching credentials:', e);
+      console.error('❌ Error fetching credentials:', e);
+      console.error('❌ Error response:', e.response?.data);
+      console.error('❌ Error status:', e.response?.status);
+      setError('Không thể tải danh sách passkey: ' + (e.response?.data?.message || e.message));
     }
   };
 
@@ -517,7 +532,18 @@ function Profile() {
                     bgcolor: 'rgba(255,255,255,0.8)' 
                   }} />
                   Passkey đã đăng ký
+                  {/* Debug info */}
+                  <Typography variant="caption" sx={{ ml: 1, opacity: 0.7 }}>
+                    ({Array.isArray(credentials) ? credentials.length : 'not array'} items)
+                  </Typography>
                 </Typography>
+                
+                {/* Debug logging */}
+                {console.log('🔍 Render credentials:', { 
+                  credentials, 
+                  isArray: Array.isArray(credentials), 
+                  length: credentials?.length 
+                })}
                 
                 {(Array.isArray(credentials) && credentials.length > 0) ? (
                   <List sx={{ pt: 1 }}>

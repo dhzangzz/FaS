@@ -110,10 +110,22 @@ router.delete('/profile', authenticateToken, async (req, res) => {
 // Get user's credentials
 router.get('/credentials', authenticateToken, async (req, res) => {
   try {
+    console.log('🔍 Fetching credentials for user:', req.user.userId);
     const credentials = await Authenticator.find({ userId: req.user.userId });
-    res.json(credentials);
+    console.log('✅ Found credentials:', credentials.length);
+    console.log('✅ Credentials data:', JSON.stringify(credentials, null, 2));
+    
+    // Add human-readable names for credentials
+    const formattedCredentials = credentials.map(cred => ({
+      ...cred.toObject(),
+      name: `Passkey ${new Date(cred.createdAt).toLocaleDateString()}`,
+      deviceType: cred.credentialDeviceType || 'unknown'
+    }));
+    
+    console.log('✅ Formatted credentials:', formattedCredentials.length);
+    res.json(formattedCredentials);
   } catch (error) {
-    console.error('Error fetching user credentials:', error);
+    console.error('❌ Error fetching user credentials:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
