@@ -156,12 +156,14 @@ router.post('/register/verify',
       console.log('Registration Info:', JSON.stringify(registrationInfo, null, 2));
 
       const {
-        credentialPublicKey,
-        credentialID,
-        counter,
+        credential,
         credentialDeviceType,
         credentialBackedUp,
       } = registrationInfo;
+      
+      const credentialPublicKey = credential.publicKey;
+      const credentialID = credential.id;
+      const counter = credential.counter;
 
       // Validation để đảm bảo có đủ data
       if (!credentialID) {
