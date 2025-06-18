@@ -102,35 +102,17 @@ function Profile() {
 
   const refreshCredentials = async () => {
     try {
-      console.log('🔄 Refreshing credentials...');
       const creds = await userService.getCredentials();
-      console.log('✅ Credentials API response:', creds);
-      console.log('✅ Credentials type:', typeof creds);
-      console.log('✅ Credentials is array:', Array.isArray(creds));
-      console.log('✅ Credentials length:', creds?.length);
       
-      // Force ensure it's an array
+      // Ensure it's an array
       const credentialsArray = Array.isArray(creds) ? creds : [];
       
-      // Force state update with new array reference
-      setCredentials([...credentialsArray]);
-      console.log('✅ Credentials state force updated with:', credentialsArray.length, 'items');
-      
-      // Show success notification
-      if (credentialsArray.length > 0) {
-        setSuccess(`Tìm thấy ${credentialsArray.length} passkey(s)`);
-      } else {
-        setSuccess('Danh sách passkey đã được cập nhật (trống)');
-      }
-      setTimeout(() => setSuccess(''), 5000);
+      // Update state
+      setCredentials(credentialsArray);
       
     } catch (e) {
-      console.error('❌ Error fetching credentials:', e);
-      console.error('❌ Error response:', e.response?.data);
-      console.error('❌ Error status:', e.response?.status);
-      setError('Không thể tải danh sách passkey: ' + (e.response?.data?.message || e.message));
-      
-      // Set empty array on error
+      console.error('Error fetching credentials:', e);
+      setError('Không thể tải danh sách passkey');
       setCredentials([]);
     }
   };
@@ -535,39 +517,15 @@ function Profile() {
                   border: '1px solid rgba(0,0,0,0.12)'
                 }}
               >
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                  <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Box component="span" sx={{ 
-                      width: 8, 
-                      height: 8, 
-                      borderRadius: '50%', 
-                      bgcolor: 'rgba(255,255,255,0.8)' 
-                    }} />
-                    Passkey đã đăng ký
-                    {/* Debug info */}
-                    <Typography variant="caption" sx={{ ml: 1, opacity: 0.7 }}>
-                      ({Array.isArray(credentials) ? credentials.length : 'not array'} items)
-                    </Typography>
-                  </Typography>
-                  
-                  <Button
-                    size="small"
-                    onClick={refreshCredentials}
-                    sx={{ 
-                      color: 'rgba(255,255,255,0.8)',
-                      '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' }
-                    }}
-                  >
-                    🔄 Refresh
-                  </Button>
-                </Box>
-                
-                {/* Debug logging */}
-                {console.log('🔍 Render credentials:', { 
-                  credentials, 
-                  isArray: Array.isArray(credentials), 
-                  length: credentials?.length 
-                })}
+                <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box component="span" sx={{ 
+                    width: 8, 
+                    height: 8, 
+                    borderRadius: '50%', 
+                    bgcolor: 'rgba(255,255,255,0.8)' 
+                  }} />
+                  Passkey đã đăng ký
+                </Typography>
                 
                 {(Array.isArray(credentials) && credentials.length > 0) ? (
                   <List sx={{ pt: 1 }}>

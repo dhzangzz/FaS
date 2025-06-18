@@ -90,17 +90,20 @@ const PasskeyRegistration = ({ onSuccess }) => {
       console.log('Verification response:', data);
 
       if (data.success) {
-        setSuccess('Đăng ký Passkey thành công! Bây giờ bạn có thể sử dụng nó để đăng nhập.');
-        console.log('🎉 Passkey registration successful!');
-        console.log('🔄 Calling onSuccess callback...');
+        setSuccess('Đăng ký Passkey thành công! Danh sách passkey sẽ được cập nhật...');
         
+        // Immediate callback
         if (typeof onSuccess === 'function') {
-          console.log('✅ onSuccess is a function, calling it...');
           onSuccess();
-          console.log('✅ onSuccess callback completed');
-        } else {
-          console.warn('⚠️ onSuccess is not a function:', typeof onSuccess);
         }
+        
+        // Force refresh after short delay
+        setTimeout(() => {
+          if (typeof onSuccess === 'function') {
+            onSuccess();
+          }
+        }, 1000);
+        
       } else {
         throw new Error(data.error || 'Registration failed');
       }

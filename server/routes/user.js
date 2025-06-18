@@ -110,22 +110,25 @@ router.delete('/profile', authenticateToken, async (req, res) => {
 // Get user's credentials
 router.get('/credentials', authenticateToken, async (req, res) => {
   try {
-    console.log('🔍 Fetching credentials for user:', req.user.userId);
     const credentials = await Authenticator.find({ userId: req.user.userId });
-    console.log('✅ Found credentials:', credentials.length);
-    console.log('✅ Credentials data:', JSON.stringify(credentials, null, 2));
     
-    // Add human-readable names for credentials
-    const formattedCredentials = credentials.map(cred => ({
-      ...cred.toObject(),
-      name: `Passkey ${new Date(cred.createdAt).toLocaleDateString()}`,
-      deviceType: cred.credentialDeviceType || 'unknown'
+    // Always return array with proper format
+    const result = credentials.map((cred, index) => ({
+      _id: cred._id,
+      name: `Windows Hello - ${new Date(cred.createdAt).toLocaleDateString()}`,
+      deviceType: cred.credentialDeviceType || 'platform',
+      createdAt: cred.createdAt,
+      lastUsed: cred.updatedAt || cred.createdAt,
+      // Additional UI info
+      isActive: true,
+      isCurrent: index === 0
     }));
     
-    console.log('✅ Formatted credentials:', formattedCredentials.length);
-    res.json(formattedCredentials);
+    // Always return array (even if empty)
+    res.json(result);
+    
   } catch (error) {
-    console.error('❌ Error fetching user credentials:', error);
+    console.error('Error fetching user credentials:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

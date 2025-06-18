@@ -64,31 +64,8 @@ const userService = {
         },
       });
       
-      console.log('📡 Raw API response:', response);
-      console.log('📡 Response data:', response.data);
-      console.log('📡 Response data type:', typeof response.data);
-      console.log('📡 Response data is array:', Array.isArray(response.data));
-      
       // Ensure we always return an array
-      const credentials = response.data;
-      if (Array.isArray(credentials)) {
-        console.log('✅ Credentials is already array:', credentials.length);
-        return credentials;
-      } else if (credentials && typeof credentials === 'object') {
-        console.log('🔄 Converting object to array');
-        // If it's an object with array property
-        if (Array.isArray(credentials.data)) {
-          return credentials.data;
-        } else if (Array.isArray(credentials.credentials)) {
-          return credentials.credentials;
-        } else {
-          console.warn('⚠️ Unexpected response format, returning as single item array');
-          return [credentials];
-        }
-      } else {
-        console.warn('⚠️ Invalid response, returning empty array');
-        return [];
-      }
+      return Array.isArray(response.data) ? response.data : [];
     } catch (error) {
       console.error('❌ API error:', error);
       throw error.response?.data || { message: 'Error fetching credentials' };
