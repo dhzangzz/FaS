@@ -265,8 +265,8 @@ function Profile() {
             sx={{ 
               p: 3, 
               borderRadius: 3,
-              background: 'linear-gradient(145deg, #ffffff 0%, #f8f9fa 100%)',
-              border: '1px solid rgba(0,0,0,0.08)',
+              background: '#ffffff',
+              border: '1px solid rgba(0,0,0,0.12)',
               position: 'sticky',
               top: 20
             }}
@@ -281,7 +281,7 @@ function Profile() {
                   mb: 2,
                   border: '4px solid #fff',
                   boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                  bgcolor: user.avatar ? 'transparent' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  bgcolor: user.avatar ? 'transparent' : '#000000',
                   color: '#ffffff',
                   fontSize: '2.5rem',
                   fontWeight: 'bold'
@@ -298,9 +298,9 @@ function Profile() {
                   onClick={() => setEditMode(true)} 
                   size="small"
                   sx={{ 
-                    bgcolor: 'rgba(74, 144, 226, 0.1)',
-                    color: '#4a90e2',
-                    '&:hover': { bgcolor: '#4a90e2', color: 'white' }
+                    bgcolor: 'rgba(0, 0, 0, 0.05)',
+                    color: '#000000',
+                    '&:hover': { bgcolor: '#000000', color: 'white' }
                   }}
                 >
                   <EditIcon fontSize="small" />
@@ -315,10 +315,11 @@ function Profile() {
                 <Chip 
                   label={user.experienceLevel} 
                   sx={{ 
-                    bgcolor: '#e3f2fd', 
-                    color: '#1976d2',
+                    bgcolor: '#f5f5f5', 
+                    color: '#000000',
                     fontWeight: 'medium',
-                    mb: 2
+                    mb: 2,
+                    border: '1px solid rgba(0,0,0,0.12)'
                   }} 
                 />
               )}
@@ -379,8 +380,9 @@ function Profile() {
                   sx={{ 
                     p: 3, 
                     borderRadius: 3,
-                    background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)',
-                    color: 'white'
+                    background: '#000000',
+                    color: 'white',
+                    border: '1px solid rgba(0,0,0,0.12)'
                   }}
                 >
                   <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -406,9 +408,10 @@ function Profile() {
                 sx={{ 
                   p: 3, 
                   borderRadius: 3,
-                  background: 'linear-gradient(145deg, #ff9a56 0%, #ff6b35 100%)',
-                  color: 'white',
-                  height: '100%'
+                  background: '#ffffff',
+                  color: '#000000',
+                  height: '100%',
+                  border: '1px solid rgba(0,0,0,0.12)'
                 }}
               >
                 <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -416,7 +419,7 @@ function Profile() {
                     width: 8, 
                     height: 8, 
                     borderRadius: '50%', 
-                    bgcolor: 'rgba(255,255,255,0.8)' 
+                    bgcolor: '#000000' 
                   }} />
                   Ngôn ngữ lập trình
                 </Typography>
@@ -426,15 +429,16 @@ function Profile() {
                       key={lang} 
                       label={lang} 
                       sx={{ 
-                        bgcolor: 'rgba(255,255,255,0.2)', 
-                        color: 'white',
+                        bgcolor: '#f5f5f5', 
+                        color: '#000000',
                         fontWeight: 'medium',
-                        '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }
+                        border: '1px solid rgba(0,0,0,0.12)',
+                        '&:hover': { bgcolor: '#e0e0e0' }
                       }} 
                     />
                   ))}
                   {(!user.programmingLanguages || user.programmingLanguages.length === 0) && (
-                    <Typography variant="body2" sx={{ opacity: 0.8, fontStyle: 'italic' }}>
+                    <Typography variant="body2" sx={{ opacity: 0.6, fontStyle: 'italic' }}>
                       Chưa cập nhật
                     </Typography>
                   )}
@@ -449,9 +453,10 @@ function Profile() {
                 sx={{ 
                   p: 3, 
                   borderRadius: 3,
-                  background: 'linear-gradient(145deg, #56ab2f 0%, #a8e6cf 100%)',
-                  color: 'white',
-                  height: '100%'
+                  background: '#ffffff',
+                  color: '#000000',
+                  height: '100%',
+                  border: '1px solid rgba(0,0,0,0.12)'
                 }}
               >
                 <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -459,7 +464,7 @@ function Profile() {
                     width: 8, 
                     height: 8, 
                     borderRadius: '50%', 
-                    bgcolor: 'rgba(255,255,255,0.8)' 
+                    bgcolor: '#000000' 
                   }} />
                   Framework & Công nghệ
                 </Typography>
@@ -469,15 +474,16 @@ function Profile() {
                       key={framework} 
                       label={framework} 
                       sx={{ 
-                        bgcolor: 'rgba(255,255,255,0.2)', 
-                        color: 'white',
+                        bgcolor: '#f5f5f5', 
+                        color: '#000000',
                         fontWeight: 'medium',
-                        '&:hover': { bgcolor: 'rgba(255,255,255,0.3)' }
+                        border: '1px solid rgba(0,0,0,0.12)',
+                        '&:hover': { bgcolor: '#e0e0e0' }
                       }} 
                     />
                   ))}
                   {(!user.frameworks || user.frameworks.length === 0) && (
-                    <Typography variant="body2" sx={{ opacity: 0.8, fontStyle: 'italic' }}>
+                    <Typography variant="body2" sx={{ opacity: 0.6, fontStyle: 'italic' }}>
                       Chưa cập nhật
                     </Typography>
                   )}
@@ -492,8 +498,9 @@ function Profile() {
                 sx={{ 
                   p: 3, 
                   borderRadius: 3,
-                  background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)',
-                  color: 'white'
+                  background: '#000000',
+                  color: 'white',
+                  border: '1px solid rgba(0,0,0,0.12)'
                 }}
               >
                 <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -570,26 +577,38 @@ function Profile() {
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
                   <Button
                     variant="outlined"
-                    color="primary"
                     onClick={() => setLogoutDialogOpen(true)}
-                    sx={{ borderRadius: 2 }}
+                    sx={{ 
+                      borderRadius: 2,
+                      borderColor: '#000000',
+                      color: '#000000',
+                      '&:hover': { borderColor: '#333333', color: '#333333' }
+                    }}
                   >
                     Đăng xuất
                   </Button>
                   <Button
                     variant="outlined"
-                    color="warning"
                     onClick={() => setLogoutAllDialogOpen(true)}
-                    sx={{ borderRadius: 2 }}
+                    sx={{ 
+                      borderRadius: 2,
+                      borderColor: '#000000',
+                      color: '#000000',
+                      '&:hover': { borderColor: '#333333', color: '#333333' }
+                    }}
                   >
                     Đăng xuất tất cả thiết bị
                   </Button>
                   <Button
                     variant="outlined"
-                    color="error"
                     startIcon={<DeleteIcon />}
                     onClick={() => setDeleteDialogOpen(true)}
-                    sx={{ borderRadius: 2 }}
+                    sx={{ 
+                      borderRadius: 2,
+                      borderColor: '#000000',
+                      color: '#000000',
+                      '&:hover': { borderColor: '#333333', color: '#333333' }
+                    }}
                   >
                     Xóa tài khoản
                   </Button>
@@ -623,7 +642,7 @@ function Profile() {
         }}
       >
         <DialogTitle sx={{ 
-          background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)', 
+          background: '#000000', 
           color: 'white',
           borderRadius: '12px 12px 0 0'
         }}>
@@ -737,7 +756,8 @@ function Profile() {
             disabled={loading}
             sx={{ 
               borderRadius: 2,
-              background: 'linear-gradient(145deg, #667eea 0%, #764ba2 100%)'
+              background: '#000000',
+              '&:hover': { background: '#333333' }
             }}
           >
             {loading ? <CircularProgress size={20} color="inherit" /> : 'Lưu thay đổi'}
@@ -753,7 +773,7 @@ function Profile() {
         }}
       >
         <DialogTitle sx={{ 
-          background: 'linear-gradient(145deg, #dc3545 0%, #c82333 100%)', 
+          background: '#000000', 
           color: 'white',
           borderRadius: '12px 12px 0 0'
         }}>
@@ -770,9 +790,13 @@ function Profile() {
           </Button>
           <Button 
             onClick={handleDeleteAccount} 
-            color="error" 
             variant="contained"
-            sx={{ borderRadius: 2 }}
+            sx={{ 
+              borderRadius: 2,
+              background: '#000000',
+              color: 'white',
+              '&:hover': { background: '#333333' }
+            }}
           >
             Xóa tài khoản
           </Button>
@@ -793,7 +817,15 @@ function Profile() {
           <Button onClick={() => setLogoutDialogOpen(false)}>
             Hủy
           </Button>
-          <Button onClick={handleLogout} color="primary">
+          <Button 
+            onClick={handleLogout} 
+            variant="contained"
+            sx={{ 
+              background: '#000000',
+              color: 'white',
+              '&:hover': { background: '#333333' }
+            }}
+          >
             Đăng xuất
           </Button>
         </DialogActions>
@@ -813,7 +845,15 @@ function Profile() {
           <Button onClick={() => setLogoutAllDialogOpen(false)}>
             Hủy
           </Button>
-          <Button onClick={handleLogoutAll} color="error">
+          <Button 
+            onClick={handleLogoutAll} 
+            variant="contained"
+            sx={{ 
+              background: '#000000',
+              color: 'white',
+              '&:hover': { background: '#333333' }
+            }}
+          >
             Đăng xuất tất cả
           </Button>
         </DialogActions>

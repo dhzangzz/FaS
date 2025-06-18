@@ -10,13 +10,14 @@ const {
 } = require('../middleware/rateLimiter');
 const Authenticator = require('../models/Authenticator');
 const { 
-  webauthnConfig, 
   generateRegistrationOptions,
   verifyRegistrationResponse,
   generateAuthenticationOptions,
-  verifyAuthenticationResponse,
-  base64url
-} = require('../config/webauthn');
+  verifyAuthenticationResponse
+} = require('@simplewebauthn/server');
+const { isoBase64URL } = require('@simplewebauthn/server/helpers');
+
+const { webauthnConfig } = require('../config/webauthn');
 
 // Logging middleware
 const logRequest = (req, res, next) => {
@@ -77,7 +78,16 @@ router.post('/register/options',
       res.json(options);
     } catch (error) {
       console.error('Registration options error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error('Error stack:', error.stack);
+      console.error('Error details:', {
+        message: error.message,
+        name: error.name,
+        code: error.code
+      });
+      res.status(500).json({ 
+        error: 'Internal server error',
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
     }
   }
 );
@@ -141,7 +151,16 @@ router.post('/register/verify',
       res.json({ success: true });
     } catch (error) {
       console.error('Registration verification error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error('Error stack:', error.stack);
+      console.error('Error details:', {
+        message: error.message,
+        name: error.name,
+        code: error.code
+      });
+      res.status(500).json({ 
+        error: 'Internal server error',
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
     }
   }
 );
@@ -186,7 +205,7 @@ router.post('/login/verify',
 
       const authenticator = await Authenticator.findOne({
         credentialID: Buffer.from(
-          base64url.toBuffer(assertionResponse.id)
+          isoBase64URL.toBuffer(assertionResponse.id)
         ),
       });
 
