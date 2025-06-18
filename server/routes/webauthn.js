@@ -55,7 +55,7 @@ router.post('/register/options',
       // Lấy danh sách authenticator đã đăng ký
       const authenticators = await Authenticator.find({ userId: user._id });
       const excludeCredentials = authenticators.map(auth => ({
-        id: auth.credentialID,
+        id: Buffer.isBuffer(auth.credentialID) ? auth.credentialID : Buffer.from(auth.credentialID, 'base64'),
         type: 'public-key',
         transports: auth.transports || [],
       }));

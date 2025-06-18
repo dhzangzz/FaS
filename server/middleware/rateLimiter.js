@@ -8,7 +8,10 @@ const authLimiter = rateLimit({
     error: 'Quá nhiều yêu cầu, vui lòng thử lại sau 15 phút'
   },
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  validate: {
+    xForwardedForHeader: false // Skip validation for proxy headers
+  }
 });
 
 // Rate limiter cho API chung
@@ -17,6 +20,9 @@ const apiLimiter = rateLimit({
   max: 60, // 60 request/phút
   message: {
     error: 'Quá nhiều yêu cầu, vui lòng thử lại sau'
+  },
+  validate: {
+    xForwardedForHeader: false // Skip validation for proxy headers
   }
 });
 
@@ -26,6 +32,9 @@ const webauthnRegistrationLimiter = rateLimit({
   max: 5, // 5 lần thử đăng ký
   message: {
     error: 'Quá nhiều yêu cầu đăng ký, vui lòng thử lại sau 5 phút'
+  },
+  validate: {
+    xForwardedForHeader: false // Skip validation for proxy headers
   }
 });
 
@@ -35,6 +44,9 @@ const webauthnAuthLimiter = rateLimit({
   max: 10, // 10 lần thử đăng nhập
   message: {
     error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau 5 phút'
+  },
+  validate: {
+    xForwardedForHeader: false // Skip validation for proxy headers
   }
 });
 

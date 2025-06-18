@@ -2,8 +2,8 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const { authenticateToken } = require('../middleware/auth');
-const Credential = require('../models/Credential');
-const { validateObjectId } = require('../utils/validation');
+const Authenticator = require('../models/Authenticator');
+const mongoose = require('mongoose');
 
 // Get user profile
 router.get('/profile', authenticateToken, async (req, res) => {
@@ -95,7 +95,7 @@ router.delete('/profile', authenticateToken, async (req, res) => {
     }
 
     // Delete user's credentials
-    await Credential.deleteMany({ user: req.user.userId });
+    await Authenticator.deleteMany({ userId: req.user.userId });
 
     // Delete user
     await user.remove();
@@ -110,7 +110,7 @@ router.delete('/profile', authenticateToken, async (req, res) => {
 // Get user's credentials
 router.get('/credentials', authenticateToken, async (req, res) => {
   try {
-    const credentials = await Credential.find({ user: req.user.userId });
+    const credentials = await Authenticator.find({ userId: req.user.userId });
     res.json(credentials);
   } catch (error) {
     console.error('Error fetching user credentials:', error);
@@ -121,20 +121,20 @@ router.get('/credentials', authenticateToken, async (req, res) => {
 // Delete a specific credential
 router.delete('/credentials/:id', authenticateToken, async (req, res) => {
   try {
-    if (!validateObjectId(req.params.id)) {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ message: 'Invalid credential ID' });
     }
 
-    const credential = await Credential.findOne({
+    const credential = await Authenticator.findOne({
       _id: req.params.id,
-      user: req.user.userId
+      userId: req.user.userId
     });
 
     if (!credential) {
       return res.status(404).json({ message: 'Credential not found' });
     }
 
-    await credential.remove();
+    await credential.deleteOne();
     res.json({ message: 'Credential deleted successfully' });
   } catch (error) {
     console.error('Error deleting credential:', error);
