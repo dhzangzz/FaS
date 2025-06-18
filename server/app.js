@@ -17,7 +17,7 @@ app.set('trust proxy', 1);
 // Session configuration
 app.use(session({
   secret: process.env.SESSION_SECRET || '678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c',
-  resave: false,
+  resave: false, // Avoid race conditions
   saveUninitialized: true, // Create session for WebAuthn challenges
   store: MongoStore.create({
     mongoUrl: process.env.MONGODB_URI,

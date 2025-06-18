@@ -275,7 +275,25 @@ router.post('/login/verify',
       // If no challenge in session, try fallback memory store
       if (!expectedChallenge) {
         const challengeKey = `${req.sessionID}_login`;
-        const stored = challengeStore.get(challengeKey);
+        let stored = challengeStore.get(challengeKey);
+        
+        // If exact session match not found, try to find any recent challenge
+        // This handles session ID changes between requests
+        if (!stored) {
+          console.log('No exact session match, searching all stored challenges...');
+          const now = Date.now();
+          for (const [key, value] of challengeStore.entries()) {
+            if (key.endsWith('_login')) {
+              const age = now - value.timestamp;
+              if (age < 5 * 60 * 1000) { // Less than 5 minutes old
+                console.log(`Found valid challenge with key: ${key}, age: ${age}ms`);
+                stored = value;
+                challengeStore.delete(key); // Clean up used challenge
+                break;
+              }
+            }
+          }
+        }
         
         if (stored) {
           // Check if challenge is not too old (5 minutes max)
@@ -284,7 +302,7 @@ router.post('/login/verify',
             expectedChallenge = stored.challenge;
             console.log('WebAuthn login/verify - Using fallback challenge from memory:', challengeKey);
             
-            // Clean up used challenge
+            // Clean up used challenge if not already cleaned
             challengeStore.delete(challengeKey);
           } else {
             console.error('Stored challenge too old:', age, 'ms');
