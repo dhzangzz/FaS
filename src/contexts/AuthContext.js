@@ -64,7 +64,10 @@
               }
             } catch (refreshError) {
               localStorage.clear();
-              window.location.href = '/login';
+              // Only redirect to login if not already on login/register pages
+              if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
+                window.location.href = '/login';
+              }
               return Promise.reject(refreshError);
             }
           }
@@ -85,12 +88,18 @@
         if (response.data?.user) {
           setUser(response.data.user);
           setIsAuthenticated(true);
+          console.log('User authenticated:', response.data.user.email);
         } else {
           setUser(null);
           setIsAuthenticated(false);
         }
       } catch (error) {
-        console.error('Auth check error:', error);
+        // 401 is expected when user is not logged in, don't log as error
+        if (error.response?.status === 401) {
+          console.log('User not authenticated (401) - this is normal');
+        } else {
+          console.error('Auth check error:', error);
+        }
         setUser(null);
         setIsAuthenticated(false);
       } finally {
@@ -125,7 +134,12 @@
 
         setUser(null);
         setIsAuthenticated(false);
-        setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        
+        // Only show error message if user was previously authenticated
+        // (i.e., session expired), not if they're just not logged in
+        if (user) {
+          setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        }
       } else {
         setError('Có lỗi xảy ra. Vui lòng thử lại sau.');
       }
