@@ -57,6 +57,7 @@ const userService = {
   // Get user's credentials
   getCredentials: async () => {
     try {
+      console.log('🔍 Fetching credentials from API...');
       const response = await axios.get(`${API_URL}/users/credentials`, {
         withCredentials: true,
         headers: {
@@ -64,10 +65,20 @@ const userService = {
         },
       });
       
+      console.log('✅ Raw API response:', response.data);
+      
       // Ensure we always return an array
-      return Array.isArray(response.data) ? response.data : [];
+      const credentials = Array.isArray(response.data) ? response.data : [];
+      console.log('✅ Processed credentials:', credentials.length, 'items');
+      
+      return credentials;
     } catch (error) {
-      console.error('❌ API error:', error);
+      console.error('❌ API error details:', {
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data,
+        message: error.message
+      });
       throw error.response?.data || { message: 'Error fetching credentials' };
     }
   },

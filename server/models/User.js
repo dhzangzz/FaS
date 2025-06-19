@@ -96,8 +96,9 @@ const userSchema = new mongoose.Schema({
     type: String,
     sparse: true
   },
-  portfolio: {
-    type: String
+  linkedin: {
+    type: String,
+    sparse: true
   },
   experienceLevel: {
     type: String,

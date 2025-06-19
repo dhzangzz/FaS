@@ -92,17 +92,24 @@ const PasskeyRegistration = ({ onSuccess }) => {
       if (data.success) {
         setSuccess('Đăng ký Passkey thành công! Danh sách passkey sẽ được cập nhật...');
         
-        // Immediate callback
-        if (typeof onSuccess === 'function') {
-          onSuccess();
-        }
-        
-        // Force refresh after short delay
-        setTimeout(() => {
-          if (typeof onSuccess === 'function') {
-            onSuccess();
+        // Delay để đảm bảo database đã commit
+        setTimeout(async () => {
+          try {
+            // Force refresh multiple times để đảm bảo data được cập nhật
+            if (typeof onSuccess === 'function') {
+              await onSuccess();
+              
+              // Retry sau 1 giây nữa để đảm bảo
+              setTimeout(async () => {
+                if (typeof onSuccess === 'function') {
+                  await onSuccess();
+                }
+              }, 1000);
+            }
+          } catch (refreshError) {
+            console.error('Error refreshing credentials:', refreshError);
           }
-        }, 1000);
+        }, 500);
         
       } else {
         throw new Error(data.error || 'Registration failed');
@@ -150,12 +157,18 @@ const PasskeyRegistration = ({ onSuccess }) => {
   };
 
   return (
-    <Box sx={{ mt: 2 }}>
-      <Typography variant="h6" gutterBottom>
+    <Box>
+      <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box component="span" sx={{ 
+          width: 8, 
+          height: 8, 
+          borderRadius: '50%', 
+          bgcolor: '#ffffff' 
+        }} />
         Đăng ký Passkey
       </Typography>
       
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography variant="body2" sx={{ mb: 2, opacity: 0.8, color: '#ffffff' }}>
         Passkey cho phép bạn đăng nhập nhanh chóng và an toàn mà không cần nhập mật khẩu.
         Bạn có thể sử dụng vân tay, Face ID hoặc PIN của thiết bị để xác thực.
       </Typography>
@@ -172,13 +185,41 @@ const PasskeyRegistration = ({ onSuccess }) => {
         </Alert>
       )}
 
-      <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+      <FormControl 
+        fullWidth 
+        size="small" 
+        sx={{ 
+          mb: 2,
+          '& .MuiOutlinedInput-root': {
+            '& fieldset': {
+              borderColor: 'rgba(255, 255, 255, 0.2)',
+            },
+            '&:hover fieldset': {
+              borderColor: 'rgba(255, 255, 255, 0.3)',
+            },
+            '&.Mui-focused fieldset': {
+              borderColor: '#ffffff',
+            },
+            color: '#ffffff'
+          },
+          '& .MuiInputLabel-root': {
+            color: 'rgba(255, 255, 255, 0.7)',
+            '&.Mui-focused': {
+              color: '#ffffff',
+            }
+          },
+          '& .MuiSvgIcon-root': {
+            color: 'rgba(255, 255, 255, 0.7)',
+          }
+        }}
+      >
         <InputLabel id="device-select-label">Loại thiết bị</InputLabel>
         <Select
           labelId="device-select-label"
           value={attachment}
           label="Loại thiết bị"
           onChange={(e) => setAttachment(e.target.value)}
+          sx={{ color: '#ffffff' }}
         >
           <MenuItem value="platform">Thiết bị hiện tại (Windows Hello / Touch ID)</MenuItem>
           <MenuItem value="cross-platform">Security key / Điện thoại</MenuItem>
@@ -187,11 +228,21 @@ const PasskeyRegistration = ({ onSuccess }) => {
 
       <Button
         variant="contained"
-        color="primary"
         onClick={handleRegisterPasskey}
         disabled={loading || !isAuthenticated}
         startIcon={<KeyIcon />}
         fullWidth
+        sx={{
+          bgcolor: '#ffffff',
+          color: '#000000',
+          '&:hover': { 
+            bgcolor: '#f0f0f0' 
+          },
+          '&:disabled': {
+            bgcolor: 'rgba(255,255,255,0.3)',
+            color: 'rgba(0,0,0,0.5)'
+          }
+        }}
       >
         {loading ? 'Đang xử lý...' : 'Đăng ký Passkey'}
       </Button>

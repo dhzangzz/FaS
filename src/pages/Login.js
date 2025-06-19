@@ -92,29 +92,33 @@ const Login = () => {
       setLoading(true);
       setError('');
 
-      // Get authentication options
-      const { data: optionsResponse } = await api.post('/webauthn/authenticate/start', {
-        email
-      });
+      // Get authentication options - FIX: Use correct endpoint
+      const { data: optionsResponse } = await api.post('/webauthn/login/options');
 
       // Start authentication
       const assertionResponse = await startAuthentication(optionsResponse);
 
-      // Verify authentication
-      const { data: verifyResponse } = await api.post('/webauthn/authenticate/finish', {
-        email,
+      // Verify authentication - FIX: Use correct endpoint and payload
+      const { data: verifyResponse } = await api.post('/webauthn/login/verify', {
         assertionResponse
       });
 
       if (verifyResponse.success) {
-        // Save tokens
-        localStorage.setItem('accessToken', verifyResponse.accessToken);
-        if (verifyResponse.refreshToken) {
-          localStorage.setItem('refreshToken', verifyResponse.refreshToken);
+        // Save token if provided
+        if (verifyResponse.token) {
+          localStorage.setItem('accessToken', verifyResponse.token);
         }
 
-        // Redirect based on user status
-        if (verifyResponse.user.status === 'pending') {
+        // Check user status and registrationCompleted for redirect logic
+        const user = verifyResponse.user;
+        console.log('User after passkey login:', user);
+        
+        // Check if profile is complete
+        const isProfileComplete = user.status === 'active' || 
+                                 user.registrationCompleted ||
+                                 (user.github && user.experienceLevel && user.programmingLanguages?.length > 0);
+
+        if (!isProfileComplete) {
           navigate('/complete-profile');
         } else {
           navigate('/projects');

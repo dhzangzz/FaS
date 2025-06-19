@@ -9,7 +9,7 @@ router.put('/profile', authenticateToken, async (req, res) => {
     const {
       fullname,
       github,
-      portfolio,
+      linkedin,
       experienceLevel,
       programmingLanguages,
       frameworks,
@@ -30,7 +30,7 @@ router.put('/profile', authenticateToken, async (req, res) => {
     // Update fields
     user.fullname = fullname || user.fullname;
     user.github = github;
-    user.portfolio = portfolio;
+    user.linkedin = linkedin;
     user.experienceLevel = experienceLevel;
     user.programmingLanguages = programmingLanguages;
     user.frameworks = frameworks;

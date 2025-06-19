@@ -1,7 +1,7 @@
 const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } = require('@simplewebauthn/server');
 const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 const User = require('./models/User');
-const Credential = require('./models/Credential');
+const Authenticator = require('./models/Authenticator');
 const { logger } = require('./utils/logger');
 
 // WebAuthn Configuration
@@ -11,11 +11,11 @@ const origin = 'https://fas-l450.onrender.com';
 
 const getRegistrationOptions = async (user) => {
   try {
-    const userCredentials = await Credential.find({ user: user._id });
-    const excludeCredentials = userCredentials.map(cred => ({
-      id: isoBase64URL.toBuffer(cred.credentialID),
+    const userAuthenticators = await Authenticator.find({ userId: user._id });
+    const excludeCredentials = userAuthenticators.map(auth => ({
+      id: auth.credentialID,
       type: 'public-key',
-      transports: cred.transports,
+      transports: auth.transports,
     }));
 
     const options = await generateRegistrationOptions({
@@ -53,16 +53,15 @@ const verifyRegistration = async (user, credential, challenge) => {
     if (verification.verified) {
       const { credentialID, credentialPublicKey, counter, credentialBackedUp } = verification.registrationInfo;
 
-      // Lưu credential vào database
-      await Credential.create({
-        user: user._id,
-        credentialID: isoBase64URL.fromBuffer(credentialID),
-        credentialPublicKey: isoBase64URL.fromBuffer(credentialPublicKey),
-        counter,
-        transports: credential.transports || [],
-        deviceType: credential.response.attestationObject ? 'platform' : 'cross-platform',
-        backupEligible: credentialBackedUp,
-        backupState: credentialBackedUp
+      // Lưu authenticator vào database
+      await Authenticator.create({
+        userId: user._id,
+        credentialID: Buffer.from(credentialID),
+        credentialPublicKey: Buffer.from(credentialPublicKey),
+        counter: counter || 0,
+        credentialDeviceType: credential.response.attestationObject ? 'platform' : 'cross-platform',
+        credentialBackedUp: credentialBackedUp || false,
+        transports: credential.transports || []
       });
 
       return true;
@@ -75,11 +74,11 @@ const verifyRegistration = async (user, credential, challenge) => {
 
 const getAuthenticationOptions = async (user) => {
   try {
-    const userCredentials = await Credential.find({ user: user._id });
-    const allowCredentials = userCredentials.map(cred => ({
-      id: isoBase64URL.toBuffer(cred.credentialID),
+    const userAuthenticators = await Authenticator.find({ userId: user._id });
+    const allowCredentials = userAuthenticators.map(auth => ({
+      id: auth.credentialID,
       type: 'public-key',
-      transports: cred.transports,
+      transports: auth.transports,
     }));
 
     const options = await generateAuthenticationOptions({
@@ -99,13 +98,13 @@ const getAuthenticationOptions = async (user) => {
 
 const verifyAuthentication = async (user, credential, challenge) => {
   try {
-    const userCredential = await Credential.findOne({
-      credentialID: credential.id,
-      user: user._id
+    const userAuthenticator = await Authenticator.findOne({
+      credentialID: Buffer.from(isoBase64URL.toBuffer(credential.id)),
+      userId: user._id
     });
 
-    if (!userCredential) {
-      throw new Error('Credential not found');
+    if (!userAuthenticator) {
+      throw new Error('Authenticator not found');
     }
 
     const verification = await verifyAuthenticationResponse({
@@ -114,15 +113,16 @@ const verifyAuthentication = async (user, credential, challenge) => {
       expectedOrigin: origin,
       expectedRPID: rpID,
       authenticator: {
-        credentialPublicKey: isoBase64URL.toBuffer(userCredential.credentialPublicKey),
-        credentialID: isoBase64URL.toBuffer(userCredential.credentialID),
-        counter: userCredential.counter,
+        credentialPublicKey: userAuthenticator.credentialPublicKey,
+        credentialID: userAuthenticator.credentialID,
+        counter: userAuthenticator.counter,
       },
     });
 
     if (verification.verified) {
       // Cập nhật counter
-      await userCredential.updateCounter(verification.authenticationInfo.newCounter);
+      userAuthenticator.counter = verification.authenticationInfo.newCounter;
+      await userAuthenticator.save();
       return true;
     }
     return false;

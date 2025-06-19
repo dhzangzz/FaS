@@ -35,7 +35,7 @@ import userService from '../services/userService';
 import { logout, logoutAll } from '../services/auth';
 import Loading from '../components/Loading';
 import GitHubIcon from '@mui/icons-material/GitHub';
-import LanguageIcon from '@mui/icons-material/Language';
+import LinkedInIcon from '@mui/icons-material/LinkedIn';
 import PasskeyRegistration from '../components/PasskeyRegistration';
 
 const PROGRAMMING_LANGUAGES = [
@@ -86,7 +86,7 @@ function Profile() {
     fullname: '',
     email: '',
     github: '',
-    portfolio: '',
+    linkedin: '',
     experienceLevel: '',
     programmingLanguages: [],
     frameworks: [],
@@ -100,18 +100,36 @@ function Profile() {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [logoutAllDialogOpen, setLogoutAllDialogOpen] = useState(false);
 
-  const refreshCredentials = async () => {
+  const refreshCredentials = async (retryCount = 0) => {
     try {
+      console.log('🔄 Refreshing credentials... Attempt:', retryCount + 1);
       const creds = await userService.getCredentials();
       
       // Ensure it's an array
       const credentialsArray = Array.isArray(creds) ? creds : [];
+      console.log('✅ Credentials fetched successfully:', credentialsArray.length, 'items');
       
       // Update state
       setCredentials(credentialsArray);
       
+      // Clear any existing errors if successful
+      if (error && error.includes('passkey')) {
+        setError('');
+      }
+      
     } catch (e) {
-      console.error('Error fetching credentials:', e);
+      console.error('❌ Error fetching credentials:', e);
+      
+      // Retry mechanism for failed requests
+      if (retryCount < 2) {
+        console.log('🔄 Retrying credentials fetch in 1 second...');
+        setTimeout(() => {
+          refreshCredentials(retryCount + 1);
+        }, 1000);
+        return;
+      }
+      
+      // After all retries failed
       setError('Không thể tải danh sách passkey');
       setCredentials([]);
     }
@@ -132,7 +150,7 @@ function Profile() {
           fullname: authUser.fullname || '',
           email: authUser.email || '',
           github: authUser.github || '',
-          portfolio: authUser.portfolio || '',
+          linkedin: authUser.linkedin || '',
           experienceLevel: authUser.experienceLevel || '',
           programmingLanguages: Array.isArray(authUser.programmingLanguages) ? authUser.programmingLanguages : [],
           frameworks: Array.isArray(authUser.frameworks) ? authUser.frameworks : [],
@@ -187,12 +205,11 @@ function Profile() {
         throw new Error('Invalid GitHub URL format');
       }
 
-      // Validate portfolio URL if provided
-      if (formData.portfolio) {
-        try {
-          new URL(formData.portfolio);
-        } catch {
-          throw new Error('Invalid portfolio URL format');
+      // Validate LinkedIn URL if provided
+      if (formData.linkedin) {
+        const linkedinRegex = /^(https?:\/\/)?(www\.)?linkedin\.com\/(in|pub)\/[a-zA-Z0-9_-]+\/?$/;
+        if (!linkedinRegex.test(formData.linkedin)) {
+          throw new Error('Invalid LinkedIn URL format');
         }
       }
 
@@ -358,10 +375,10 @@ function Profile() {
                   GitHub Profile
                 </Button>
               )}
-              {user.portfolio && (
+              {user.linkedin && (
                 <Button
-                  startIcon={<LanguageIcon />}
-                  href={user.portfolio}
+                  startIcon={<LinkedInIcon />}
+                  href={user.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
                   variant="contained"
@@ -371,12 +388,12 @@ function Profile() {
                     textTransform: 'none',
                     justifyContent: 'flex-start',
                     px: 2,
-                    bgcolor: '#ffffff',
-                    color: '#000000',
-                    '&:hover': { bgcolor: '#f0f0f0' }
+                    bgcolor: '#0077b5',
+                    color: '#ffffff',
+                    '&:hover': { bgcolor: '#005885' }
                   }}
                 >
-                  Portfolio
+                  LinkedIn Profile
                 </Button>
               )}
             </Box>
@@ -394,9 +411,9 @@ function Profile() {
                   sx={{ 
                     p: 3, 
                     borderRadius: 3,
-                    background: '#000000',
-                    color: 'white',
-                    border: '1px solid rgba(0,0,0,0.12)'
+                    background: '#1a1a1a',
+                    color: '#ffffff',
+                    border: '1px solid rgba(255,255,255,0.1)'
                   }}
                 >
                   <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -404,7 +421,7 @@ function Profile() {
                       width: 8, 
                       height: 8, 
                       borderRadius: '50%', 
-                      bgcolor: 'rgba(255,255,255,0.8)' 
+                      bgcolor: '#ffffff' 
                     }} />
                     Giới thiệu
                   </Typography>
@@ -512,20 +529,37 @@ function Profile() {
                 sx={{ 
                   p: 3, 
                   borderRadius: 3,
-                  background: '#000000',
-                  color: 'white',
-                  border: '1px solid rgba(0,0,0,0.12)'
+                  background: '#1a1a1a',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255,255,255,0.1)'
                 }}
               >
-                <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Box component="span" sx={{ 
-                    width: 8, 
-                    height: 8, 
-                    borderRadius: '50%', 
-                    bgcolor: 'rgba(255,255,255,0.8)' 
-                  }} />
-                  Passkey đã đăng ký
-                </Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                  <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box component="span" sx={{ 
+                      width: 8, 
+                      height: 8, 
+                      borderRadius: '50%', 
+                      bgcolor: '#ffffff' 
+                    }} />
+                    Passkey đã đăng ký
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={() => refreshCredentials(0)}
+                    sx={{ 
+                      color: 'rgba(255,255,255,0.8)', 
+                      borderColor: 'rgba(255,255,255,0.3)',
+                      '&:hover': { 
+                        borderColor: 'rgba(255,255,255,0.5)',
+                        bgcolor: 'rgba(255,255,255,0.1)'
+                      }
+                    }}
+                  >
+                    Làm mới
+                  </Button>
+                </Box>
                 
                 {(Array.isArray(credentials) && credentials.length > 0) ? (
                   <List sx={{ pt: 1 }}>
@@ -546,7 +580,7 @@ function Profile() {
                               Created: {new Date(credential.createdAt).toLocaleDateString()}
                             </Typography>
                           }
-                          sx={{ color: 'white' }}
+                          sx={{ color: '#ffffff' }}
                         />
                         <ListItemSecondaryAction>
                           <IconButton
@@ -566,10 +600,22 @@ function Profile() {
                     Chưa có passkey nào được đăng ký
                   </Typography>
                 )}
-                
-                <Box sx={{ mt: 2 }}>
-                  <PasskeyRegistration onSuccess={refreshCredentials} />
-                </Box>
+              </Paper>
+            </Grid>
+
+            {/* Passkey Registration Section */}
+            <Grid item xs={12}>
+              <Paper 
+                elevation={3} 
+                sx={{ 
+                  p: 3, 
+                  borderRadius: 3,
+                  background: '#1a1a1a',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255,255,255,0.1)'
+                }}
+              >
+                <PasskeyRegistration onSuccess={refreshCredentials} />
               </Paper>
             </Grid>
 
@@ -642,7 +688,7 @@ function Profile() {
             fullname: user.fullname || '',
             email: user.email || '',
             github: user.github || '',
-            portfolio: user.portfolio || '',
+            linkedin: user.linkedin || '',
             experienceLevel: user.experienceLevel || '',
             programmingLanguages: Array.isArray(user.programmingLanguages) ? user.programmingLanguages : [],
             frameworks: Array.isArray(user.frameworks) ? user.frameworks : [],
@@ -686,12 +732,12 @@ function Profile() {
 
           <TextField
             fullWidth
-            label="Portfolio URL"
-            name="portfolio"
-            value={formData.portfolio}
+            label="LinkedIn Profile URL"
+            name="linkedin"
+            value={formData.linkedin}
             onChange={handleChange}
             margin="normal"
-            placeholder="https://your-portfolio.com"
+            placeholder="https://linkedin.com/in/your-profile"
           />
 
           <FormControl fullWidth margin="normal" required>

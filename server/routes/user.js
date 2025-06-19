@@ -110,7 +110,13 @@ router.delete('/profile', authenticateToken, async (req, res) => {
 // Get user's credentials
 router.get('/credentials', authenticateToken, async (req, res) => {
   try {
+    console.log('🔍 Fetching credentials for user:', req.user.userId);
     const credentials = await Authenticator.find({ userId: req.user.userId });
+    
+    console.log('📋 Found credentials in database:', credentials.length);
+    credentials.forEach((cred, index) => {
+      console.log(`  ${index + 1}. ID: ${cred._id}, Created: ${cred.createdAt}, DeviceType: ${cred.credentialDeviceType}`);
+    });
     
     // Always return array with proper format
     const result = credentials.map((cred, index) => ({
@@ -124,11 +130,13 @@ router.get('/credentials', authenticateToken, async (req, res) => {
       isCurrent: index === 0
     }));
     
+    console.log('✅ Sending formatted credentials:', result.length, 'items');
+    
     // Always return array (even if empty)
     res.json(result);
     
   } catch (error) {
-    console.error('Error fetching user credentials:', error);
+    console.error('❌ Error fetching user credentials:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

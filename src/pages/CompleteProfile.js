@@ -66,7 +66,7 @@ const CompleteProfile = () => {
     organization: '',
     position: '',
     github: '',
-    portfolio: '',
+    linkedin: '',
     experienceLevel: '',
     programmingLanguages: [],
     frameworks: [],
@@ -100,7 +100,7 @@ const CompleteProfile = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const { fullname, organization, position, github, portfolio, experienceLevel, programmingLanguages, frameworks, bio } = formData;
+    const { fullname, organization, position, github, linkedin, experienceLevel, programmingLanguages, frameworks, bio } = formData;
     if (!fullname || !organization || !position || !experienceLevel || programmingLanguages.length === 0) {
       setError('Vui lòng nhập đầy đủ thông tin');
       return;
@@ -196,13 +196,13 @@ const CompleteProfile = () => {
 
             <TextField
               fullWidth
-              label="URL Portfolio / Website"
-              name="portfolio"
-              value={formData.portfolio}
+              label="LinkedIn Profile URL"
+              name="linkedin"
+              value={formData.linkedin}
               onChange={handleChange}
               margin="normal"
-              placeholder="https://trang-cua-ban.com"
-              helperText="Tùy chọn: Liên kết tới portfolio hoặc website cá nhân của bạn"
+              placeholder="https://linkedin.com/in/your-profile"
+              helperText="Tùy chọn: Liên kết tới LinkedIn profile của bạn"
             />
 
             <FormControl fullWidth margin="normal" required>

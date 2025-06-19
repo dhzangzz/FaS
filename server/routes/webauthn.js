@@ -257,6 +257,32 @@ router.post('/register/verify',
       }
 
       // Lưu thông tin authenticator
+      console.log('💾 Creating new authenticator for user:', user._id);
+      console.log('💾 Authenticator data to save:', {
+        userId: user._id,
+        credentialIDLength: credentialID ? credentialID.length : 'Missing',
+        credentialPublicKeyLength: credentialPublicKey ? credentialPublicKey.length : 'Missing',
+        counter: counter || 0,
+        credentialDeviceType: credentialDeviceType || 'platform',
+        credentialBackedUp: credentialBackedUp || false,
+        transports: attestationResponse.response.transports || [],
+      });
+
+      // Check for existing credential to prevent duplicates
+      const existingAuth = await Authenticator.findOne({
+        userId: user._id,
+        credentialID: Buffer.from(credentialID)
+      });
+
+      if (existingAuth) {
+        console.log('⚠️ Credential already exists for this user:', existingAuth._id);
+        return res.json({ 
+          success: true, 
+          message: 'Credential already registered',
+          existing: true 
+        });
+      }
+
       const newAuthenticator = new Authenticator({
         userId: user._id,
         credentialID: Buffer.from(credentialID),
@@ -267,7 +293,45 @@ router.post('/register/verify',
         transports: attestationResponse.response.transports || [],
       });
 
-      await newAuthenticator.save();
+      console.log('💾 Saving authenticator to database...');
+      
+      try {
+        const savedAuth = await newAuthenticator.save();
+        console.log('✅ Authenticator saved successfully:', {
+          id: savedAuth._id,
+          userId: savedAuth.userId,
+          deviceType: savedAuth.credentialDeviceType,
+          createdAt: savedAuth.createdAt
+        });
+
+        // Verify it was actually saved by fetching it back
+        const verifyAuth = await Authenticator.findById(savedAuth._id);
+        if (verifyAuth) {
+          console.log('✅ Authenticator verified in database:', verifyAuth._id);
+        } else {
+          console.error('❌ Authenticator not found after save - possible database issue');
+        }
+
+      } catch (saveError) {
+        console.error('❌ Failed to save authenticator:', {
+          message: saveError.message,
+          code: saveError.code,
+          name: saveError.name,
+          stack: saveError.stack
+        });
+
+        if (saveError.code === 11000) {
+          console.error('🔍 Duplicate key error:', saveError.keyPattern, saveError.keyValue);
+          return res.json({ 
+            success: true, 
+            message: 'Credential already exists',
+            duplicate: true 
+          });
+        }
+
+        throw saveError; // Re-throw to be caught by outer catch
+      }
+      
       if (req.session) delete req.session.challenge;
 
       res.json({ success: true });
@@ -763,6 +827,14 @@ router.post('/login/verify',
       delete req.session.challenge;
 
       console.log('WebAuthn login successful for user:', user.email);
+      console.log('User fields for redirect logic:', {
+        status: user.status,
+        registrationCompleted: user.registrationCompleted,
+        github: user.github,
+        experienceLevel: user.experienceLevel,
+        programmingLanguages: user.programmingLanguages?.length || 0
+      });
+
       res.json({
         success: true,
         token,
@@ -770,6 +842,19 @@ router.post('/login/verify',
           id: user._id,
           email: user.email,
           fullname: user.fullname,
+          status: user.status,
+          registrationCompleted: user.registrationCompleted,
+          github: user.github,
+          linkedin: user.linkedin,
+          experienceLevel: user.experienceLevel,
+          programmingLanguages: user.programmingLanguages,
+          frameworks: user.frameworks,
+          bio: user.bio,
+          avatar: user.avatar,
+          emailVerified: user.emailVerified,
+          type: user.type,
+          lastLogin: user.lastLogin,
+          createdAt: user.createdAt
         },
       });
     } catch (error) {
