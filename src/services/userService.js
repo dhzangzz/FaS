@@ -1,8 +1,11 @@
 import axios from 'axios';
 
-// Build API base URL. Ensure "/api" suffix exists even if environment variable doesn't include it.
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
-const API_URL = BASE_URL.endsWith('/api') ? BASE_URL : `${BASE_URL}/api`;
+// Đảm bảo API_URL luôn có hậu tố /api
+let BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-1450.onrender.com/api';
+if (!BASE_URL.endsWith('/api')) {
+  BASE_URL = BASE_URL + '/api';
+}
+const API_URL = BASE_URL;
 
 const userService = {
   // Get user profile

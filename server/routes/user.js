@@ -141,6 +141,38 @@ router.get('/credentials', authenticateToken, async (req, res) => {
   }
 });
 
+// DEBUG: Test credentials without auth (REMOVE IN PRODUCTION)
+router.get('/credentials/debug/:email', async (req, res) => {
+  try {
+    console.log('🔧 DEBUG: Testing credentials for email:', req.params.email);
+    
+    const user = await User.findOne({ email: req.params.email });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    const credentials = await Authenticator.find({ userId: user._id });
+    console.log('📋 DEBUG: Found credentials:', credentials.length);
+    
+    const result = credentials.map((cred, index) => ({
+      _id: cred._id,
+      name: `Windows Hello - ${new Date(cred.createdAt).toLocaleDateString()}`,
+      deviceType: cred.credentialDeviceType || 'platform',
+      createdAt: cred.createdAt,
+      lastUsed: cred.updatedAt || cred.createdAt,
+      isActive: true,
+      isCurrent: index === 0
+    }));
+    
+    console.log('🔧 DEBUG: Returning formatted credentials:', result.length);
+    res.json(result);
+    
+  } catch (error) {
+    console.error('❌ DEBUG: Error:', error);
+    res.status(500).json({ error: 'Debug error' });
+  }
+});
+
 // Delete a specific credential
 router.delete('/credentials/:id', authenticateToken, async (req, res) => {
   try {
