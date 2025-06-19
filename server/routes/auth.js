@@ -515,9 +515,20 @@ router.post('/logout', async (req, res) => {
 router.post('/logout-all', authenticateToken, async (req, res) => {
   try {
     await RefreshToken.revokeAllUserTokens(req.user.userId);
+    
+    // Xóa cookie như trong logout thông thường
+    res.clearCookie('accessToken', { httpOnly: true, secure: true, sameSite: 'None' });
+    res.clearCookie('refreshToken', { httpOnly: true, secure: true, sameSite: 'None' });
+
+    // Xóa session
     if (req.session) {
-      req.session.destroy();
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Error destroying session:', err);
+        }
+      });
     }
+
     res.json({ message: 'Đã đăng xuất tất cả thiết bị' });
   } catch (error) {
     console.error('Logout all error:', error);

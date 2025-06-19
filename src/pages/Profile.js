@@ -32,7 +32,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { useAuth } from '../contexts/AuthContext';
 import userService from '../services/userService';
-import { logout, logoutAll } from '../services/auth';
+import { logout } from '../services/auth';
 import Loading from '../components/Loading';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import LinkedInIcon from '@mui/icons-material/LinkedIn';
@@ -77,10 +77,10 @@ const EXPERIENCE_LEVELS = [
 
 function Profile() {
   const navigate = useNavigate();
-  const { user: authUser, logout: authLogout, updateUserProfile } = useAuth();
+  const { user, updateUserProfile, logoutAll } = useAuth();
 
   // Khởi tạo state user bằng authUser (nếu đã có) để tránh flash loading
-  const [user, setUser] = useState(authUser);
+  const [userState, setUserState] = useState(user);
   const [editMode, setEditMode] = useState(false);
   const [formData, setFormData] = useState({
     fullname: '',
@@ -139,22 +139,22 @@ function Profile() {
     const loadProfile = async () => {
       try {
         // Nếu chưa có thông tin người dùng, điều hướng về đăng nhập
-        if (!authUser) {
+        if (!user) {
           navigate('/login');
           return;
         }
 
         // Lưu thông tin user vào state
-        setUser(authUser);
+        setUserState(user);
         setFormData({
-          fullname: authUser.fullname || '',
-          email: authUser.email || '',
-          github: authUser.github || '',
-          linkedin: authUser.linkedin || '',
-          experienceLevel: authUser.experienceLevel || '',
-          programmingLanguages: Array.isArray(authUser.programmingLanguages) ? authUser.programmingLanguages : [],
-          frameworks: Array.isArray(authUser.frameworks) ? authUser.frameworks : [],
-          bio: authUser.bio || '',
+          fullname: user.fullname || '',
+          email: user.email || '',
+          github: user.github || '',
+          linkedin: user.linkedin || '',
+          experienceLevel: user.experienceLevel || '',
+          programmingLanguages: Array.isArray(user.programmingLanguages) ? user.programmingLanguages : [],
+          frameworks: Array.isArray(user.frameworks) ? user.frameworks : [],
+          bio: user.bio || '',
         });
 
         // Lấy danh sách credential (nếu cần)
@@ -168,7 +168,7 @@ function Profile() {
     };
 
     loadProfile();
-  }, [authUser, navigate]);
+  }, [user, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -238,8 +238,7 @@ function Profile() {
   const handleDeleteAccount = async () => {
     try {
       await userService.deleteAccount();
-      authLogout();
-      navigate('/');
+      logoutAll();
     } catch (error) {
       setError(error.message);
     }
@@ -257,7 +256,6 @@ function Profile() {
   const handleLogoutAll = async () => {
     try {
       await logoutAll();
-      navigate('/login');
     } catch (err) {
       setError('Không thể đăng xuất tất cả thiết bị');
     }
@@ -298,7 +296,7 @@ function Profile() {
           >
             <Box sx={{ textAlign: 'center', mb: 3 }}>
               <Avatar
-                src={user.avatar}
+                src={userState.avatar}
                 sx={{ 
                   width: 120, 
                   height: 120, 
@@ -306,18 +304,18 @@ function Profile() {
                   mb: 2,
                   border: '4px solid #fff',
                   boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-                  bgcolor: user.avatar ? 'transparent' : '#000000',
+                  bgcolor: userState.avatar ? 'transparent' : '#000000',
                   color: '#ffffff',
                   fontSize: '2.5rem',
                   fontWeight: 'bold'
                 }}
               >
-                {user.fullname?.charAt(0) || user.email?.charAt(0)}
+                {userState.fullname?.charAt(0) || userState.email?.charAt(0)}
               </Avatar>
               
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1 }}>
                 <Typography variant="h5" component="h1" sx={{ fontWeight: 'bold', color: '#ffffff' }}>
-                  {user.fullname}
+                  {userState.fullname}
                 </Typography>
                 <IconButton 
                   onClick={() => setEditMode(true)} 
@@ -333,12 +331,12 @@ function Profile() {
               </Box>
               
               <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.7)', mb: 1 }}>
-                {user.email}
+                {userState.email}
               </Typography>
 
-              {user.experienceLevel && (
+              {userState.experienceLevel && (
                 <Chip 
-                  label={user.experienceLevel} 
+                  label={userState.experienceLevel} 
                   sx={{ 
                     bgcolor: 'rgba(255,255,255,0.1)', 
                     color: '#ffffff',
@@ -354,10 +352,10 @@ function Profile() {
 
             {/* Quick Links */}
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              {user.github && (
+              {userState.github && (
                 <Button
                   startIcon={<GitHubIcon />}
-                  href={user.github}
+                  href={userState.github}
                   target="_blank"
                   rel="noopener noreferrer"
                   variant="contained"
@@ -375,10 +373,10 @@ function Profile() {
                   GitHub Profile
                 </Button>
               )}
-              {user.linkedin && (
+              {userState.linkedin && (
                 <Button
                   startIcon={<LinkedInIcon />}
-                  href={user.linkedin}
+                  href={userState.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
                   variant="contained"
@@ -404,7 +402,7 @@ function Profile() {
         <Grid item xs={12} md={8}>
           <Grid container spacing={3}>
             {/* Bio Section */}
-            {user.bio && (
+            {userState.bio && (
               <Grid item xs={12}>
                 <Paper 
                   elevation={3} 
@@ -426,7 +424,7 @@ function Profile() {
                     Giới thiệu
                   </Typography>
                   <Typography variant="body1" sx={{ lineHeight: 1.7, opacity: 0.95 }}>
-                    {user.bio}
+                    {userState.bio}
                   </Typography>
                 </Paper>
               </Grid>
@@ -455,7 +453,7 @@ function Profile() {
                   Ngôn ngữ lập trình
                 </Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  {(Array.isArray(user.programmingLanguages) ? user.programmingLanguages : []).map((lang) => (
+                  {(Array.isArray(userState.programmingLanguages) ? userState.programmingLanguages : []).map((lang) => (
                     <Chip 
                       key={lang} 
                       label={lang} 
@@ -468,7 +466,7 @@ function Profile() {
                       }} 
                     />
                   ))}
-                  {(!user.programmingLanguages || user.programmingLanguages.length === 0) && (
+                  {(!userState.programmingLanguages || userState.programmingLanguages.length === 0) && (
                     <Typography variant="body2" sx={{ opacity: 0.6, fontStyle: 'italic' }}>
                       Chưa cập nhật
                     </Typography>
@@ -500,7 +498,7 @@ function Profile() {
                   Framework & Công nghệ
                 </Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  {(Array.isArray(user.frameworks) ? user.frameworks : []).map((framework) => (
+                  {(Array.isArray(userState.frameworks) ? userState.frameworks : []).map((framework) => (
                     <Chip 
                       key={framework} 
                       label={framework} 
@@ -513,7 +511,7 @@ function Profile() {
                       }} 
                     />
                   ))}
-                  {(!user.frameworks || user.frameworks.length === 0) && (
+                  {(!userState.frameworks || userState.frameworks.length === 0) && (
                     <Typography variant="body2" sx={{ opacity: 0.6, fontStyle: 'italic' }}>
                       Chưa cập nhật
                     </Typography>
@@ -685,14 +683,14 @@ function Profile() {
         onClose={() => {
           setEditMode(false);
           setFormData({
-            fullname: user.fullname || '',
-            email: user.email || '',
-            github: user.github || '',
-            linkedin: user.linkedin || '',
-            experienceLevel: user.experienceLevel || '',
-            programmingLanguages: Array.isArray(user.programmingLanguages) ? user.programmingLanguages : [],
-            frameworks: Array.isArray(user.frameworks) ? user.frameworks : [],
-            bio: user.bio || '',
+            fullname: userState.fullname || '',
+            email: userState.email || '',
+            github: userState.github || '',
+            linkedin: userState.linkedin || '',
+            experienceLevel: userState.experienceLevel || '',
+            programmingLanguages: Array.isArray(userState.programmingLanguages) ? userState.programmingLanguages : [],
+            frameworks: Array.isArray(userState.frameworks) ? userState.frameworks : [],
+            bio: userState.bio || '',
           });
         }}
         maxWidth="sm"

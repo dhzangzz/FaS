@@ -255,6 +255,21 @@
       }
     };
 
+    const logoutAll = async () => {
+      try {
+        await api.post('/api/auth/logout-all');
+      } catch (error) {
+        console.warn('Logout all error:', error);
+      } finally {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        delete api.defaults.headers.common['Authorization'];
+        setUser(null);
+        setIsAuthenticated(false);
+        setError(null);
+      }
+    };
+
     const handleOAuthCallback = async () => {
       try {
         console.log('Running OAuth callback using cookies...');
@@ -352,6 +367,7 @@
       isAuthenticated,
       login,
       logout,
+      logoutAll,
       loginWithGoogle,
       loginWithMicrosoft,
       handleOAuthCallback,
