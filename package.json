@@ -54,12 +54,14 @@
     "start": "node server/index.js",
     "postinstall": "npm run build && cd server && npm install",
     "build": "react-scripts build",
-    "test": "react-scripts test",
+    "test": "echo \"Error: no test specified\" && exit 1",
     "eject": "react-scripts eject",
     "dev": "concurrently \"nodemon server/index.js\" \"react-scripts start\"",
     "server": "nodemon server/index.js",
     "heroku-postbuild": "npm install && npm run build",
-    "install-all": "npm install"
+    "install-all": "npm install",
+    "check-env": "node check-env.js",
+    "debug-db": "node debug-database.js"
   },
   "eslintConfig": {
     "extends": [

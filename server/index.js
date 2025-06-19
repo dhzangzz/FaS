@@ -17,7 +17,7 @@ const cookieParser = require('cookie-parser');
 const webauthnRoutes = require('./routes/webauthn');
 const projectRoutes = require('./routes/project');
 const authRoutes = require('./routes/auth');
-const usersRoutes = require('./routes/users');
+const usersRoutes = require('./routes/user');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -99,14 +99,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve static files from the React app with cache control
-app.use(express.static(path.join(__dirname, '../build'), {
-  maxAge: '1y',
-  etag: true,
-  lastModified: true
-}));
-
-// Routes
+// Routes PHẢI ĐẶT TRƯỚC static files
 app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
@@ -174,7 +167,11 @@ app.get('/oauth-callback', async (req, res) => {
     }
 
     // Generate JWT
-    const newAccessToken = generateToken(user);
+    const newAccessToken = jwt.sign(
+      { userId: user._id, email: user.email },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
 
     // Clear OAuth session data
     delete req.session.oauth_state;

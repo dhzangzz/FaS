@@ -246,18 +246,23 @@ function Profile() {
 
   const handleLogout = async () => {
     try {
+      setLogoutDialogOpen(false); // Đóng dialog trước
       await logout();
       navigate('/login');
     } catch (err) {
       setError('Không thể đăng xuất');
+      setLogoutDialogOpen(false); // Đóng dialog nếu có lỗi
     }
   };
 
   const handleLogoutAll = async () => {
     try {
+      setLogoutAllDialogOpen(false); // Đóng dialog trước
       await logoutAll();
+      navigate('/login'); // Redirect về trang login
     } catch (err) {
       setError('Không thể đăng xuất tất cả thiết bị');
+      setLogoutAllDialogOpen(false); // Đóng dialog nếu có lỗi
     }
   };
 

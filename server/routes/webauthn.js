@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const RefreshToken = require('../models/RefreshToken');
 const { authenticateToken } = require('../middleware/auth');
 const { 
   apiLimiter,
@@ -816,12 +818,48 @@ router.post('/login/verify',
       user.lastLogin = new Date();
       await user.save();
 
-      // Tạo JWT token
-      const token = jwt.sign(
+      // Tạo JWT token và refresh token giống OAuth
+      const accessToken = jwt.sign(
         { userId: user._id, email: user.email },
         process.env.JWT_SECRET,
-        { expiresIn: '24h' }
+        { expiresIn: '1h' }
       );
+
+      // Tạo refresh token giống OAuth
+      const generateRefreshToken = async (user, req) => {
+        const token = crypto.randomBytes(40).toString('hex');
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + 30); // 30 ngày
+
+        const refreshToken = new RefreshToken({
+          token,
+          user: user._id,
+          expiresAt,
+          deviceInfo: {
+            userAgent: req.headers['user-agent'],
+            ip: req.ip
+          }
+        });
+
+        await refreshToken.save();
+        return token;
+      };
+
+      const refreshToken = await generateRefreshToken(user, req);
+
+      // Set cookies giống OAuth
+      res.cookie('accessToken', accessToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        maxAge: 60 * 60 * 1000 // 1h
+      });
+      res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'None',
+        maxAge: 30 * 24 * 60 * 60 * 1000 //30d
+      });
 
       // Xóa challenge
       delete req.session.challenge;
@@ -837,7 +875,7 @@ router.post('/login/verify',
 
       res.json({
         success: true,
-        token,
+        token: accessToken, // Vẫn trả về token trong response để tương thích
         user: {
           id: user._id,
           email: user.email,

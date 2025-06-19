@@ -22,11 +22,24 @@ router.get('/profile', authenticateToken, async (req, res) => {
 // Update user profile
 router.put('/profile', authenticateToken, async (req, res) => {
   try {
-    const { fullname, email, currentPassword, newPassword } = req.body;
+    const { 
+      fullname, 
+      email, 
+      currentPassword, 
+      newPassword,
+      github,
+      linkedin,
+      experienceLevel,
+      programmingLanguages,
+      frameworks,
+      bio,
+      status,
+      registrationCompleted
+    } = req.body;
     
     // Validate input
-    if (!fullname || !email) {
-      return res.status(400).json({ message: 'Vui lòng điền đầy đủ thông tin' });
+    if (!fullname) {
+      return res.status(400).json({ message: 'Vui lòng điền họ và tên' });
     }
 
     // Lấy thông tin user hiện tại
@@ -35,13 +48,16 @@ router.put('/profile', authenticateToken, async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Check if email is already taken by another user
-    const existingUser = await User.findOne({ 
-      email, 
-      _id: { $ne: req.user.userId }
-    });
-    if (existingUser) {
-      return res.status(400).json({ message: 'Email đã được sử dụng' });
+    // Check if email is provided and different, then validate it
+    if (email && email !== currentUser.email) {
+      const existingUser = await User.findOne({ 
+        email, 
+        _id: { $ne: req.user.userId }
+      });
+      if (existingUser) {
+        return res.status(400).json({ message: 'Email đã được sử dụng' });
+      }
+      currentUser.email = email;
     }
 
     // Xử lý thay đổi mật khẩu
@@ -66,12 +82,20 @@ router.put('/profile', authenticateToken, async (req, res) => {
       currentUser.password = newPassword;
     }
 
-    // Cập nhật thông tin
+    // Update all profile fields
     currentUser.fullname = fullname;
-    currentUser.email = email;
+    if (github !== undefined) currentUser.github = github;
+    if (linkedin !== undefined) currentUser.linkedin = linkedin;
+    if (experienceLevel !== undefined) currentUser.experienceLevel = experienceLevel;
+    if (programmingLanguages !== undefined) currentUser.programmingLanguages = programmingLanguages;
+    if (frameworks !== undefined) currentUser.frameworks = frameworks;
+    if (bio !== undefined) currentUser.bio = bio;
+    if (status !== undefined) currentUser.status = status;
+    if (registrationCompleted !== undefined) currentUser.registrationCompleted = registrationCompleted;
 
     try {
       await currentUser.save();
+      console.log('✅ Profile updated successfully for user:', req.user.userId);
     } catch (validationError) {
       console.error('Validation error:', validationError);
       return res.status(400).json({ message: validationError.message });

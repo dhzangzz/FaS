@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -44,6 +44,7 @@ const Projects = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [status, setStatus] = useState('active');
   const [sortBy, setSortBy] = useState('updatedAt');
   const [sortOrder, setSortOrder] = useState('desc');
@@ -72,6 +73,15 @@ const Projects = () => {
     return config;
   });
 
+  // Debounce search input để tránh gọi API liên tục
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 500); // Đợi 500ms sau khi người dùng ngừng nhập
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchProjects = async () => {
     try {
       setLoading(true);
@@ -82,8 +92,8 @@ const Projects = () => {
         sortBy,
         sortOrder,
       };
-      if (search) {
-        params.q = search;
+      if (debouncedSearch) {
+        params.q = debouncedSearch;
       }
       const queryString = new URLSearchParams(params).toString();
       const { data } = await api.get(`/projects?${queryString}`);
@@ -102,9 +112,16 @@ const Projects = () => {
 
   useEffect(() => {
     fetchProjects();
-  }, [search, status, sortBy, sortOrder, page]);
+  }, [debouncedSearch, status, sortBy, sortOrder, page]);
 
-  const handleCreate = async (values) => {
+  // Reset page về 1 khi search thay đổi
+  useEffect(() => {
+    if (page !== 1) {
+      setPage(1);
+    }
+  }, [debouncedSearch, status]);
+
+  const handleCreate = useCallback(async (values) => {
     setLoading(true);
     setError('');
     setSuccess('');
@@ -112,39 +129,39 @@ const Projects = () => {
       const { data } = await api.post('/projects', values);
       setSuccess('Tạo project thành công!');
       setShowForm(false);
-      setProjects([...projects, data]);
-      setTotal(total + 1);
+      setProjects(prev => [...prev, data]);
+      setTotal(prev => prev + 1);
     } catch (err) {
       setError(err.response?.data?.error || 'Lỗi không xác định');
     } finally {
       setLoading(false);
     }
-  };
+  }, [api]);
 
-  const handleDelete = async (id) => {
+  const handleDelete = useCallback(async (id) => {
     if (!window.confirm('Bạn có chắc chắn muốn xóa project này?')) return;
     setLoading(true);
     setError('');
     try {
       await api.delete(`/projects/${id}`);
       setSuccess('Đã xóa project thành công');
-      setProjects(projects.filter(p => p._id !== id));
-      setTotal(total - 1);
+      setProjects(prev => prev.filter(p => p._id !== id));
+      setTotal(prev => prev - 1);
     } catch (err) {
       setError(err.response?.data?.error || 'Lỗi không xác định');
     } finally {
       setLoading(false);
     }
-  };
+  }, [api]);
 
-  const handleSort = (field) => {
+  const handleSort = useCallback((field) => {
     if (sortBy === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+      setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setSortBy(field);
       setSortOrder('desc');
     }
-  };
+  }, [sortBy]);
 
   const formatDate = (date) => {
     return new Date(date).toLocaleDateString('vi-VN', {
@@ -182,14 +199,19 @@ const Projects = () => {
     </Box>
   );
 
-  const handleEditClick = (project) => {
+  const handleEditClick = useCallback((project) => {
     setEditingProject(project);
     setNewProject({
       name: project.name,
       allowedOrigins: project.allowedOrigins.join(', ')
     });
     setOpenDialog(true);
-  };
+  }, []);
+
+  // Memoize search handler để tránh re-render TextField
+  const handleSearchChange = useCallback((e) => {
+    setSearch(e.target.value);
+  }, []);
 
   const handleUpdateProject = async () => {
     if (!editingProject) return;
@@ -358,7 +380,8 @@ const Projects = () => {
               size="small"
               label="Tìm kiếm"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={handleSearchChange}
+              placeholder="Nhập tên project..."
               InputProps={{
                 startAdornment: <SearchIcon sx={{ color: 'text.secondary', mr: 1 }} />,
               }}

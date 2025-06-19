@@ -40,7 +40,7 @@ passport.use(new GoogleStrategy({
     clientSecret: GOOGLE_CLIENT_SECRET,
     callbackURL: process.env.NODE_ENV === 'production'
       ? 'https://fas-l450.onrender.com/api/auth/google/callback'
-      : 'http://localhost:5000/api/auth/google/callback',
+      : 'http://localhost:10000/api/auth/google/callback',
     proxy: true
   },
   async (accessToken, refreshToken, profile, done) => {
@@ -96,7 +96,8 @@ passport.use(new GoogleStrategy({
             avatar: profile.photos[0]?.value,
             emailVerified: true,
             type: 'user',
-            status: 'active',
+            status: 'pending',
+            registrationCompleted: false, // Yêu cầu complete profile
             lastLogin: new Date()
           });
 
@@ -186,7 +187,7 @@ passport.use(new MicrosoftStrategy({
   clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
   callbackURL: process.env.NODE_ENV === 'production'
     ? 'https://fas-l450.onrender.com/api/auth/microsoft/callback'
-    : 'http://localhost:5000/api/auth/microsoft/callback',
+    : 'http://localhost:10000/api/auth/microsoft/callback',
   scope: ['email', 'offline_access', 'openid', 'profile'],
   tenant: process.env.MICROSOFT_TENANT_ID,
   authorizationURL: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
@@ -229,9 +230,9 @@ passport.use(new MicrosoftStrategy({
           microsoftId: profile.id,
           avatar: profile._json?.photo,
           type: 'user',
-          status: 'active',
+          status: 'pending',
           emailVerified: true,
-          registrationCompleted: true,
+          registrationCompleted: false, // Yêu cầu complete profile
           createdAt: new Date(),
           lastLogin: new Date()
         });

@@ -45,12 +45,20 @@ const AuthSuccess = () => {
         // Clear timeout since we got the response
         clearTimeout(timeoutId);
 
-        // Check user status and registration
-        const redirectPath = userData.status === 'pending' || !userData.registrationCompleted 
-          ? '/complete-profile' 
-          : destination;
+        // Điều hướng dựa trên trạng thái user
+        let redirectPath;
         
-        console.log('Computed redirectPath:', redirectPath);
+        if (userData.status === 'pending' || !userData.registrationCompleted) {
+          // User chưa hoàn thành profile -> đi đến complete-profile
+          redirectPath = '/complete-profile';
+          console.log('User needs to complete profile');
+        } else {
+          // User đã hoàn thành profile -> đi đến destination hoặc projects
+          redirectPath = destination === '/' ? '/projects' : destination;
+          console.log('User profile completed, redirecting to:', redirectPath);
+        }
+        
+        console.log('Final redirectPath:', redirectPath);
 
         navigate(redirectPath, { replace: true });
 
