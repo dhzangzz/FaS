@@ -154,12 +154,37 @@ router.get('/credentials', authenticateToken, async (req, res) => {
       
       // Tạo icon phù hợp với loại thiết bị
       const getDeviceIcon = (deviceName, authenticatorType) => {
-        if (deviceName.includes('Windows Hello')) return '🪟';
-        if (deviceName.includes('Touch ID') || deviceName.includes('Face ID')) return '📱';
-        if (deviceName.includes('iPhone')) return '📱';
-        if (deviceName.includes('iPad')) return '📱';
-        if (deviceName.includes('Android')) return '🤖';
-        if (deviceName.includes('Security Key')) return '🔑';
+        const name = deviceName.toLowerCase();
+        
+        // Security Key specific icons
+        if (name.includes('yubikey')) return '🔑';
+        if (name.includes('thiết bị đọc vân tay') || name.includes('fingerprint')) return '👆';
+        if (name.includes('qr code') || name.includes('(qr code)')) return '📱';
+        if (name.includes('fido2 security key')) return '🛡️';
+        if (name.includes('usb/nfc security key')) return '📶';
+        if (name.includes('security key')) return '🔐';
+        
+        // Platform-specific icons
+        if (name.includes('windows hello')) return '🪟';
+        if (name.includes('touch id') || name.includes('face id')) return '🍎';
+        if (name.includes('iphone')) return '📱';
+        if (name.includes('ipad')) return '📱';
+        if (name.includes('samsung')) return '📱';
+        if (name.includes('xiaomi')) return '📱';
+        if (name.includes('huawei')) return '📱';
+        if (name.includes('oppo')) return '📱';
+        if (name.includes('vivo')) return '📱';
+        if (name.includes('realme')) return '📱';
+        if (name.includes('oneplus')) return '📱';
+        if (name.includes('google pixel')) return '📱';
+        if (name.includes('android') || name.includes('vân tay') || name.includes('khuôn mặt')) return '🤖';
+        if (name.includes('edge')) return '🌀';
+        if (name.includes('chrome')) return '🌐';
+        if (name.includes('firefox')) return '🦊';
+        if (name.includes('safari')) return '🧭';
+        if (name.includes('opera')) return '🎭';
+        
+        // Fallback based on attachment type
         if (authenticatorType === 'cross-platform') return '🔑';
         return '🔒';
       };
@@ -186,13 +211,23 @@ router.get('/credentials', authenticateToken, async (req, res) => {
         isCurrent: index === 0,
         isPlatform: (cred.authenticatorType || 'platform') === 'platform',
         isSecurityKey: (cred.authenticatorType || 'platform') === 'cross-platform',
-        // Thông tin hiển thị
-        displayDate: new Date(cred.createdAt).toLocaleDateString('vi-VN'),
-        displayTime: new Date(cred.createdAt).toLocaleTimeString('vi-VN', { 
-          hour: '2-digit', 
-          minute: '2-digit' 
-        }),
-        lastUsedDate: new Date(cred.lastUsed || cred.createdAt).toLocaleDateString('vi-VN'),
+                 // Thông tin hiển thị (theo giờ Việt Nam GMT+7)
+         displayDate: new Date(cred.createdAt).toLocaleDateString('vi-VN', { 
+           timeZone: 'Asia/Ho_Chi_Minh' 
+         }),
+         displayTime: new Date(cred.createdAt).toLocaleTimeString('vi-VN', { 
+           timeZone: 'Asia/Ho_Chi_Minh',
+           hour: '2-digit', 
+           minute: '2-digit' 
+         }),
+         lastUsedDate: new Date(cred.lastUsed || cred.createdAt).toLocaleDateString('vi-VN', { 
+           timeZone: 'Asia/Ho_Chi_Minh' 
+         }),
+         lastUsedTime: new Date(cred.lastUsed || cred.createdAt).toLocaleTimeString('vi-VN', { 
+           timeZone: 'Asia/Ho_Chi_Minh',
+           hour: '2-digit', 
+           minute: '2-digit' 
+         }),
         // Thông tin kỹ thuật (cho debug)
         credentialBackedUp: cred.credentialBackedUp,
         transports: cred.transports || []

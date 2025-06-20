@@ -27,48 +27,213 @@ const challengeStore = new Map();
 // Helper functions để phân tích thông tin thiết bị
 const extractPlatform = (userAgent) => {
   const ua = userAgent.toLowerCase();
+  
+  // Mobile devices - chi tiết hơn
+  if (ua.includes('iphone')) {
+    // Detect iPhone models
+    if (ua.includes('iphone os 17') || ua.includes('iphone os 16')) return 'iPhone (iOS mới)';
+    if (ua.includes('iphone os 15')) return 'iPhone (iOS 15)';
+    if (ua.includes('iphone os 14')) return 'iPhone (iOS 14)';
+    return 'iPhone';
+  }
+  
+  if (ua.includes('ipad')) {
+    if (ua.includes('os 17') || ua.includes('os 16')) return 'iPad (iPadOS mới)';
+    return 'iPad';
+  }
+  
+  if (ua.includes('android')) {
+    // Detect Android device brands
+    if (ua.includes('samsung')) return 'Samsung Android';
+    if (ua.includes('huawei')) return 'Huawei Android';
+    if (ua.includes('xiaomi')) return 'Xiaomi Android';
+    if (ua.includes('oppo')) return 'OPPO Android';
+    if (ua.includes('vivo')) return 'Vivo Android';
+    if (ua.includes('realme')) return 'Realme Android';
+    if (ua.includes('oneplus')) return 'OnePlus Android';
+    if (ua.includes('google pixel') || ua.includes('pixel')) return 'Google Pixel';
+    if (ua.includes('lg')) return 'LG Android';
+    if (ua.includes('sony')) return 'Sony Android';
+    if (ua.includes('nokia')) return 'Nokia Android';
+    return 'Android';
+  }
+  
+  // Desktop platforms
+  if (ua.includes('windows nt 10')) return 'Windows 10/11';
+  if (ua.includes('windows nt 6.3')) return 'Windows 8.1';
+  if (ua.includes('windows nt 6.1')) return 'Windows 7';
   if (ua.includes('windows')) return 'Windows';
-  if (ua.includes('macintosh') || ua.includes('mac os')) return 'macOS';
-  if (ua.includes('iphone')) return 'iPhone';
-  if (ua.includes('ipad')) return 'iPad';
-  if (ua.includes('android')) return 'Android';
+  
+  if (ua.includes('macintosh') || ua.includes('mac os')) {
+    if (ua.includes('intel')) return 'Mac (Intel)';
+    if (ua.includes('ppc')) return 'Mac (PowerPC)';
+    return 'macOS';
+  }
+  
   if (ua.includes('linux')) return 'Linux';
-  return 'Unknown';
+  if (ua.includes('chromeos')) return 'Chrome OS';
+  
+  return 'Unknown Platform';
 };
 
 const extractVendor = (userAgent) => {
   const ua = userAgent.toLowerCase();
-  if (ua.includes('chrome/')) return 'Google Chrome';
+  
+  // IMPORTANT: Check more specific patterns first!
+  // Edge phải check trước Chrome vì Edge UA chứa cả "chrome" và "edg"
+  
+  // Mobile browsers - check specific ones first
+  if (ua.includes('mobile')) {
+    if (ua.includes('edga/') || ua.includes('edg/') || ua.includes('edge/')) return 'Edge Mobile';
+    if (ua.includes('samsung')) return 'Samsung Internet';
+    if (ua.includes('opr/') || ua.includes('opera')) return 'Opera Mobile';
+    if (ua.includes('firefox')) return 'Firefox Mobile';
+    if (ua.includes('safari') && !ua.includes('chrome')) return 'Safari Mobile';
+    if (ua.includes('chrome')) return 'Chrome Mobile'; // Cuối cùng vì nhiều browser fake Chrome
+  }
+  
+  // Desktop browsers - check specific ones first
+  if (ua.includes('edg/') || ua.includes('edge/')) return 'Microsoft Edge';
+  if (ua.includes('opr/') || ua.includes('opera')) return 'Opera';
+  if (ua.includes('vivaldi')) return 'Vivaldi';
+  if (ua.includes('brave')) return 'Brave';
+  if (ua.includes('yandex')) return 'Yandex Browser';
   if (ua.includes('firefox/')) return 'Mozilla Firefox';
   if (ua.includes('safari/') && !ua.includes('chrome')) return 'Safari';
-  if (ua.includes('edge/')) return 'Microsoft Edge';
-  if (ua.includes('opera/')) return 'Opera';
+  if (ua.includes('chrome/')) return 'Google Chrome'; // Cuối cùng vì nhiều browser dựa trên Chromium
+  
   return 'Unknown Browser';
 };
 
-const generateDeviceName = (deviceInfo, authenticatorType) => {
+const detectSecurityKeyType = (userAgent, platform, credentialInfo = {}) => {
+  const ua = userAgent.toLowerCase();
+  
+  // Detect potential security key types based on common patterns
+  // Note: This is best-effort detection since security keys don't expose their identity
+  
+  // Specific hardware/software detection
+  if (ua.includes('yubikey') || ua.includes('yubico')) {
+    return 'YubiKey';
+  }
+  
+  // Fingerprint reader detection patterns
+  if (ua.includes('fingerprint') || ua.includes('vincss') || ua.includes('biometric')) {
+    return 'Thiết bị đọc vân tay';
+  }
+  
+  // FIDO2 Alliance certified devices
+  if (ua.includes('fido2') || ua.includes('ctap2')) {
+    return 'FIDO2 Security Key';
+  }
+  
+  // Generic FIDO/WebAuthn patterns
+  if (ua.includes('fido') || ua.includes('webauthn')) {
+    return 'FIDO Security Key';
+  }
+  
+  // NFC/USB security key hints
+  if (ua.includes('nfc') || ua.includes('usb security')) {
+    return 'USB/NFC Security Key';
+  }
+  
+  // Platform-specific security keys với biometric hints
+  if (platform.includes('Windows')) {
+    // Có thể là external fingerprint reader trên Windows
+    return 'Security Key (Windows)';
+  } else if (platform.includes('Mac') || platform.includes('macOS')) {
+    return 'Security Key (Mac)';
+  } else if (platform.includes('Linux')) {
+    // Linux thường sử dụng external security devices
+    return 'Security Key (Linux)';
+  } else if (platform.includes('Android')) {
+    return 'Security Key (Android)';
+  } else if (platform.includes('iPhone') || platform.includes('iPad')) {
+    return 'Security Key (iOS)';
+  }
+  
+  return 'Security Key';
+};
+
+const generateDeviceName = (deviceInfo, authenticatorType, transports = []) => {
   const platform = deviceInfo.platform;
   const vendor = deviceInfo.vendor;
+  const userAgent = deviceInfo.userAgent.toLowerCase();
   
   // Tạo tên thiết bị dựa trên platform và authenticator type
   if (authenticatorType === 'platform') {
-    switch (platform) {
-      case 'Windows':
-        return 'Windows Hello';
-      case 'macOS':
-        return 'Touch ID / Face ID';
-      case 'iPhone':
-        return 'iPhone Touch ID / Face ID';
-      case 'iPad':
-        return 'iPad Touch ID / Face ID';
-      case 'Android':
-        return 'Android Fingerprint';
-      default:
-        return `${platform} Platform Authenticator`;
+    // Mobile devices
+    if (platform.includes('iPhone')) {
+      return `${platform} Touch ID / Face ID`;
     }
+    
+    if (platform.includes('iPad')) {
+      return `${platform} Touch ID / Face ID`;
+    }
+    
+    if (platform.includes('Android')) {
+      return `${platform} Vân tay / Khuôn mặt`;
+    }
+    
+    // Desktop devices
+    if (platform.includes('Windows')) {
+      return 'Windows Hello';
+    }
+    
+    if (platform.includes('Mac') || platform.includes('macOS')) {
+      return 'Mac Touch ID / Face ID';
+    }
+    
+    if (platform.includes('Linux')) {
+      return 'Linux Platform Authenticator';
+    }
+    
+    if (platform.includes('Chrome OS')) {
+      return 'Chrome OS Platform Authenticator';
+    }
+    
+    // Fallback với thông tin browser
+    return `${platform} Platform Authenticator (${vendor})`;
   } else {
     // Cross-platform authenticator (Security Key)
-    return `Security Key (${platform})`;
+    
+    // Smart detection based on transport and platform
+    const hasUSB = transports.includes('usb');
+    const hasNFC = transports.includes('nfc');
+    const hasBLE = transports.includes('ble');
+    const hasHybrid = transports.includes('hybrid');
+    
+    // Cross-device authentication (QR code với điện thoại)
+    if (hasHybrid) {
+      console.log('📱💻 Cross-device authentication detected (QR code)');
+      const securityKeyType = detectSecurityKeyType(deviceInfo.userAgent, platform);
+      return vendor ? `${securityKeyType} (QR Code) qua ${vendor}` : `${securityKeyType} (QR Code)`;
+    }
+    
+    // Nếu chỉ có USB và là desktop platform -> có thể là fingerprint reader
+    if (hasUSB && !hasNFC && !hasBLE && 
+        (platform.includes('Windows') || platform.includes('Mac') || platform.includes('Linux'))) {
+      
+      console.log('🔍 Potential fingerprint reader detected (USB-only, desktop platform)');
+      
+      // Detect explicit fingerprint patterns
+      if (userAgent.includes('fingerprint') || userAgent.includes('vincss') || userAgent.includes('biometric')) {
+        return vendor ? `Thiết bị đọc vân tay qua ${vendor}` : 'Thiết bị đọc vân tay';
+      }
+      
+      // Heuristic: USB-only trên desktop có thể là fingerprint reader
+      const securityKeyType = detectSecurityKeyType(deviceInfo.userAgent, platform);
+      return vendor ? `${securityKeyType} (có thể vân tay) qua ${vendor}` : `${securityKeyType} (có thể vân tay)`;
+    }
+    
+    // Standard security key detection
+    const securityKeyType = detectSecurityKeyType(deviceInfo.userAgent, platform);
+    
+    // Thêm thông tin browser cho context
+    if (vendor && vendor !== 'Unknown Browser') {
+      return `${securityKeyType} qua ${vendor}`;
+    }
+    
+    return securityKeyType;
   }
 };
 
@@ -338,17 +503,75 @@ router.post('/register/verify',
       const userAgent = req.headers['user-agent'] || '';
       const acceptLanguage = req.headers['accept-language'] || '';
       
+      console.log('🔍 Device detection details:');
+      console.log('- User Agent:', userAgent);
+      console.log('- sec-ch-ua-platform header:', req.headers['sec-ch-ua-platform']);
+      console.log('- sec-ch-ua header:', req.headers['sec-ch-ua']);
+      console.log('- Accept Language:', acceptLanguage);
+      console.log('- Authenticator Type:', authenticatorType);
+      
       // Phân tích thông tin thiết bị từ user agent
+      const detectedPlatform = extractPlatform(userAgent);
+      const detectedVendor = extractVendor(userAgent);
+      
+      console.log('- Detected Platform:', detectedPlatform);
+      console.log('- Detected Vendor:', detectedVendor);
+      
+      // Debug browser detection patterns
+      const ua = userAgent.toLowerCase();
+      console.log('🔍 Browser detection patterns:');
+      console.log('  - Contains "edga/":', ua.includes('edga/'));
+      console.log('  - Contains "edg/":', ua.includes('edg/'));
+      console.log('  - Contains "chrome":', ua.includes('chrome'));
+      console.log('  - Contains "safari":', ua.includes('safari'));
+      console.log('  - Contains "firefox":', ua.includes('firefox'));
+      console.log('  - Contains "mobile":', ua.includes('mobile'));
+      
       const deviceInfo = {
         userAgent: userAgent,
-        platform: req.headers['sec-ch-ua-platform'] || extractPlatform(userAgent),
-        vendor: extractVendor(userAgent),
+        platform: req.headers['sec-ch-ua-platform'] || detectedPlatform,
+        vendor: detectedVendor,
         language: acceptLanguage.split(',')[0] || 'en',
-        timeZone: req.headers['x-timezone'] || 'UTC'
+        timeZone: req.headers['x-timezone'] || 'Asia/Ho_Chi_Minh'
       };
 
-      // Tạo tên thiết bị thân thiện
-      const deviceName = generateDeviceName(deviceInfo, authenticatorType);
+      // Lấy transport info từ response
+      const transports = attestationResponse.response.transports || [];
+      console.log('- Transport methods:', transports);
+      
+      // Tạo tên thiết bị thân thiện với transport info
+      const deviceName = generateDeviceName(deviceInfo, authenticatorType, transports);
+      
+      console.log('📱 Final device info:');
+      console.log('- Device Name:', deviceName);
+      console.log('- Platform:', deviceInfo.platform);
+      console.log('- Vendor:', deviceInfo.vendor);
+      console.log('- Language:', deviceInfo.language);
+      console.log('- Transports:', transports);
+      console.log('- Is Security Key:', authenticatorType === 'cross-platform');
+      
+      if (authenticatorType === 'cross-platform') {
+        console.log('🔑 Security Key Detection:');
+        console.log('- Detected Type:', detectSecurityKeyType(userAgent, deviceInfo.platform));
+        console.log('- Will be displayed as:', deviceName);
+        
+        // Check for fingerprint patterns
+        if (userAgent.toLowerCase().includes('fingerprint') || 
+            userAgent.toLowerCase().includes('vincss') || 
+            userAgent.toLowerCase().includes('biometric')) {
+          console.log('👆 Fingerprint device detected!');
+        }
+        
+        // Analyze transport for potential fingerprint reader
+        if (transports.includes('usb') && !transports.includes('nfc') && !transports.includes('ble')) {
+          console.log('🔍 USB-only transport detected - potential fingerprint reader');
+        }
+        
+        // Analyze hybrid transport for cross-device
+        if (transports.includes('hybrid')) {
+          console.log('📱💻 Hybrid transport detected - likely QR code cross-device authentication');
+        }
+      }
 
       const newAuthenticator = new Authenticator({
         userId: user._id,

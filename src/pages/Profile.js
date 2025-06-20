@@ -635,7 +635,7 @@ function Profile() {
                                   📅 Đăng ký: {credential.displayDate} lúc {credential.displayTime}
                                 </Typography>
                                 <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
-                                  🕐 Sử dụng gần nhất: {credential.lastUsedDate}
+                                  🕐 Sử dụng gần nhất: {credential.lastUsedDate} {credential.lastUsedTime && `lúc ${credential.lastUsedTime}`}
                                 </Typography>
                                 {credential.usage.count > 0 && (
                                   <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
