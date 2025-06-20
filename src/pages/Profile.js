@@ -69,9 +69,9 @@ const FRAMEWORKS = [
 ];
 
 const EXPERIENCE_LEVELS = [
-  'Mới bắt đầu (< 1 năm)',
+  'Beginner (< 1 năm)',
   'Junior (1-3 năm)',
-  'Trung cấp (3-5 năm)',
+  'Mid-level (3-5 năm)',
   'Senior (5+ năm)'
 ];
 

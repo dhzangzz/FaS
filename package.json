@@ -52,13 +52,14 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "postinstall": "npm run build && cd server && npm install",
+    "postinstall": "npm run build && npm run check-build && cd server && npm install",
     "build": "react-scripts build",
+    "check-build": "node check-build.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "eject": "react-scripts eject",
     "dev": "concurrently \"nodemon server/index.js\" \"react-scripts start\"",
     "server": "nodemon server/index.js",
-    "heroku-postbuild": "npm install && npm run build",
+    "heroku-postbuild": "npm install && npm run build && npm run check-build",
     "install-all": "npm install",
     "check-env": "node check-env.js",
     "debug-db": "node debug-database.js"

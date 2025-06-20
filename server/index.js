@@ -1,4 +1,8 @@
+console.log('=== SERVER STARTUP BEGIN ===');
+console.log('Loading environment variables...');
 require('dotenv').config();
+
+console.log('Loading dependencies...');
 const express = require('express');
 const cors = require('./middleware/cors');
 const bcrypt = require('bcryptjs');
@@ -13,37 +17,67 @@ const { google } = require('googleapis');
 const securityMiddleware = require('./middleware/security');
 const cookieParser = require('cookie-parser');
 
+console.log('Dependencies loaded successfully');
+
+console.log('Loading routes...');
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
 const projectRoutes = require('./routes/project');
 const authRoutes = require('./routes/auth');
 const usersRoutes = require('./routes/user');
+console.log('Routes loaded successfully');
 
+console.log('Creating Express app...');
 const app = express();
 const PORT = process.env.PORT || 10000;
 
+console.log('=== ENVIRONMENT CHECK ===');
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('PORT:', PORT);
+console.log('MONGODB_URI exists:', !!process.env.MONGODB_URI);
+console.log('SESSION_SECRET exists:', !!process.env.SESSION_SECRET);
+console.log('JWT_SECRET exists:', !!process.env.JWT_SECRET);
+console.log('GOOGLE_CLIENT_ID exists:', !!process.env.GOOGLE_CLIENT_ID);
+console.log('GOOGLE_CLIENT_SECRET exists:', !!process.env.GOOGLE_CLIENT_SECRET);
+
 // Connect to MongoDB
+console.log('=== DATABASE CONNECTION ===');
+console.log('Connecting to MongoDB...');
 mongoose.connect(process.env.MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true
 })
 .then(() => {
-  console.log('Connected to MongoDB successfully');
+  console.log('✅ Connected to MongoDB successfully');
 })
 .catch((err) => {
-  console.error('MongoDB connection error:', err);
+  console.error('❌ MongoDB connection error:', err);
+  console.error('MongoDB URI format check:', process.env.MONGODB_URI ? 'URI exists' : 'URI missing');
 });
 
+console.log('=== MIDDLEWARE SETUP ===');
+console.log('Setting up security middleware...');
 // Apply security middleware
 app.use(securityMiddleware);
 
+console.log('Setting up CORS middleware...');
 // Apply CORS
 app.use(cors);
 
+console.log('Setting up body parsing middleware...');
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+console.log('Setting up request logging middleware...');
+// Log all incoming requests
+app.use((req, res, next) => {
+  console.log(`📨 ${new Date().toISOString()} - ${req.method} ${req.url}`);
+  console.log(`🌐 IP: ${req.ip}, User-Agent: ${req.get('User-Agent')}`);
+  next();
+});
+
+console.log('Setting up session middleware...');
 // Session configuration
 app.use(session({
   secret: process.env.SESSION_SECRET,
@@ -61,6 +95,7 @@ app.use(session({
   }
 }));
 
+console.log('Setting up Passport middleware...');
 // Initialize Passport
 app.use(passport.initialize());
 app.use(passport.session());
@@ -99,11 +134,27 @@ app.use((req, res, next) => {
   next();
 });
 
+console.log('=== ROUTES SETUP ===');
 // Routes PHẢI ĐẶT TRƯỚC static files
+console.log('Setting up API routes...');
 app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/users', usersRoutes);
+console.log('API routes configured successfully');
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  console.log('🏥 Health check requested');
+  res.status(200).json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV,
+    port: PORT,
+    mongoConnection: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
+});
 
 // OAuth callback route
 app.get('/oauth-callback', async (req, res) => {
@@ -185,37 +236,96 @@ app.get('/oauth-callback', async (req, res) => {
   }
 });
 
+console.log('=== STATIC FILES SETUP ===');
 // Serve static files from the React app in production
 if (process.env.NODE_ENV === 'production') {
+  const buildPath = path.join(__dirname, '../build');
+  const indexPath = path.join(buildPath, 'index.html');
+  
+  console.log('Production mode - Setting up static file serving');
+  console.log('Build path:', buildPath);
+  console.log('Index path:', indexPath);
+  
+  // Check if build directory exists
+  const fs = require('fs');
+  if (fs.existsSync(buildPath)) {
+    console.log('✅ Build directory exists');
+    if (fs.existsSync(indexPath)) {
+      console.log('✅ index.html exists');
+    } else {
+      console.log('❌ index.html NOT found');
+    }
+  } else {
+    console.log('❌ Build directory NOT found');
+  }
+  
   // Serve static files from the React app
-  app.use(express.static(path.join(__dirname, '../build')));
+  app.use(express.static(buildPath));
 
   // Handle React routing, return all requests to React app
   app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../build/index.html'));
+    console.log('Serving index.html for route:', req.path);
+    res.sendFile(indexPath);
   });
 } else {
+  console.log('Development mode - API only');
   app.get('/', (req, res) => {
     res.send('API is running...');
   });
 }
 
+console.log('Setting up error handling middleware...');
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error('Error details:', {
+  console.error('🚨 SERVER ERROR:', {
+    url: req.url,
+    method: req.method,
     message: err.message,
     stack: err.stack,
     code: err.code,
-    status: err.status
+    status: err.status,
+    timestamp: new Date().toISOString()
   });
+  
   res.status(err.status || 500).json({ 
     error: err.message || 'Something broke!',
     details: process.env.NODE_ENV === 'development' ? err.stack : undefined
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-  console.log('Environment:', process.env.NODE_ENV);
-  console.log('Static files path:', path.join(__dirname, '../build'));
-}); 
+// Handle uncaught exceptions
+process.on('uncaughtException', (err) => {
+  console.error('🚨 UNCAUGHT EXCEPTION:', err);
+  console.error('Stack:', err.stack);
+  process.exit(1);
+});
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('🚨 UNHANDLED REJECTION at:', promise, 'reason:', reason);
+});
+
+console.log('=== SERVER STARTUP ===');
+console.log('Starting server...');
+
+try {
+  const server = app.listen(PORT, () => {
+    console.log('🚀 SERVER STARTED SUCCESSFULLY!');
+    console.log(`✅ Server is running on port ${PORT}`);
+    console.log('🌍 Environment:', process.env.NODE_ENV);
+    console.log('📁 Static files path:', path.join(__dirname, '../build'));
+    console.log('🔗 URL:', process.env.NODE_ENV === 'production' ? 'https://fas-l450.onrender.com' : `http://localhost:${PORT}`);
+    console.log('=== SERVER READY ===');
+  });
+
+  server.on('error', (err) => {
+    console.error('🚨 SERVER ERROR:', err);
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} is already in use`);
+    }
+  });
+
+} catch (error) {
+  console.error('🚨 FAILED TO START SERVER:', error);
+  process.exit(1);
+} 

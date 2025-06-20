@@ -103,10 +103,10 @@ const userSchema = new mongoose.Schema({
   experienceLevel: {
     type: String,
     enum: [
-      'Beginner (< 1 year)',
-      'Junior (1-3 years)',
-      'Mid-level (3-5 years)',
-      'Senior (5+ years)'
+      'Beginner (< 1 năm)',
+      'Junior (1-3 năm)',
+      'Mid-level (3-5 năm)',
+      'Senior (5+ năm)'
     ]
   },
   programmingLanguages: [{
