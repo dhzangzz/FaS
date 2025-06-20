@@ -24,6 +24,54 @@ const { webauthnConfig } = require('../config/webauthn');
 // In-memory challenge store as fallback (for debugging)
 const challengeStore = new Map();
 
+// Helper functions để phân tích thông tin thiết bị
+const extractPlatform = (userAgent) => {
+  const ua = userAgent.toLowerCase();
+  if (ua.includes('windows')) return 'Windows';
+  if (ua.includes('macintosh') || ua.includes('mac os')) return 'macOS';
+  if (ua.includes('iphone')) return 'iPhone';
+  if (ua.includes('ipad')) return 'iPad';
+  if (ua.includes('android')) return 'Android';
+  if (ua.includes('linux')) return 'Linux';
+  return 'Unknown';
+};
+
+const extractVendor = (userAgent) => {
+  const ua = userAgent.toLowerCase();
+  if (ua.includes('chrome/')) return 'Google Chrome';
+  if (ua.includes('firefox/')) return 'Mozilla Firefox';
+  if (ua.includes('safari/') && !ua.includes('chrome')) return 'Safari';
+  if (ua.includes('edge/')) return 'Microsoft Edge';
+  if (ua.includes('opera/')) return 'Opera';
+  return 'Unknown Browser';
+};
+
+const generateDeviceName = (deviceInfo, authenticatorType) => {
+  const platform = deviceInfo.platform;
+  const vendor = deviceInfo.vendor;
+  
+  // Tạo tên thiết bị dựa trên platform và authenticator type
+  if (authenticatorType === 'platform') {
+    switch (platform) {
+      case 'Windows':
+        return 'Windows Hello';
+      case 'macOS':
+        return 'Touch ID / Face ID';
+      case 'iPhone':
+        return 'iPhone Touch ID / Face ID';
+      case 'iPad':
+        return 'iPad Touch ID / Face ID';
+      case 'Android':
+        return 'Android Fingerprint';
+      default:
+        return `${platform} Platform Authenticator`;
+    }
+  } else {
+    // Cross-platform authenticator (Security Key)
+    return `Security Key (${platform})`;
+  }
+};
+
 // Database cleanup function
 const cleanupAuthenticators = async () => {
   try {
@@ -285,6 +333,23 @@ router.post('/register/verify',
         });
       }
 
+      // Lấy thông tin chi tiết từ request
+      const { authenticatorType = 'platform' } = req.body;
+      const userAgent = req.headers['user-agent'] || '';
+      const acceptLanguage = req.headers['accept-language'] || '';
+      
+      // Phân tích thông tin thiết bị từ user agent
+      const deviceInfo = {
+        userAgent: userAgent,
+        platform: req.headers['sec-ch-ua-platform'] || extractPlatform(userAgent),
+        vendor: extractVendor(userAgent),
+        language: acceptLanguage.split(',')[0] || 'en',
+        timeZone: req.headers['x-timezone'] || 'UTC'
+      };
+
+      // Tạo tên thiết bị thân thiện
+      const deviceName = generateDeviceName(deviceInfo, authenticatorType);
+
       const newAuthenticator = new Authenticator({
         userId: user._id,
         credentialID: Buffer.from(credentialID),
@@ -293,6 +358,14 @@ router.post('/register/verify',
         credentialDeviceType: credentialDeviceType || 'platform',
         credentialBackedUp: credentialBackedUp || false,
         transports: attestationResponse.response.transports || [],
+        // Thông tin chi tiết mới
+        deviceName: deviceName,
+        deviceInfo: deviceInfo,
+        authenticatorType: authenticatorType,
+        attachmentType: authenticatorType,
+        registrationMethod: 'manual',
+        lastUsed: new Date(),
+        usageCount: 1
       });
 
       console.log('💾 Saving authenticator to database...');
@@ -810,9 +883,24 @@ router.post('/login/verify',
         });
       }
 
-      // Cập nhật counter
+      // Cập nhật counter và thông tin sử dụng
       authenticator.counter = authenticationInfo.newCounter;
-      await authenticator.save();
+      
+      // Cập nhật thông tin sử dụng nếu có method updateUsage
+      try {
+        if (authenticator.updateUsage) {
+          await authenticator.updateUsage();
+        } else {
+          // Fallback cho các authenticator cũ
+          authenticator.lastUsed = new Date();
+          authenticator.usageCount = (authenticator.usageCount || 0) + 1;
+          await authenticator.save();
+        }
+      } catch (updateError) {
+        console.warn('Could not update usage info:', updateError.message);
+        // Vẫn tiếp tục với login
+        await authenticator.save();
+      }
 
       // Cập nhật lastLogin
       user.lastLogin = new Date();

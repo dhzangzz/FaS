@@ -143,16 +143,61 @@ router.get('/credentials', authenticateToken, async (req, res) => {
     });
     
     // Always return array with proper format
-    const result = credentials.map((cred, index) => ({
-      _id: cred._id,
-      name: `Windows Hello - ${new Date(cred.createdAt).toLocaleDateString()}`,
-      deviceType: cred.credentialDeviceType || 'platform',
-      createdAt: cred.createdAt,
-      lastUsed: cred.updatedAt || cred.createdAt,
-      // Additional UI info
-      isActive: true,
-      isCurrent: index === 0
-    }));
+    const result = credentials.map((cred, index) => {
+      // Sử dụng method getFriendlyName nếu có, hoặc fallback
+      let deviceName;
+      try {
+        deviceName = cred.getFriendlyName ? cred.getFriendlyName() : (cred.deviceName || 'Unknown Device');
+      } catch (error) {
+        deviceName = cred.deviceName || 'Unknown Device';
+      }
+      
+      // Tạo icon phù hợp với loại thiết bị
+      const getDeviceIcon = (deviceName, authenticatorType) => {
+        if (deviceName.includes('Windows Hello')) return '🪟';
+        if (deviceName.includes('Touch ID') || deviceName.includes('Face ID')) return '📱';
+        if (deviceName.includes('iPhone')) return '📱';
+        if (deviceName.includes('iPad')) return '📱';
+        if (deviceName.includes('Android')) return '🤖';
+        if (deviceName.includes('Security Key')) return '🔑';
+        if (authenticatorType === 'cross-platform') return '🔑';
+        return '🔒';
+      };
+      
+      return {
+        _id: cred._id,
+        name: deviceName,
+        deviceType: cred.credentialDeviceType || 'platform',
+        authenticatorType: cred.authenticatorType || 'platform',
+        attachmentType: cred.attachmentType || 'platform',
+        icon: getDeviceIcon(deviceName, cred.authenticatorType),
+        deviceInfo: {
+          platform: cred.deviceInfo?.platform || 'Unknown',
+          browser: cred.deviceInfo?.vendor || 'Unknown',
+          language: cred.deviceInfo?.language || 'en'
+        },
+        usage: {
+          count: cred.usageCount || 0,
+          lastUsed: cred.lastUsed || cred.updatedAt || cred.createdAt,
+          createdAt: cred.createdAt
+        },
+        // Trạng thái và metadata
+        isActive: cred.isActive !== false,
+        isCurrent: index === 0,
+        isPlatform: (cred.authenticatorType || 'platform') === 'platform',
+        isSecurityKey: (cred.authenticatorType || 'platform') === 'cross-platform',
+        // Thông tin hiển thị
+        displayDate: new Date(cred.createdAt).toLocaleDateString('vi-VN'),
+        displayTime: new Date(cred.createdAt).toLocaleTimeString('vi-VN', { 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        }),
+        lastUsedDate: new Date(cred.lastUsed || cred.createdAt).toLocaleDateString('vi-VN'),
+        // Thông tin kỹ thuật (cho debug)
+        credentialBackedUp: cred.credentialBackedUp,
+        transports: cred.transports || []
+      };
+    });
     
     console.log('✅ Sending formatted credentials:', result.length, 'items');
     

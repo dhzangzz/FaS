@@ -221,7 +221,7 @@ const PasskeyRegistration = ({ onSuccess }) => {
           onChange={(e) => setAttachment(e.target.value)}
           sx={{ color: '#ffffff' }}
         >
-          <MenuItem value="platform">Thiết bị hiện tại (Windows Hello / Touch ID)</MenuItem>
+          <MenuItem value="platform">Thiết bị hiện tại</MenuItem>
           <MenuItem value="cross-platform">Security key / Điện thoại</MenuItem>
         </Select>
       </FormControl>

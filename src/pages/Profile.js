@@ -566,34 +566,121 @@ function Profile() {
                 
                 {(Array.isArray(credentials) && credentials.length > 0) ? (
                   <List sx={{ pt: 1 }}>
-                    {credentials.map((credential) => (
+                    {credentials.map((credential, index) => (
                       <ListItem 
                         key={credential._id}
                         sx={{ 
-                          bgcolor: 'rgba(255,255,255,0.1)',
+                          bgcolor: credential.isCurrent ? 'rgba(76, 175, 80, 0.2)' : 'rgba(255,255,255,0.1)',
                           borderRadius: 2,
                           mb: 1,
-                          '&:last-child': { mb: 0 }
+                          border: credential.isCurrent ? '1px solid rgba(76, 175, 80, 0.5)' : '1px solid transparent',
+                          '&:last-child': { mb: 0 },
+                          transition: 'all 0.3s ease'
                         }}
                       >
+                        <Box sx={{ mr: 2, fontSize: '1.5rem' }}>
+                          {credential.icon}
+                        </Box>
                         <ListItemText
-                          primary={credential.name || 'Unnamed Credential'}
+                          primary={
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Typography variant="subtitle1" sx={{ color: '#ffffff', fontWeight: 'medium' }}>
+                                {credential.name}
+                              </Typography>
+                              {credential.isCurrent && (
+                                <Chip 
+                                  label="Hiện tại" 
+                                  size="small" 
+                                  sx={{ 
+                                    bgcolor: 'rgba(76, 175, 80, 0.3)', 
+                                    color: '#4CAF50',
+                                    fontSize: '0.7rem',
+                                    height: '20px'
+                                  }} 
+                                />
+                              )}
+                              {credential.isPlatform && (
+                                <Chip 
+                                  label="Platform" 
+                                  size="small" 
+                                  sx={{ 
+                                    bgcolor: 'rgba(33, 150, 243, 0.3)', 
+                                    color: '#2196F3',
+                                    fontSize: '0.7rem',
+                                    height: '20px'
+                                  }} 
+                                />
+                              )}
+                              {credential.isSecurityKey && (
+                                <Chip 
+                                  label="Security Key" 
+                                  size="small" 
+                                  sx={{ 
+                                    bgcolor: 'rgba(255, 152, 0, 0.3)', 
+                                    color: '#FF9800',
+                                    fontSize: '0.7rem',
+                                    height: '20px'
+                                  }} 
+                                />
+                              )}
+                            </Box>
+                          }
                           secondary={
-                            <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)' }}>
-                              Created: {new Date(credential.createdAt).toLocaleDateString()}
-                            </Typography>
+                            <Box sx={{ mt: 0.5 }}>
+                              <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 0.5 }}>
+                                {credential.deviceInfo.platform} • {credential.deviceInfo.browser}
+                              </Typography>
+                              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+                                  📅 Đăng ký: {credential.displayDate} lúc {credential.displayTime}
+                                </Typography>
+                                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+                                  🕐 Sử dụng gần nhất: {credential.lastUsedDate}
+                                </Typography>
+                                {credential.usage.count > 0 && (
+                                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+                                    📊 Đã sử dụng: {credential.usage.count} lần
+                                  </Typography>
+                                )}
+                              </Box>
+                              {credential.transports && credential.transports.length > 0 && (
+                                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5, display: 'block' }}>
+                                  Hỗ trợ: {credential.transports.join(', ')}
+                                </Typography>
+                              )}
+                            </Box>
                           }
                           sx={{ color: '#ffffff' }}
                         />
                         <ListItemSecondaryAction>
-                          <IconButton
-                            edge="end"
-                            aria-label="delete"
-                            onClick={() => handleDeleteCredential(credential._id)}
-                            sx={{ color: 'rgba(255,255,255,0.8)', '&:hover': { color: '#ff4444' } }}
-                          >
-                            <DeleteIcon />
-                          </IconButton>
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'end', gap: 0.5 }}>
+                            {credential.isActive && (
+                              <Chip 
+                                label="Hoạt động" 
+                                size="small" 
+                                sx={{ 
+                                  bgcolor: 'rgba(76, 175, 80, 0.2)', 
+                                  color: '#4CAF50',
+                                  fontSize: '0.7rem',
+                                  height: '20px'
+                                }} 
+                              />
+                            )}
+                            <IconButton
+                              edge="end"
+                              aria-label="delete"
+                              onClick={() => handleDeleteCredential(credential._id)}
+                              sx={{ 
+                                color: 'rgba(255,255,255,0.8)', 
+                                '&:hover': { 
+                                  color: '#ff4444',
+                                  bgcolor: 'rgba(255, 68, 68, 0.1)'
+                                }
+                              }}
+                            >
+                              <DeleteIcon />
+                            </IconButton>
+                          </Box>
                         </ListItemSecondaryAction>
                       </ListItem>
                     ))}
