@@ -1,8 +1,8 @@
-# FaS - WebAuthn/Passkey Authentication Service
+# 🔑 FaS WebAuthn SDK - Documentation
 
-## Giới thiệu
+## 🎯 Tích hợp xác thực Passkey chỉ trong 5 phút!
 
-FaS là một dịch vụ xác thực sử dụng WebAuthn/Passkey, cho phép các ứng dụng bên thứ ba tích hợp xác thực không mật khẩu một cách dễ dàng và an toàn.
+FaS (FIDO2 as Service) là platform B2B2C cung cấp dịch vụ xác thực không mật khẩu sử dụng công nghệ WebAuthn/Passkey. SDK này giúp developers tích hợp xác thực Passkey vào website của mình một cách đơn giản và nhanh chóng.
 
 ## Tính năng
 

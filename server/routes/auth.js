@@ -9,7 +9,7 @@ const { authLimiter } = require('../middleware/rateLimiter');
 const { authenticateToken } = require('../middleware/auth');
 const sendEmail = require('../utils/email');
 
-// Middleware to check if user is authenticated
+// Middleware kiểm tra user đã xác thực
 const isAuthenticated = (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) {
@@ -25,7 +25,7 @@ const isAuthenticated = (req, res, next) => {
   }
 };
 
-// Get current user info
+// Lấy thông tin user hiện tại
 router.get('/me', authenticateToken, async (req, res) => {
   try {
     console.log('GET /me - User from token:', req.user);
@@ -72,19 +72,19 @@ router.post('/register', authLimiter, async (req, res) => {
     }
 
     // Kiểm tra email đã tồn tại
-    const existingUser = await User.findOne({ 
-      $or: [
-        { email },
-        { googleId: { $exists: true } },
-        { microsoftId: { $exists: true } }
-      ]
-    });
+    const existingUser = await User.findOne({ email });
     
     if (existingUser) {
-      if (existingUser.email === email) {
-        return res.status(400).json({ error: 'Email đã được sử dụng' });
+      // Nếu tài khoản có OAuth ID, nghĩa là đã đăng ký bằng Google/Microsoft
+      if (existingUser.googleId || existingUser.microsoftId) {
+        const authMethod = existingUser.googleId ? 'Google' : 'Microsoft';
+        return res.status(400).json({ 
+          error: `Email này đã được đăng ký bằng ${authMethod}. Vui lòng đăng nhập bằng ${authMethod}.`,
+          authMethod: authMethod.toLowerCase()
+        });
       }
-      return res.status(400).json({ error: 'Tài khoản đã tồn tại với phương thức đăng nhập khác' });
+      // Nếu là tài khoản thường
+      return res.status(400).json({ error: 'Email đã được sử dụng' });
     }
 
     // Tạo user mới

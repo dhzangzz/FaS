@@ -21,6 +21,9 @@ const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 
 const { webauthnConfig } = require('../config/webauthn');
 
+// Import projectAuth middleware
+const { projectAuth } = require('../middleware/projectAuth');
+
 // In-memory challenge store as fallback (for debugging)
 const challengeStore = new Map();
 
@@ -31,7 +34,7 @@ const extractPlatform = (userAgent) => {
   // Mobile devices - chi tiết hơn
   if (ua.includes('iphone')) {
     // Detect iPhone models
-    if (ua.includes('iphone os 17') || ua.includes('iphone os 16')) return 'iPhone (iOS mới)';
+    if (ua.includes('iphone os 17') || ua.includes('iphone os 16')) return 'iPhone';
     if (ua.includes('iphone os 15')) return 'iPhone (iOS 15)';
     if (ua.includes('iphone os 14')) return 'iPhone (iOS 14)';
     return 'iPhone';
@@ -205,8 +208,22 @@ const generateDeviceName = (deviceInfo, authenticatorType, transports = []) => {
     // Cross-device authentication (QR code với điện thoại)
     if (hasHybrid) {
       console.log('📱💻 Cross-device authentication detected (QR code)');
+      
+      // Enhanced naming for cross-device
+      if (platform.includes('Windows') || platform.includes('Mac') || platform.includes('Linux')) {
+        // Desktop browser tạo QR, mobile device scan
+        return `📱 Điện thoại (quét QR từ ${platform})`;
+      } else if (platform.includes('iPhone') || platform.includes('iPad')) {
+        // iOS device có thể tạo QR cho device khác
+        return `💻 Thiết bị khác (quét QR từ ${platform})`;
+      } else if (platform.includes('Android')) {
+        // Android device có thể tạo QR cho device khác  
+        return `💻 Thiết bị khác (quét QR từ ${platform})`;
+      }
+      
+      // Fallback cho cross-device
       const securityKeyType = detectSecurityKeyType(deviceInfo.userAgent, platform);
-      return vendor ? `${securityKeyType} (QR Code) qua ${vendor}` : `${securityKeyType} (QR Code)`;
+      return vendor ? `${securityKeyType} (Cross-Device) qua ${vendor}` : `${securityKeyType} (Cross-Device)`;
     }
     
     // Nếu chỉ có USB và là desktop platform -> có thể là fingerprint reader
@@ -252,7 +269,7 @@ const cleanupAuthenticators = async () => {
       ]
     });
     
-    console.log(`Found ${invalidAuthenticators.length} authenticators with invalid counters`);
+    console.log(`Tìm thấy ${invalidAuthenticators.length} authenticators với counter không hợp lệ`);
     
     let fixedCount = 0;
     for (const auth of invalidAuthenticators) {
@@ -263,7 +280,7 @@ const cleanupAuthenticators = async () => {
       fixedCount++;
     }
     
-    console.log(`Database cleanup complete. Fixed ${fixedCount} authenticators.`);
+    console.log(`Hoàn thành dọn dẹp database. Đã sửa ${fixedCount} authenticators.`);
     return { success: true, fixedCount };
   } catch (error) {
     console.error('Database cleanup error:', error);
@@ -288,6 +305,360 @@ const logRequest = (req, res, next) => {
 
 // API public cho project tích hợp
 router.use('/public-*', logRequest, apiLimiter);
+
+// ===========================================
+// PUBLIC INTEGRATION APIs
+// ===========================================
+
+// Public registration start (for external integration)
+router.post('/public-register/start', 
+  projectAuth, // Verify clientID/clientSecret
+  webauthnRegistrationLimiter,
+  async (req, res) => {
+    try {
+      const { email, fullname } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ error: 'Email is required' });
+      }
+
+      console.log('🔧 Public registration start for:', email, 'Project:', req.project.name);
+
+      // Find or create user
+      let user = await User.findOne({ email });
+      if (!user) {
+        // Create user for external integration
+        user = new User({
+          email,
+          fullname: fullname || email,
+          isExternalUser: true, // Flag for external users
+          projectId: req.project._id,
+          registrationCompleted: false
+        });
+        await user.save();
+        console.log('👤 Created new external user:', email);
+      }
+
+      // Check existing authenticators
+      const authenticators = await Authenticator.find({ userId: user._id });
+      const excludeCredentials = authenticators.map(auth => ({
+        id: Buffer.isBuffer(auth.credentialID) 
+          ? isoBase64URL.fromBuffer(auth.credentialID)
+          : auth.credentialID,
+        type: 'public-key',
+        transports: auth.transports || [],
+      }));
+
+      // Generate registration options
+      const options = await generateRegistrationOptions({
+        rpName: webauthnConfig.rpName,
+        rpID: webauthnConfig.rpID,
+        userID: Buffer.from(user._id.toString(), 'utf8'),
+        userName: user.email,
+        userDisplayName: user.fullname || user.email,
+        excludeCredentials,
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          residentKey: 'preferred',
+          userVerification: 'required',
+        },
+        supportedAlgorithmIDs: webauthnConfig.supportedAlgorithmIDs,
+        timeout: webauthnConfig.timeout,
+      });
+
+      // Store challenge in memory with project + email key
+      const challengeKey = `${req.project._id}:${email}`;
+      challengeStore.set(challengeKey, {
+        challenge: options.challenge,
+        timestamp: Date.now(),
+        projectId: req.project._id,
+        userId: user._id
+      });
+
+      console.log('💾 Stored challenge for public registration:', challengeKey);
+
+      res.json(options);
+    } catch (error) {
+      console.error('Public registration start error:', error);
+      res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
+    }
+  }
+);
+
+// Public registration finish (for external integration)
+router.post('/public-register/finish',
+  projectAuth, // Verify clientID/clientSecret  
+  webauthnRegistrationLimiter,
+  async (req, res) => {
+    try {
+      const { email, credential } = req.body;
+      
+      if (!email || !credential) {
+        return res.status(400).json({ error: 'Email and credential are required' });
+      }
+
+      console.log('🔧 Public registration finish for:', email, 'Project:', req.project.name);
+
+      // Find user
+      const user = await User.findOne({ 
+        email, 
+        projectId: req.project._id 
+      });
+      
+      if (!user) {
+        return res.status(404).json({ error: 'Không tìm thấy người dùng' });
+      }
+
+      // Get stored challenge
+      const challengeKey = `${req.project._id}:${email}`;
+      const storedChallenge = challengeStore.get(challengeKey);
+      
+      if (!storedChallenge) {
+        return res.status(400).json({ error: 'Challenge not found or expired' });
+      }
+
+      // Verify registration
+      const verification = await verifyRegistrationResponse({
+        response: credential,
+        expectedChallenge: storedChallenge.challenge,
+        expectedOrigin: req.headers.origin,
+        expectedRPID: webauthnConfig.rpID,
+        requireUserVerification: true,
+      });
+
+      if (!verification.verified) {
+        return res.status(400).json({ error: 'Xác minh đăng ký thất bại' });
+      }
+
+      // Save authenticator
+      const { credential: credInfo, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+      
+      const newAuthenticator = new Authenticator({
+        userId: user._id,
+        credentialID: credInfo.id,
+        credentialPublicKey: credInfo.publicKey,
+        counter: credInfo.counter || 0,
+        credentialDeviceType: credentialDeviceType || 'platform',
+        credentialBackedUp: credentialBackedUp || false,
+        transports: credential.response?.transports || [],
+        projectId: req.project._id, // Associate with project
+      });
+
+      await newAuthenticator.save();
+      
+      // Cleanup challenge
+      challengeStore.delete(challengeKey);
+
+      // Generate JWT for external use
+      const token = jwt.sign(
+        { 
+          userId: user._id, 
+          email: user.email,
+          projectId: req.project._id,
+          type: 'external'
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      console.log('✅ Public registration successful for:', email);
+
+      res.json({ 
+        success: true, 
+        token,
+        user: {
+          id: user._id,
+          email: user.email,
+          fullname: user.fullname
+        }
+      });
+
+    } catch (error) {
+      console.error('Public registration finish error:', error);
+      res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
+    }
+  }
+);
+
+// Public authentication start (for external integration)
+router.post('/public-authenticate/start',
+  projectAuth,
+  webauthnAuthLimiter,
+  async (req, res) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ error: 'Email là bắt buộc' });
+      }
+
+      console.log('🔧 Public authentication start for:', email, 'Project:', req.project.name);
+
+      // Find user
+      const user = await User.findOne({ 
+        email,
+        projectId: req.project._id 
+      });
+      
+      if (!user) {
+        // Don't reveal user existence
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // Get user's authenticators
+      const authenticators = await Authenticator.find({ 
+        userId: user._id,
+        projectId: req.project._id 
+      });
+      
+      if (authenticators.length === 0) {
+        return res.status(400).json({ error: 'Không tìm thấy thiết bị nào cho người dùng này' });
+      }
+
+      const allowCredentials = authenticators.map(auth => ({
+        id: Buffer.isBuffer(auth.credentialID) 
+          ? isoBase64URL.fromBuffer(auth.credentialID)
+          : auth.credentialID,
+        type: 'public-key',
+        transports: auth.transports || [],
+      }));
+
+      // Generate authentication options
+      const options = await generateAuthenticationOptions({
+        rpID: webauthnConfig.rpID,
+        allowCredentials,
+        userVerification: 'required',
+        timeout: webauthnConfig.timeout,
+      });
+
+      // Store challenge
+      const challengeKey = `${req.project._id}:${email}`;
+      challengeStore.set(challengeKey, {
+        challenge: options.challenge,
+        timestamp: Date.now(),
+        projectId: req.project._id,
+        userId: user._id
+      });
+
+      console.log('💾 Stored challenge for public authentication:', challengeKey);
+
+      res.json(options);
+
+    } catch (error) {
+      console.error('Public authentication start error:', error);
+      res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
+    }
+  }
+);
+
+// Public authentication finish (for external integration)
+router.post('/public-authenticate/finish',
+  projectAuth,
+  webauthnAuthLimiter,
+  async (req, res) => {
+    try {
+      const { email, credential } = req.body;
+      
+      if (!email || !credential) {
+        return res.status(400).json({ error: 'Email và thông tin xác thực là bắt buộc' });
+      }
+
+      console.log('🔧 Public authentication finish for:', email, 'Project:', req.project.name);
+
+      // Find user
+      const user = await User.findOne({ 
+        email,
+        projectId: req.project._id 
+      });
+      
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      // Get stored challenge
+      const challengeKey = `${req.project._id}:${email}`;
+      const storedChallenge = challengeStore.get(challengeKey);
+      
+      if (!storedChallenge) {
+        return res.status(400).json({ error: 'Challenge not found or expired' });
+      }
+
+      // Find authenticator
+      let credentialIDBuffer;
+      try {
+        credentialIDBuffer = Buffer.from(isoBase64URL.toBuffer(credential.id));
+      } catch (error) {
+        return res.status(400).json({ error: 'Định dạng ID thiết bị không hợp lệ' });
+      }
+
+      const authenticator = await Authenticator.findOne({
+        credentialID: credentialIDBuffer,
+        userId: user._id,
+        projectId: req.project._id
+      });
+
+      if (!authenticator) {
+        return res.status(400).json({ error: 'Không tìm thấy thiết bị xác thực' });
+      }
+
+      // Verify authentication
+      const verification = await verifyAuthenticationResponse({
+        response: credential,
+        expectedChallenge: storedChallenge.challenge,
+        expectedOrigin: req.headers.origin,
+        expectedRPID: webauthnConfig.rpID,
+        authenticator: {
+          credentialID: authenticator.credentialID,
+          credentialPublicKey: authenticator.credentialPublicKey,
+          counter: authenticator.counter || 0,
+        },
+        requireUserVerification: true,
+      });
+
+      if (!verification.verified) {
+        return res.status(400).json({ error: 'Authentication verification failed' });
+      }
+
+      // Update counter
+      if (verification.authenticationInfo.newCounter !== undefined) {
+        authenticator.counter = verification.authenticationInfo.newCounter;
+        authenticator.lastUsed = new Date();
+        await authenticator.save();
+      }
+
+      // Cleanup challenge  
+      challengeStore.delete(challengeKey);
+
+      // Generate JWT for external use
+      const token = jwt.sign(
+        { 
+          userId: user._id, 
+          email: user.email,
+          projectId: req.project._id,
+          type: 'external'
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h' }
+      );
+
+      console.log('✅ Public authentication successful for:', email);
+
+      res.json({ 
+        success: true, 
+        token,
+        user: {
+          id: user._id,
+          email: user.email,
+          fullname: user.fullname
+        }
+      });
+
+    } catch (error) {
+      console.error('Public authentication finish error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+);
 
 // Đăng ký passkey
 router.post('/register/options', 

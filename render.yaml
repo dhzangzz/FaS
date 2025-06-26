@@ -12,24 +12,31 @@ services:
       - key: MONGODB_URI
         value: mongodb+srv://FaSDB:FaSDB-Nhom40@fasdb.daingfd.mongodb.net/fas
       - key: SESSION_SECRET
-        value: 678cc5858b6903892018dd8a90d647f4ecc5ef42820d85a56c2bdeba2263cb3c
+        sync: false  # Set in Render Dashboard manually
       - key: JWT_SECRET
-        value: b6e478bfa5fb936ac853fc0cb5b7a0872d6080b4775987c0d499bf02db63059b6132f467c4a80a760d4218ca88a59edb027a5501f6c84bc67f111f2740621d98
+        sync: false  # Set in Render Dashboard manually
       - key: RP_NAME
         value: FaS
       - key: RP_ID
         value: fas-l450.onrender.com
       - key: ORIGIN
         value: https://fas-l450.onrender.com
-      # Google OAuth
+      # Google OAuth - SET IN RENDER DASHBOARD
       - key: GOOGLE_CLIENT_ID
-        value: your-google-client-id
+        sync: false  # Set manually for security
       - key: GOOGLE_CLIENT_SECRET
-        value: your-google-client-secret
-      # Microsoft OAuth
+        sync: false  # Set manually for security
+      # Microsoft OAuth - SET IN RENDER DASHBOARD
       - key: MICROSOFT_CLIENT_ID
-        value: your-microsoft-client-id
+        sync: false  # Set manually for security
       - key: MICROSOFT_CLIENT_SECRET
-        value: your-microsoft-client-secret
+        sync: false  # Set manually for security
       - key: MICROSOFT_TENANT_ID
-        value: your-microsoft-tenant-id 
+        sync: false  # Set manually for security
+      # FaS SDK Configuration - SET IN RENDER DASHBOARD
+      - key: REACT_APP_FAS_CLIENT_ID
+        sync: false  # Set manually for security
+      - key: REACT_APP_FAS_CLIENT_SECRET
+        sync: false  # Set manually for security
+      - key: REACT_APP_FAS_API_BASE
+        value: https://fas-l450.onrender.com/api/webauthn 

@@ -35,7 +35,7 @@
       checkAuth();
     }, []);
 
-    // Setup axios interceptors
+    // Thiết lập axios interceptors
     useEffect(() => {
       // Request interceptor
       const requestInterceptor = api.interceptors.request.use(
@@ -64,7 +64,7 @@
               }
             } catch (refreshError) {
               localStorage.clear();
-              // Only redirect to login if not already on login/register pages
+              // Chỉ redirect đến login nếu không đang ở trang login/register
               if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
                 window.location.href = '/login';
               }
@@ -75,7 +75,7 @@
         }
       );
 
-      // Cleanup
+      // Dọn dẹp
       return () => {
         api.interceptors.request.eject(requestInterceptor);
         api.interceptors.response.eject(responseInterceptor);

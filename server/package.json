@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "build": "echo No build step"
+    "build": "echo No build step",
+    "setup-admin": "node setup-admin.js",
+    "create-admin": "node setup-admin.js",
+    "promote-admin": "node promote-admin.js"
   },
   "dependencies": {
     "@simplewebauthn/server": "^13.1.1",

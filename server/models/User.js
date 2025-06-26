@@ -83,6 +83,26 @@ const userSchema = new mongoose.Schema({
     enum: ['admin', 'user', 'project_user'],
     default: 'user'
   },
+  // Admin security fields
+  adminSecurityLevel: {
+    type: String,
+    enum: ['standard', 'super'],
+    default: 'standard',
+    required: function() {
+      return this.type === 'admin';
+    }
+  },
+  adminLoginAttempts: {
+    type: Number,
+    default: 0
+  },
+  adminLockedUntil: {
+    type: Date
+  },
+  adminLastSecurityCheck: {
+    type: Date,
+    default: Date.now
+  },
   hasPasskey: {
     type: Boolean,
     default: false
@@ -117,7 +137,17 @@ const userSchema = new mongoose.Schema({
   }],
   bio: {
     type: String
-  }
+  },
+  // Add fields for external integration
+  isExternalUser: {
+    type: Boolean,
+    default: false
+  },
+  projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    default: null
+  },
 }, {
   timestamps: true
 });

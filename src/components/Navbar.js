@@ -22,6 +22,10 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import PersonIcon from '@mui/icons-material/Person';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import PeopleIcon from '@mui/icons-material/People';
+import AnalyticsIcon from '@mui/icons-material/Analytics';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -148,6 +152,32 @@ const Navbar = () => {
                   <PersonIcon fontSize="small" />
                   Hồ sơ cá nhân
                 </MenuItem>
+                
+                {/* Admin Menu */}
+                {user.type === 'admin' && (
+                  <>
+                    <Divider sx={{ my: 1 }} />
+                    <Box sx={{ px: 2, py: 1 }}>
+                      <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase' }}>
+                        Admin Panel
+                      </Typography>
+                    </Box>
+                    <MenuItem onClick={() => navigate('/admin')} sx={{ gap: 1.5 }}>
+                      <DashboardIcon fontSize="small" />
+                      Dashboard
+                    </MenuItem>
+                    <MenuItem onClick={() => navigate('/admin/users')} sx={{ gap: 1.5 }}>
+                      <PeopleIcon fontSize="small" />
+                      Quản lý Users
+                    </MenuItem>
+                    <MenuItem onClick={() => navigate('/admin/analytics')} sx={{ gap: 1.5 }}>
+                      <AnalyticsIcon fontSize="small" />
+                      Analytics
+                    </MenuItem>
+                    <Divider sx={{ my: 1 }} />
+                  </>
+                )}
+                
                 <MenuItem onClick={handleLogout} sx={{ gap: 1.5 }}>
                   <LogoutIcon fontSize="small" />
                   Đăng xuất

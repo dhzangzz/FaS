@@ -20,7 +20,7 @@ const projectAuth = async (req, res, next) => {
     }
 
     // Tìm project theo clientId và clientSecret
-    const project = await Project.findOne({ clientID: clientId, clientSecret });
+    const project = await Project.findOne({ clientId: clientId, clientSecret });
     if (!project) {
       return res.status(401).json({ error: 'Thông tin xác thực không hợp lệ' });
     }

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-// Base URL of your backend
+// Base URL của backend
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
 
 const api = axios.create({
@@ -12,7 +12,7 @@ const api = axios.create({
   },
 });
 
-// Attach access token from localStorage
+// Đính kèm access token từ localStorage
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('accessToken');
   if (token) {
@@ -21,7 +21,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 and refresh token
+// Xử lý 401 và refresh token
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -29,7 +29,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
-        // Ask backend to refresh token (cookie-based)
+        // Yêu cầu backend refresh token (dựa trên cookie)
         const { data } = await axios.post(
           `${API_BASE_URL}/api/auth/refresh-token`,
           {},
@@ -41,7 +41,7 @@ api.interceptors.response.use(
           return api(originalRequest);
         }
       } catch (refreshError) {
-        // Clear storage and force login
+        // Xóa storage và buộc đăng nhập
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         window.location.href = '/login';

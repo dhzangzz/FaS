@@ -1,10 +1,16 @@
 const mongoose = require('mongoose');
 
 const authenticatorSchema = new mongoose.Schema({
+  // Support both User (for platform users) and EndUser (for client users)
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    refPath: 'userType',
     required: true
+  },
+  userType: {
+    type: String,
+    enum: ['User', 'EndUser'],
+    default: 'User'
   },
   credentialID: {
     type: Buffer,
@@ -33,6 +39,11 @@ const authenticatorSchema = new mongoose.Schema({
   deviceName: {
     type: String,
     default: 'Unknown Device'
+  },
+  // User có thể đặt tên tùy chỉnh cho thiết bị
+  customName: {
+    type: String,
+    default: null
   },
   deviceInfo: {
     userAgent: String,
@@ -70,6 +81,12 @@ const authenticatorSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  // Add project association for external integration
+  projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now
@@ -90,6 +107,11 @@ authenticatorSchema.methods.updateUsage = function() {
 
 // Method để lấy tên thiết bị thân thiện
 authenticatorSchema.methods.getFriendlyName = function() {
+  // Ưu tiên custom name từ user
+  if (this.customName && this.customName.trim() !== '') {
+    return this.customName;
+  }
+  
   if (this.deviceName && this.deviceName !== 'Unknown Device') {
     return this.deviceName;
   }
@@ -184,6 +206,20 @@ authenticatorSchema.methods.getFriendlyName = function() {
   if (this.attachmentType === 'cross-platform') {
     const userAgent = this.deviceInfo?.userAgent?.toLowerCase() || '';
     const vendor = this.deviceInfo?.vendor || '';
+    
+    // Check for cross-device authentication (hybrid transport)
+    const hasHybrid = this.transports && this.transports.includes('hybrid');
+    if (hasHybrid) {
+      // Enhanced naming for cross-device authentication
+      if (platform.includes('Windows') || platform.includes('Mac') || platform.includes('Linux')) {
+        return `📱 Điện thoại (quét QR từ ${platform})`;
+      } else if (platform.includes('iPhone') || platform.includes('iPad')) {
+        return `💻 Thiết bị khác (quét QR từ ${platform})`;
+      } else if (platform.includes('Android')) {
+        return `💻 Thiết bị khác (quét QR từ ${platform})`;
+      }
+      return 'Cross-Device Passkey';
+    }
     
     // Detect potential security key types
     if (userAgent.includes('yubikey') || userAgent.includes('yubico')) {

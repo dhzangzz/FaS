@@ -25,6 +25,7 @@ const webauthnRoutes = require('./routes/webauthn');
 const projectRoutes = require('./routes/project');
 const authRoutes = require('./routes/auth');
 const usersRoutes = require('./routes/user');
+const adminRoutes = require('./routes/admin');
 console.log('Routes loaded successfully');
 
 console.log('Creating Express app...');
@@ -141,6 +142,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/admin', adminRoutes);
 console.log('API routes configured successfully');
 
 // Health check endpoint

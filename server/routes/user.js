@@ -10,12 +10,12 @@ router.get('/profile', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select('-password');
     if (!user) {
-      return res.status(404).json({ message: 'User not found' });
+      return res.status(404).json({ message: 'Không tìm thấy người dùng' });
     }
     res.json(user);
   } catch (error) {
     console.error('Error fetching user profile:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Lỗi máy chủ' });
   }
 });
 
@@ -45,7 +45,7 @@ router.put('/profile', authenticateToken, async (req, res) => {
     // Lấy thông tin user hiện tại
     const currentUser = await User.findById(req.user.userId);
     if (!currentUser) {
-      return res.status(404).json({ message: 'User not found' });
+      return res.status(404).json({ message: 'Không tìm thấy người dùng' });
     }
 
     // Check if email is provided and different, then validate it
@@ -106,7 +106,7 @@ router.put('/profile', authenticateToken, async (req, res) => {
     res.json(updatedUser);
   } catch (error) {
     console.error('Error updating user profile:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Lỗi máy chủ' });
   }
 });
 
@@ -115,19 +115,21 @@ router.delete('/profile', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId);
     if (!user) {
-      return res.status(404).json({ message: 'User not found' });
+      return res.status(404).json({ message: 'Không tìm thấy người dùng' });
     }
 
-    // Delete user's credentials
-    await Authenticator.deleteMany({ userId: req.user.userId });
+    // Delete user's credentials first
+    const deletedCredentials = await Authenticator.deleteMany({ userId: req.user.userId });
+    console.log(`🗑️ Deleted ${deletedCredentials.deletedCount} credentials for user:`, req.user.userId);
 
-    // Delete user
-    await user.remove();
+    // Delete user using modern Mongoose method
+    await User.findByIdAndDelete(req.user.userId);
+    console.log('✅ Đã xóa tài khoản người dùng thành công:', req.user.userId);
 
-    res.json({ message: 'User account deleted successfully' });
+    res.json({ message: 'Xóa tài khoản thành công' });
   } catch (error) {
     console.error('Error deleting user account:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Lỗi máy chủ' });
   }
 });
 
@@ -241,7 +243,7 @@ router.get('/credentials', authenticateToken, async (req, res) => {
     
   } catch (error) {
     console.error('❌ Error fetching user credentials:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Lỗi máy chủ' });
   }
 });
 
@@ -252,7 +254,7 @@ router.get('/credentials/debug/:email', async (req, res) => {
     
     const user = await User.findOne({ email: req.params.email });
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: 'Không tìm thấy người dùng' });
     }
     
     const credentials = await Authenticator.find({ userId: user._id });
@@ -277,11 +279,21 @@ router.get('/credentials/debug/:email', async (req, res) => {
   }
 });
 
-// Delete a specific credential
-router.delete('/credentials/:id', authenticateToken, async (req, res) => {
+// Update device name (allow user to customize)
+router.put('/credentials/:id/name', authenticateToken, async (req, res) => {
   try {
+    const { customName } = req.body;
+    
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: 'Invalid credential ID' });
+      return res.status(400).json({ message: 'ID thiết bị không hợp lệ' });
+    }
+
+    if (!customName || customName.trim() === '') {
+      return res.status(400).json({ message: 'Tên thiết bị là bắt buộc' });
+    }
+
+    if (customName.length > 100) {
+      return res.status(400).json({ message: 'Tên thiết bị quá dài (tối đa 100 ký tự)' });
     }
 
     const credential = await Authenticator.findOne({
@@ -290,14 +302,45 @@ router.delete('/credentials/:id', authenticateToken, async (req, res) => {
     });
 
     if (!credential) {
-      return res.status(404).json({ message: 'Credential not found' });
+      return res.status(404).json({ message: 'Không tìm thấy thiết bị' });
+    }
+
+    credential.customName = customName.trim();
+    await credential.save();
+
+    console.log(`✏️ Đã cập nhật tên thiết bị cho credential ${req.params.id}: "${customName}"`);
+
+    res.json({ 
+      message: 'Cập nhật tên thiết bị thành công',
+      newName: credential.getFriendlyName()
+    });
+  } catch (error) {
+    console.error('Error updating device name:', error);
+    res.status(500).json({ message: 'Lỗi máy chủ' });
+  }
+});
+
+// Delete a specific credential
+router.delete('/credentials/:id', authenticateToken, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'ID thiết bị không hợp lệ' });
+    }
+
+    const credential = await Authenticator.findOne({
+      _id: req.params.id,
+      userId: req.user.userId
+    });
+
+    if (!credential) {
+      return res.status(404).json({ message: 'Không tìm thấy thiết bị' });
     }
 
     await credential.deleteOne();
-    res.json({ message: 'Credential deleted successfully' });
+    res.json({ message: 'Xóa thiết bị thành công' });
   } catch (error) {
     console.error('Error deleting credential:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Lỗi máy chủ' });
   }
 });
 

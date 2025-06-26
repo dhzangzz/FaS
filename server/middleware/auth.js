@@ -18,7 +18,7 @@ const authenticateToken = async (req, res, next) => {
       return res.status(401).json({ error: 'Access token is required' });
     }
 
-    // Verify token
+    // Xác minh token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     console.log('Auth middleware - Decoded token:', decoded);
     

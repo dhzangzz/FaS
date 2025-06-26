@@ -22,6 +22,11 @@ const VerifyEmail = React.lazy(() => import('./pages/VerifyEmail'));
 const AuthSuccess = React.lazy(() => import('./pages/AuthSuccess'));
 const CompleteProfile = React.lazy(() => import('./pages/CompleteProfile'));
 
+// Admin pages
+const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
+const AdminUsers = React.lazy(() => import('./pages/AdminUsers'));
+const AdminAnalytics = React.lazy(() => import('./pages/AdminAnalytics'));
+
 // Loading component
 const LoadingScreen = () => (
   <Box 
@@ -140,6 +145,17 @@ const RegisterRoute = () => {
   );
 };
 
+// Admin Route Component
+const AdminRoute = ({ children }) => {
+  const { user } = useAuth();
+
+  if (!user || user.type !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+};
+
 // Theme configuration
 const theme = createTheme({
   palette: {
@@ -232,6 +248,11 @@ function App() {
                   <Route path="profile" element={<Profile />} />
                   <Route path="trash" element={<Trash />} />
                   <Route path="dashboard" element={<Dashboard />} />
+                  
+                  {/* Admin routes */}
+                  <Route path="admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+                  <Route path="admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+                  <Route path="admin/analytics" element={<AdminRoute><AdminAnalytics /></AdminRoute>} />
                 </Route>
 
                 {/* Catch all route */}

@@ -3,11 +3,13 @@
 # dependencies
 /node_modules
 /server/node_modules
+/fas-webauthn-sdk/node_modules
 /.pnp
 .pnp.js
 
 # testing
 /coverage
+/fas-webauthn-sdk/coverage/
 
 # production
 /build
@@ -29,3 +31,50 @@ yarn-error.log*
 .vscode/
 *.swp
 *.swo
+
+# SDK build artifacts
+/fas-webauthn-sdk/dist/
+/fas-webauthn-sdk/*.tgz
+/fas-webauthn-sdk/node_modules/
+/fas-webauthn-sdk/lib/
+/fas-webauthn-sdk/esm/
+/fas-webauthn-sdk/umd/
+
+# SDK development files
+/fas-webauthn-sdk/.rollup.cache/
+/fas-webauthn-sdk/.cache/
+/fas-webauthn-sdk/coverage/
+/fas-webauthn-sdk/.nyc_output/
+/fas-webauthn-sdk/test-results/
+/fas-webauthn-sdk/*.log
+
+# Logs
+/logs/
+*.log
+
+# Admin temporary files
+admin-document.json
+create-admin-manual.js
+debug-*.js
+
+# Database dumps
+*.sql
+*.dump
+*.backup
+
+# Temporary files
+temp/
+tmp/
+*.tmp
+*.temp
+
+# OS generated files
+Thumbs.db
+Desktop.ini
+
+# Test SDK usage
+/test-sdk-usage/node_modules
+
+# Environment files (additional)
+.env.example
+.env.sample

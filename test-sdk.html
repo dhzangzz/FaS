@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FaS SDK Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:disabled { background: #ccc; }
+        .result { margin: 20px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+        .error { background: #f8d7da; color: #721c24; }
+        .success { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body>
+    <h1>🔑 FaS WebAuthn SDK Test</h1>
+    
+    <div>
+        <h3>Browser Support Check:</h3>
+        <div id="support-info"></div>
+    </div>
+
+    <div>
+        <h3>Test Registration:</h3>
+        <input type="email" id="register-email" placeholder="Enter email" value="test@example.com">
+        <input type="text" id="register-name" placeholder="Full name (optional)" value="Test User">
+        <button onclick="testRegister()">🔑 Register Passkey</button>
+    </div>
+
+    <div>
+        <h3>Test Authentication:</h3>
+        <input type="email" id="login-email" placeholder="Enter email" value="test@example.com">
+        <button onclick="testLogin()">🔐 Login with Passkey</button>
+        <button onclick="testPasswordlessLogin()">🚀 Passwordless Login</button>
+    </div>
+
+    <div>
+        <h3>Results:</h3>
+        <div id="results"></div>
+    </div>
+
+    <script type="module">
+        // Import from local dist
+        import FaSSDK from './fas-webauthn-sdk/dist/index.esm.js';
+
+        // Test configuration (these would be invalid for real use)
+        const testConfig = {
+            clientId: 'test-client-id-12345',
+            clientSecret: 'test-client-secret-67890',
+            apiBase: 'http://localhost:10000/api/webauthn' // Local development server
+        };
+
+        const fas = new FaSSDK(testConfig);
+
+        // Check browser support
+        function checkSupport() {
+            const support = FaSSDK.getBrowserSupport();
+            const supportDiv = document.getElementById('support-info');
+            
+            if (support.webauthn) {
+                supportDiv.innerHTML = `
+                    <div class="result success">
+                        ✅ WebAuthn Supported<br>
+                        🔑 Resident Keys: ${support.residentKeys ? '✅' : '❌'}<br>
+                        👆 User Verification: ${support.userVerification ? '✅' : '❌'}<br>
+                        🎯 Conditional UI: ${support.conditionalUI ? '✅' : '❌'}
+                    </div>
+                `;
+            } else {
+                supportDiv.innerHTML = '<div class="result error">❌ WebAuthn Not Supported</div>';
+            }
+        }
+
+        // Test functions
+        window.testRegister = async function() {
+            const email = document.getElementById('register-email').value;
+            const fullname = document.getElementById('register-name').value;
+            const resultsDiv = document.getElementById('results');
+            
+            if (!email) {
+                showResult('❌ Email is required', 'error');
+                return;
+            }
+
+            try {
+                showResult('🔄 Starting registration...', 'info');
+                const result = await fas.registerPasskey(email, fullname);
+                showResult(`✅ Registration successful!<br>User: ${result.user?.email}<br>Token: ${result.token?.substring(0, 20)}...`, 'success');
+            } catch (error) {
+                showResult(`❌ Registration failed: ${error.message}`, 'error');
+                console.error('Registration error:', error);
+            }
+        };
+
+        window.testLogin = async function() {
+            const email = document.getElementById('login-email').value;
+            
+            if (!email) {
+                showResult('❌ Email is required', 'error');
+                return;
+            }
+
+            try {
+                showResult('🔄 Starting authentication...', 'info');
+                const result = await fas.authenticatePasskey(email);
+                showResult(`✅ Authentication successful!<br>User: ${result.user?.email}<br>Token: ${result.token?.substring(0, 20)}...`, 'success');
+            } catch (error) {
+                showResult(`❌ Authentication failed: ${error.message}`, 'error');
+                console.error('Authentication error:', error);
+            }
+        };
+
+        window.testPasswordlessLogin = async function() {
+            try {
+                showResult('🔄 Starting passwordless authentication...', 'info');
+                const result = await fas.passwordlessLogin();
+                showResult(`✅ Passwordless authentication successful!<br>User: ${result.user?.email}<br>Token: ${result.token?.substring(0, 20)}...`, 'success');
+            } catch (error) {
+                showResult(`❌ Passwordless authentication failed: ${error.message}`, 'error');
+                console.error('Passwordless authentication error:', error);
+            }
+        };
+
+        function showResult(message, type) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = `<div class="result ${type}">${message}</div>`;
+        }
+
+        // Initialize
+        checkSupport();
+        
+        // Show SDK info
+        showResult(`🚀 FaS SDK initialized<br>API Base: ${testConfig.apiBase}<br>Client ID: ${testConfig.clientId}`, 'info');
+    </script>
+</body>
+</html> 

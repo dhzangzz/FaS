@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔑 Đăng nhập với Passkey - FaS (FIDO2 as Service) SDK</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+      padding: 40px;
+      max-width: 450px;
+      width: 100%;
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    
+    .header h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+    
+    .header p {
+      color: #666;
+      font-size: 16px;
+    }
+    
+    .support-info {
+      background: #f8f9fa;
+      border: 2px solid #e9ecef;
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 25px;
+      font-size: 14px;
+    }
+    
+    .support-info.supported {
+      background: #d4edda;
+      border-color: #c3e6cb;
+      color: #155724;
+    }
+    
+    .support-info.not-supported {
+      background: #f8d7da;
+      border-color: #f5c6cb;
+      color: #721c24;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #333;
+    }
+    
+    .form-group input {
+      width: 100%;
+      padding: 15px;
+      border: 2px solid #e9ecef;
+      border-radius: 12px;
+      font-size: 16px;
+      transition: border-color 0.3s ease;
+    }
+    
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    
+    .btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #56ab2f 0%, #a8e6cf 100%);
+      color: white;
+    }
+    
+    .btn-success:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(86, 171, 47, 0.3);
+    }
+    
+    .btn-secondary {
+      background: linear-gradient(135deg, #bdc3c7 0%, #2c3e50 100%);
+      color: white;
+    }
+    
+    .btn-secondary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(44, 62, 80, 0.3);
+    }
+    
+    .divider {
+      text-align: center;
+      margin: 25px 0;
+      position: relative;
+      color: #666;
+      font-size: 14px;
+    }
+    
+    .divider::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: #e9ecef;
+      z-index: 1;
+    }
+    
+    .divider span {
+      background: white;
+      padding: 0 15px;
+      position: relative;
+      z-index: 2;
+    }
+    
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 12px;
+      font-size: 14px;
+      display: none;
+    }
+    
+    .result.show {
+      display: block;
+    }
+    
+    .result.success {
+      background: #d4edda;
+      border: 2px solid #c3e6cb;
+      color: #155724;
+    }
+    
+    .result.error {
+      background: #f8d7da;
+      border: 2px solid #f5c6cb;
+      color: #721c24;
+    }
+    
+    .result.info {
+      background: #d1ecf1;
+      border: 2px solid #bee5eb;
+      color: #0c5460;
+    }
+    
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 1s ease-in-out infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #e9ecef;
+      color: #666;
+      font-size: 14px;
+    }
+    
+    .footer a {
+      color: #667eea;
+      text-decoration: none;
+    }
+    
+    @media (max-width: 480px) {
+      .container {
+        padding: 30px 20px;
+      }
+      
+      .header h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🔑 Đăng nhập với Passkey</h1>
+      <p>Xác thực an toàn không cần mật khẩu</p>
+    </div>
+    
+    <div id="support-info" class="support-info">
+      <div class="loading"></div> Đang kiểm tra hỗ trợ trình duyệt...
+    </div>
+    
+    <div class="form-group">
+      <label for="email">📧 Email:</label>
+      <input type="email" id="email" placeholder="Nhập email của bạn" required>
+    </div>
+    
+    <div class="form-group">
+      <label for="fullname">👤 Họ tên (chỉ khi đăng ký):</label>
+      <input type="text" id="fullname" placeholder="Nhập họ tên của bạn">
+    </div>
+    
+    <button class="btn btn-primary" onclick="registerUser()" id="register-btn">
+      🔑 Đăng ký với Passkey
+    </button>
+    
+    <button class="btn btn-success" onclick="loginUser()" id="login-btn">
+      🔐 Đăng nhập với Passkey
+    </button>
+    
+    <div class="divider">
+      <span>HOẶC</span>
+    </div>
+    
+    <button class="btn btn-secondary" onclick="passwordlessLogin()" id="passwordless-btn">
+      🚀 Đăng nhập nhanh (không cần email)
+    </button>
+    
+    <div id="result" class="result"></div>
+    
+    <div class="footer">
+      Powered by <a href="https://fas-l450.onrender.com" target="_blank">FaS (FIDO2 as Service) Platform</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import FaSSDK from 'https://unpkg.com/@passkey-fas/webauthn-sdk@latest/dist/index.esm.js';
+
+    // ⚠️ QUAN TRỌNG: THAY ĐỔI THÔNG TIN DƯỚI ĐÂY
+    const CONFIG = {
+      clientId: 'YOUR_CLIENT_ID_HERE',        // Thay bằng Client ID thật từ FaS Dashboard
+      clientSecret: 'YOUR_CLIENT_SECRET_HERE', // Thay bằng Client Secret thật từ FaS Dashboard
+      apiBase: 'https://fas-l450.onrender.com/api/webauthn' // Production API
+    };
+
+    // Khởi tạo SDK
+    let fas;
+    try {
+      fas = new FaSSDK(CONFIG);
+      console.log('✅ FaS SDK initialized successfully');
+    } catch (error) {
+      console.error('❌ SDK initialization failed:', error);
+      showResult('❌ Lỗi khởi tạo SDK: ' + error.message, 'error');
+    }
+
+    // Kiểm tra browser support
+    function checkSupport() {
+      const support = FaSSDK.getBrowserSupport();
+      const supportDiv = document.getElementById('support-info');
+      
+      if (support.webauthn) {
+        supportDiv.className = 'support-info supported';
+        supportDiv.innerHTML = `
+          <strong>✅ Trình duyệt hỗ trợ WebAuthn</strong><br>
+          🔑 Resident Keys: ${support.residentKeys ? '✅' : '❌'}<br>
+          👆 User Verification: ${support.userVerification ? '✅' : '❌'}<br>
+          🎯 Conditional UI: ${support.conditionalUI ? '✅' : '❌'}
+        `;
+      } else {
+        supportDiv.className = 'support-info not-supported';
+        supportDiv.innerHTML = '<strong>❌ Trình duyệt không hỗ trợ WebAuthn</strong><br>Vui lòng sử dụng Chrome, Firefox, Safari hoặc Edge phiên bản mới.';
+        
+        // Disable buttons
+        document.querySelectorAll('.btn').forEach(btn => {
+          btn.disabled = true;
+          btn.style.opacity = '0.5';
+        });
+      }
+    }
+
+    // Show result helper
+    function showResult(message, type) {
+      const resultDiv = document.getElementById('result');
+      resultDiv.className = `result ${type} show`;
+      resultDiv.innerHTML = message;
+      
+      // Auto hide after 10 seconds for success messages
+      if (type === 'success') {
+        setTimeout(() => {
+          resultDiv.classList.remove('show');
+        }, 10000);
+      }
+    }
+
+    // Set loading state
+    function setLoading(buttonId, loading) {
+      const button = document.getElementById(buttonId);
+      if (loading) {
+        button.disabled = true;
+        button.innerHTML = button.innerHTML.replace(/^[^<]*/, '<div class="loading"></div> Đang xử lý...');
+      } else {
+        button.disabled = false;
+        // Restore original text
+        if (buttonId === 'register-btn') {
+          button.innerHTML = '🔑 Đăng ký với Passkey';
+        } else if (buttonId === 'login-btn') {
+          button.innerHTML = '🔐 Đăng nhập với Passkey';
+        } else if (buttonId === 'passwordless-btn') {
+          button.innerHTML = '🚀 Đăng nhập nhanh (không cần email)';
+        }
+      }
+    }
+
+    // Validate config
+    function validateConfig() {
+      if (CONFIG.clientId === 'YOUR_CLIENT_ID_HERE' || CONFIG.clientSecret === 'YOUR_CLIENT_SECRET_HERE') {
+        showResult('⚠️ Vui lòng cập nhật CLIENT_ID và CLIENT_SECRET trong code trước khi sử dụng!', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    // Đăng ký function
+    window.registerUser = async function() {
+      if (!validateConfig()) return;
+      
+      const email = document.getElementById('email').value.trim();
+      const fullname = document.getElementById('fullname').value.trim();
+      
+      if (!email) {
+        showResult('❌ Vui lòng nhập email', 'error');
+        document.getElementById('email').focus();
+        return;
+      }
+
+      if (!email.includes('@')) {
+        showResult('❌ Email không hợp lệ', 'error');
+        document.getElementById('email').focus();
+        return;
+      }
+
+      setLoading('register-btn', true);
+      showResult('🔄 Đang khởi tạo đăng ký passkey...', 'info');
+      
+      try {
+        const result = await fas.registerPasskey(email, fullname);
+        
+        showResult(`
+          ✅ <strong>Đăng ký thành công!</strong><br>
+          👤 Người dùng: ${result.user?.email}<br>
+          🎫 Token: ${result.token?.substring(0, 20)}...<br>
+          ⏰ Thời gian: ${new Date().toLocaleString('vi-VN')}
+        `, 'success');
+        
+        // Có thể lưu token và chuyển hướng
+        if (result.token) {
+          localStorage.setItem('fas_auth_token', result.token);
+          console.log('Token saved to localStorage');
+        }
+        
+      } catch (error) {
+        console.error('Registration error:', error);
+        showResult(`❌ <strong>Đăng ký thất bại:</strong><br>${error.message}`, 'error');
+      } finally {
+        setLoading('register-btn', false);
+      }
+    };
+
+    // Đăng nhập function
+    window.loginUser = async function() {
+      if (!validateConfig()) return;
+      
+      const email = document.getElementById('email').value.trim();
+      
+      if (!email) {
+        showResult('❌ Vui lòng nhập email', 'error');
+        document.getElementById('email').focus();
+        return;
+      }
+
+      if (!email.includes('@')) {
+        showResult('❌ Email không hợp lệ', 'error');
+        document.getElementById('email').focus();
+        return;
+      }
+
+      setLoading('login-btn', true);
+      showResult('🔄 Đang khởi tạo xác thực passkey...', 'info');
+      
+      try {
+        const result = await fas.authenticatePasskey(email);
+        
+        showResult(`
+          ✅ <strong>Đăng nhập thành công!</strong><br>
+          👤 Người dùng: ${result.user?.email}<br>
+          🎫 Token: ${result.token?.substring(0, 20)}...<br>
+          ⏰ Thời gian: ${new Date().toLocaleString('vi-VN')}
+        `, 'success');
+        
+        if (result.token) {
+          localStorage.setItem('fas_auth_token', result.token);
+          console.log('Token saved to localStorage');
+        }
+        
+      } catch (error) {
+        console.error('Login error:', error);
+        showResult(`❌ <strong>Đăng nhập thất bại:</strong><br>${error.message}`, 'error');
+      } finally {
+        setLoading('login-btn', false);
+      }
+    };
+
+    // Đăng nhập passwordless function
+    window.passwordlessLogin = async function() {
+      if (!validateConfig()) return;
+      
+      setLoading('passwordless-btn', true);
+      showResult('🔄 Đang khởi tạo đăng nhập nhanh...', 'info');
+      
+      try {
+        const result = await fas.passwordlessLogin();
+        
+        showResult(`
+          ✅ <strong>Đăng nhập nhanh thành công!</strong><br>
+          👤 Người dùng: ${result.user?.email}<br>
+          🎫 Token: ${result.token?.substring(0, 20)}...<br>
+          ⏰ Thời gian: ${new Date().toLocaleString('vi-VN')}
+        `, 'success');
+        
+        if (result.token) {
+          localStorage.setItem('fas_auth_token', result.token);
+          console.log('Token saved to localStorage');
+        }
+        
+      } catch (error) {
+        console.error('Passwordless login error:', error);
+        showResult(`❌ <strong>Đăng nhập nhanh thất bại:</strong><br>${error.message}`, 'error');
+      } finally {
+        setLoading('passwordless-btn', false);
+      }
+    };
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      checkSupport();
+      
+      // Check if there's existing token
+      const existingToken = localStorage.getItem('fas_auth_token');
+      if (existingToken) {
+        showResult(`
+          ℹ️ <strong>Đã có token xác thực:</strong><br>
+          🎫 ${existingToken.substring(0, 30)}...<br>
+          <small>Bạn có thể sử dụng token này để truy cập các tài nguyên được bảo vệ.</small>
+        `, 'info');
+      }
+      
+      // Show config warning if not updated
+      if (!validateConfig()) {
+        document.querySelectorAll('.btn').forEach(btn => {
+          btn.disabled = true;
+          btn.style.opacity = '0.5';
+        });
+      }
+    });
+
+    // Enter key support
+    document.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        const email = document.getElementById('email').value.trim();
+        if (email) {
+          loginUser();
+        }
+      }
+    });
+  </script>
+</body>
+</html> 

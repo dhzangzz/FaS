@@ -16,7 +16,7 @@ const projectSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
-  clientID: {
+  clientId: {
     type: String,
     required: true,
     unique: true,

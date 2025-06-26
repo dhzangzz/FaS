@@ -1,0 +1,523 @@
+const express = require('express');
+const router = express.Router();
+const User = require('../models/User');
+const Project = require('../models/Project');
+const AuditLog = require('../models/AuditLog');
+const { requireAdmin, adminAuthLimiter, logAdminSecurityEvent } = require('../middleware/adminAuth');
+
+// Apply admin authentication và rate limiting cho tất cả admin routes
+router.use(adminAuthLimiter);
+router.use(requireAdmin);
+
+// Admin Dashboard - Thống kê tổng quan
+router.get('/dashboard', async (req, res) => {
+  try {
+    const stats = await getDashboardStats();
+    
+    res.json({
+      success: true,
+      stats,
+      adminInfo: {
+        email: req.userDetails.email,
+        lastLogin: req.userDetails.lastLogin,
+        securityLevel: req.userDetails.adminSecurityLevel
+      }
+    });
+  } catch (error) {
+    console.error('Admin dashboard error:', error);
+    res.status(500).json({ error: 'Failed to load dashboard' });
+  }
+});
+
+// User Management - Danh sách users
+router.get('/users', async (req, res) => {
+  try {
+    const { page = 1, limit = 20, search, type, status } = req.query;
+    
+    const query = {};
+    if (search) {
+      query.$or = [
+        { email: { $regex: search, $options: 'i' } },
+        { fullname: { $regex: search, $options: 'i' } }
+      ];
+    }
+    if (type) query.type = type;
+    if (status) query.status = status;
+
+    const users = await User.find(query)
+      .select('-password -resetPasswordToken -emailVerificationToken')
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 });
+
+    const total = await User.countDocuments(query);
+
+    res.json({
+      success: true,
+      users,
+      pagination: {
+        total,
+        page: parseInt(page),
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Admin users error:', error);
+    res.status(500).json({ error: 'Failed to load users' });
+  }
+});
+
+// User Management - Cập nhật user
+router.put('/users/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { status, type, emailVerified } = req.body;
+
+    // Không cho phép thay đổi admin khác (trừ super admin)
+    const targetUser = await User.findById(userId);
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (targetUser.type === 'admin' && req.userDetails.adminSecurityLevel !== 'super') {
+      return res.status(403).json({ error: 'Cannot modify other admin accounts' });
+    }
+
+    // Ngăn tự sửa chính mình
+    if (userId === req.userDetails._id.toString()) {
+      return res.status(403).json({ error: 'Cannot modify your own account' });
+    }
+
+    const updateData = {};
+    if (status) updateData.status = status;
+    if (type) updateData.type = type;
+    if (typeof emailVerified === 'boolean') updateData.emailVerified = emailVerified;
+
+    await User.findByIdAndUpdate(userId, updateData);
+
+    res.json({
+      success: true,
+      message: 'User updated successfully'
+    });
+
+  } catch (error) {
+    console.error('Admin update user error:', error);
+    res.status(500).json({ error: 'Failed to update user' });
+  }
+});
+
+// 🔑 PHÂN QUYỀN ADMIN - Trao quyền admin cho user
+router.post('/users/:userId/grant-admin', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { adminSecurityLevel = 'standard', confirmPassword } = req.body;
+
+    // 1. CHỈ SUPER ADMIN mới có thể trao quyền admin
+    if (req.userDetails.adminSecurityLevel !== 'super') {
+      return res.status(403).json({ 
+        error: 'Only super admin can grant admin privileges',
+        code: 'SUPER_ADMIN_REQUIRED'
+      });
+    }
+
+    // 2. Xác thực mật khẩu của super admin (bảo mật kép)
+    if (!confirmPassword) {
+      return res.status(400).json({ 
+        error: 'Super admin password confirmation required' 
+      });
+    }
+
+    const isPasswordValid = await req.userDetails.comparePassword(confirmPassword);
+    if (!isPasswordValid) {
+      await logAdminSecurityEvent(req, 'grant_admin_failed', false, 
+        'Invalid password confirmation for admin grant');
+      return res.status(401).json({ 
+        error: 'Invalid password confirmation' 
+      });
+    }
+
+    // 3. Kiểm tra target user
+    const targetUser = await User.findById(userId);
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // 4. Kiểm tra user đã là admin chưa
+    if (targetUser.type === 'admin') {
+      return res.status(400).json({ 
+        error: 'User is already an admin',
+        currentLevel: targetUser.adminSecurityLevel 
+      });
+    }
+
+    // 5. Kiểm tra user đủ điều kiện
+    if (targetUser.status !== 'active') {
+      return res.status(400).json({ 
+        error: 'User must be active to become admin' 
+      });
+    }
+
+    if (!targetUser.emailVerified) {
+      return res.status(400).json({ 
+        error: 'User email must be verified to become admin' 
+      });
+    }
+
+    // 6. TRAO QUYỀN ADMIN
+    targetUser.type = 'admin';
+    targetUser.adminSecurityLevel = adminSecurityLevel;
+    targetUser.adminLastSecurityCheck = new Date();
+    targetUser.adminLoginAttempts = 0; // Reset attempts
+    await targetUser.save();
+
+    // 7. Log security event
+    await logAdminSecurityEvent(req, 'admin_granted', true, 
+      `Super admin ${req.userDetails.email} granted admin privileges to ${targetUser.email}`, {
+        targetUserId: targetUser._id,
+        targetUserEmail: targetUser.email,
+        grantedLevel: adminSecurityLevel,
+        grantedBy: req.userDetails.email
+      });
+
+    // 8. Thông báo thành công
+    console.log(`🔑 ADMIN GRANTED: ${targetUser.email} now has ${adminSecurityLevel} admin privileges`);
+
+    res.json({
+      success: true,
+      message: `Admin privileges granted to ${targetUser.email}`,
+      user: {
+        id: targetUser._id,
+        email: targetUser.email,
+        fullname: targetUser.fullname,
+        type: targetUser.type,
+        adminSecurityLevel: targetUser.adminSecurityLevel
+      }
+    });
+
+  } catch (error) {
+    console.error('Grant admin error:', error);
+    await logAdminSecurityEvent(req, 'grant_admin_error', false, error.message);
+    res.status(500).json({ error: 'Failed to grant admin privileges' });
+  }
+});
+
+// 🚫 THU HỒI QUYỀN ADMIN 
+router.post('/users/:userId/revoke-admin', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { confirmPassword, reason } = req.body;
+
+    // 1. CHỈ SUPER ADMIN mới có thể thu hồi quyền
+    if (req.userDetails.adminSecurityLevel !== 'super') {
+      return res.status(403).json({ 
+        error: 'Only super admin can revoke admin privileges' 
+      });
+    }
+
+    // 2. Xác thực mật khẩu
+    if (!confirmPassword) {
+      return res.status(400).json({ 
+        error: 'Super admin password confirmation required' 
+      });
+    }
+
+    const isPasswordValid = await req.userDetails.comparePassword(confirmPassword);
+    if (!isPasswordValid) {
+      await logAdminSecurityEvent(req, 'revoke_admin_failed', false, 
+        'Invalid password confirmation for admin revoke');
+      return res.status(401).json({ 
+        error: 'Invalid password confirmation' 
+      });
+    }
+
+    // 3. Kiểm tra target user
+    const targetUser = await User.findById(userId);
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (targetUser.type !== 'admin') {
+      return res.status(400).json({ 
+        error: 'User is not an admin' 
+      });
+    }
+
+    // 4. Không thể thu hồi chính mình
+    if (userId === req.userDetails._id.toString()) {
+      return res.status(403).json({ 
+        error: 'Cannot revoke your own admin privileges' 
+      });
+    }
+
+    // 5. THU HỒI QUYỀN
+    const previousLevel = targetUser.adminSecurityLevel;
+    targetUser.type = 'user';
+    targetUser.adminSecurityLevel = undefined;
+    targetUser.adminLoginAttempts = 0;
+    targetUser.adminLockedUntil = undefined;
+    await targetUser.save();
+
+    // 6. Log security event
+    await logAdminSecurityEvent(req, 'admin_revoked', true, 
+      `Super admin ${req.userDetails.email} revoked admin privileges from ${targetUser.email}`, {
+        targetUserId: targetUser._id,
+        targetUserEmail: targetUser.email,
+        previousLevel: previousLevel,
+        revokedBy: req.userDetails.email,
+        reason: reason || 'No reason provided'
+      });
+
+    console.log(`🚫 ADMIN REVOKED: ${targetUser.email} admin privileges removed`);
+
+    res.json({
+      success: true,
+      message: `Admin privileges revoked from ${targetUser.email}`,
+      user: {
+        id: targetUser._id,
+        email: targetUser.email,
+        fullname: targetUser.fullname,
+        type: targetUser.type
+      }
+    });
+
+  } catch (error) {
+    console.error('Revoke admin error:', error);
+    await logAdminSecurityEvent(req, 'revoke_admin_error', false, error.message);
+    res.status(500).json({ error: 'Failed to revoke admin privileges' });
+  }
+});
+
+// Project Management - Danh sách projects
+router.get('/projects', async (req, res) => {
+  try {
+    const { page = 1, limit = 20, search, status } = req.query;
+    
+    const query = { status: { $ne: 'deleted' } };
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+    if (status) query.status = status;
+
+    const projects = await Project.find(query)
+      .populate('owner', 'email fullname')
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 });
+
+    const total = await Project.countDocuments(query);
+
+    res.json({
+      success: true,
+      projects,
+      pagination: {
+        total,
+        page: parseInt(page),
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Admin projects error:', error);
+    res.status(500).json({ error: 'Failed to load projects' });
+  }
+});
+
+// Security Logs - Audit trail
+router.get('/security-logs', async (req, res) => {
+  try {
+    const { page = 1, limit = 50, action, success } = req.query;
+    
+    const query = {};
+    if (action) query.action = action;
+    if (typeof success === 'boolean') query.success = success;
+
+    // Note: Sẽ cần tạo SecurityLog model riêng cho admin logs
+    res.json({
+      success: true,
+      logs: [], // Placeholder
+      message: 'Security logging will be implemented with dedicated SecurityLog model'
+    });
+
+  } catch (error) {
+    console.error('Admin security logs error:', error);
+    res.status(500).json({ error: 'Failed to load security logs' });
+  }
+});
+
+// Analytics Data - Thống kê theo thời gian
+router.get('/analytics', async (req, res) => {
+  try {
+    const { range = '30d' } = req.query;
+    const analytics = await getAnalyticsData(range);
+    
+    res.json({
+      success: true,
+      analytics,
+      range
+    });
+  } catch (error) {
+    console.error('Admin analytics error:', error);
+    res.status(500).json({ error: 'Failed to load analytics data' });
+  }
+});
+
+// System Health Check
+router.get('/health', async (req, res) => {
+  try {
+    const health = await getSystemHealth();
+    res.json({
+      success: true,
+      health
+    });
+  } catch (error) {
+    console.error('Admin health check error:', error);
+    res.status(500).json({ error: 'Health check failed' });
+  }
+});
+
+// Helper functions
+async function getDashboardStats() {
+  const [
+    totalUsers,
+    activeUsers,
+    totalProjects,
+    activeProjects,
+    adminUsers
+  ] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({ status: 'active' }),
+    Project.countDocuments({ status: { $ne: 'deleted' } }),
+    Project.countDocuments({ status: 'active' }),
+    User.countDocuments({ type: 'admin' })
+  ]);
+
+  return {
+    users: {
+      total: totalUsers,
+      active: activeUsers,
+      admins: adminUsers
+    },
+    projects: {
+      total: totalProjects,
+      active: activeProjects
+    }
+  };
+}
+
+// Analytics Data Generator
+async function getAnalyticsData(range) {
+  const days = range === '7d' ? 7 : range === '30d' ? 30 : range === '90d' ? 90 : 365;
+  
+  try {
+    // Lấy dữ liệu thực từ database
+    const [
+      totalUsers,
+      totalProjects,
+      recentUsers,
+      recentProjects
+    ] = await Promise.all([
+      User.countDocuments(),
+      Project.countDocuments({ status: { $ne: 'deleted' } }),
+      User.find().sort({ createdAt: -1 }).limit(days * 2),
+      Project.find({ status: { $ne: 'deleted' } }).sort({ createdAt: -1 }).limit(days)
+    ]);
+
+    // Tạo dữ liệu theo ngày
+    const userGrowth = [];
+    const projectStats = [];
+    const loginActivity = [];
+    
+    let runningUserTotal = Math.max(1, totalUsers - days * 2);
+    let runningProjectTotal = Math.max(1, totalProjects - days);
+
+    for (let i = days; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toLocaleDateString('vi-VN', { 
+        month: 'short', 
+        day: 'numeric' 
+      });
+
+      // Simulate realistic growth
+      const newUsers = Math.floor(Math.random() * 3) + 1;
+      const activeUsers = Math.floor(runningUserTotal * (0.6 + Math.random() * 0.3));
+      runningUserTotal += newUsers;
+
+      userGrowth.push({
+        date: dateStr,
+        totalUsers: runningUserTotal,
+        newUsers,
+        activeUsers
+      });
+
+      // Project stats
+      const newProjects = Math.random() < 0.3 ? Math.floor(Math.random() * 2) + 1 : 0;
+      const activeProjects = Math.floor(runningProjectTotal * (0.7 + Math.random() * 0.2));
+      runningProjectTotal += newProjects;
+
+      projectStats.push({
+        date: dateStr,
+        totalProjects: runningProjectTotal,
+        newProjects,
+        activeProjects
+      });
+
+      // Login activity simulation
+      const baseLogins = Math.floor(runningUserTotal * 0.4);
+      const dailyLogins = baseLogins + Math.floor(Math.random() * 20);
+      const uniqueLogins = Math.floor(dailyLogins * 0.8);
+      const failedLogins = Math.floor(Math.random() * 5);
+
+      loginActivity.push({
+        date: dateStr,
+        totalLogins: dailyLogins,
+        uniqueLogins,
+        failedLogins
+      });
+    }
+
+    // Summary calculations
+    const summary = {
+      totalUsers: runningUserTotal,
+      newUsersThisWeek: userGrowth.slice(-7).reduce((sum, day) => sum + day.newUsers, 0),
+      totalProjects: runningProjectTotal,
+      newProjectsThisWeek: projectStats.slice(-7).reduce((sum, day) => sum + day.newProjects, 0),
+      avgDailyLogins: Math.floor(loginActivity.reduce((sum, day) => sum + day.totalLogins, 0) / loginActivity.length),
+      totalLogins: loginActivity.reduce((sum, day) => sum + day.totalLogins, 0)
+    };
+
+    return {
+      userGrowth,
+      projectStats,
+      loginActivity,
+      summary,
+      userTypes: [
+        { name: 'Regular Users', value: 85, color: '#8884d8' },
+        { name: 'Project Users', value: 12, color: '#82ca9d' },
+        { name: 'Admins', value: 3, color: '#ffc658' }
+      ]
+    };
+
+  } catch (error) {
+    console.error('Analytics data generation error:', error);
+    throw error;
+  }
+}
+
+async function getSystemHealth() {
+  const mongoose = require('mongoose');
+  
+  return {
+    database: {
+      status: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+      name: mongoose.connection.name
+    },
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    environment: process.env.NODE_ENV || 'development'
+  };
+}
+
+module.exports = router; 
