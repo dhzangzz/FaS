@@ -794,27 +794,6 @@ async function getSystemHealth() {
   };
 }
 
-// Helper function to log admin security events
-async function logAdminSecurityEvent(req, action, success, description, additionalData = {}) {
-  try {
-    const event = new AuditLog({
-      action,
-      level: success ? 'info' : 'warning',
-      description,
-      ip: req.ip || req.connection.remoteAddress,
-      userAgent: req.get('User-Agent'),
-      userId: req.userDetails._id,
-      details: {
-        success,
-        adminEmail: req.userDetails.email,
-        ...additionalData
-      }
-    });
-    
-    await event.save();
-  } catch (error) {
-    console.error('Failed to log admin security event:', error);
-  }
-}
+
 
 module.exports = router; 
