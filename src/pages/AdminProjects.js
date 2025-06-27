@@ -111,19 +111,17 @@ const AdminProjects = () => {
         setTotalProjects(response.data.pagination?.total || 0);
         setError('');
       } else {
-        // Mock data for development
-        const mockProjects = generateMockProjects();
-        setProjects(mockProjects);
-        setTotalProjects(mockProjects.length);
+        setError('API trả về dữ liệu không hợp lệ');
+        setProjects([]);
+        setTotalProjects(0);
       }
     } catch (err) {
-      setError('Không thể tải danh sách dự án');
+      setError(`Không thể tải danh sách dự án: ${err.response?.data?.error || err.message}`);
       console.error('Load projects error:', err);
       
-      // Fallback to mock data
-      const mockProjects = generateMockProjects();
-      setProjects(mockProjects);
-      setTotalProjects(mockProjects.length);
+      // Clear data khi có lỗi thay vì dùng mock data
+      setProjects([]);
+      setTotalProjects(0);
     } finally {
       setLoading(false);
       setRefreshing(false);

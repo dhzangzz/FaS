@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔑 Demo Tích hợp Passkey - FaS SDK (Fixed)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        input:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            margin: 8px 0;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .btn-register {
+            background: #007bff;
+            color: white;
+        }
+        .btn-register:hover:not(:disabled) {
+            background: #0056b3;
+        }
+        .btn-login {
+            background: #28a745;
+            color: white;
+        }
+        .btn-login:hover:not(:disabled) {
+            background: #218838;
+        }
+        .btn-quick {
+            background: #ffc107;
+            color: #212529;
+        }
+        .btn-quick:hover:not(:disabled) {
+            background: #e0a800;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            min-height: 20px;
+            word-wrap: break-word;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .instructions {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .config-note {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            color: #495057;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔑 Demo Tích hợp Passkey (Fixed)</h1>
+        
+        <div class="config-note">
+            <strong>⚙️ Cấu hình cần thiết:</strong><br>
+            1. Đổi CLIENT_ID và CLIENT_SECRET ở script<br>
+            2. Thêm domain vào Allowed Origins trong FaS Dashboard<br>
+            3. Chạy trên HTTPS hoặc localhost
+        </div>
+
+        <div class="instructions">
+            <strong>📋 Hướng dẫn sử dụng:</strong><br>
+            • <strong>Đăng ký:</strong> Nhập email + tên → Click "Đăng ký Passkey"<br>
+            • <strong>Đăng nhập:</strong> Nhập email → Click "Đăng nhập"<br>
+            • <strong>Đăng nhập nhanh:</strong> Không cần nhập gì → Click "Đăng nhập nhanh"
+        </div>
+
+        <form id="authForm">
+            <div class="form-group">
+                <label for="email">📧 Email:</label>
+                <input type="email" id="email" placeholder="developer@example.com" value="test@example.com">
+            </div>
+
+            <div class="form-group">
+                <label for="fullname">👤 Họ tên (chỉ cho đăng ký):</label>
+                <input type="text" id="fullname" placeholder="Tên Developer" value="Test Developer">
+            </div>
+
+            <button type="button" class="btn-register" onclick="registerUser()">
+                🔑 Đăng ký Passkey
+            </button>
+
+            <button type="button" class="btn-login" onclick="loginUser()">
+                🔓 Đăng nhập với Email
+            </button>
+
+            <button type="button" class="btn-quick" onclick="quickLogin()">
+                ⚡ Đăng nhập nhanh (không cần email)
+            </button>
+        </form>
+
+        <div id="result" class="result" style="display: none;"></div>
+    </div>
+
+    <!-- Import dependencies trước -->
+    <script src="https://unpkg.com/@simplewebauthn/browser@13.0.0/dist/bundle/index.umd.min.js"></script>
+    
+    <script>
+        // Configuration - THAY ĐỔI THÔNG TIN NÀY
+        const CONFIG = {
+            clientId: 'YOUR_CLIENT_ID_HERE',        // 👈 Thay bằng Client ID thật
+            clientSecret: 'YOUR_CLIENT_SECRET_HERE', // 👈 Thay bằng Client Secret thật
+            apiBase: 'https://fas-l450.onrender.com/api/webauthn'
+        };
+
+        let loading = false;
+
+        // Utility functions
+        function showResult(message, type = 'info') {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = message;
+            resultDiv.className = `result ${type}`;
+            resultDiv.style.display = 'block';
+        }
+
+        function setLoading(state) {
+            loading = state;
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => btn.disabled = state);
+        }
+
+        function checkBrowserSupport() {
+            if (!window.SimpleWebAuthnBrowser) {
+                showResult('❌ Không thể load WebAuthn library. Vui lòng kiểm tra kết nối internet.', 'error');
+                return false;
+            }
+            
+            if (!window.SimpleWebAuthnBrowser.browserSupportsWebAuthn()) {
+                showResult('❌ Trình duyệt không hỗ trợ WebAuthn/Passkey. Vui lòng sử dụng Chrome, Firefox, Safari, hoặc Edge phiên bản mới.', 'error');
+                return false;
+            }
+            return true;
+        }
+
+        // API call helper with debug
+        async function apiCall(endpoint, data) {
+            console.log('🔍 API Call:', {
+                url: `${CONFIG.apiBase}${endpoint}`,
+                clientId: CONFIG.clientId?.substring(0, 10) + '...',
+                hasSecret: !!CONFIG.clientSecret,
+                data: data
+            });
+
+            const response = await fetch(`${CONFIG.apiBase}${endpoint}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Client-ID': CONFIG.clientId,
+                    'X-Client-Secret': CONFIG.clientSecret,
+                    'Origin': window.location.origin
+                },
+                body: JSON.stringify(data)
+            });
+
+            console.log('📡 Response status:', response.status);
+            console.log('📡 Response headers:', response.headers);
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('❌ Error response:', errorText);
+                
+                let errorMessage;
+                try {
+                    const errorJson = JSON.parse(errorText);
+                    errorMessage = errorJson.message || errorJson.error || `HTTP ${response.status}`;
+                } catch (e) {
+                    errorMessage = `HTTP ${response.status}: ${errorText}`;
+                }
+                
+                throw new Error(errorMessage);
+            }
+
+            return response.json();
+        }
+
+        // Đăng ký Passkey
+        async function registerUser() {
+            const email = document.getElementById('email').value;
+            const fullname = document.getElementById('fullname').value;
+
+            if (!email || !fullname) {
+                showResult('⚠️ Vui lòng nhập đầy đủ email và họ tên', 'error');
+                return;
+            }
+
+            setLoading(true);
+            showResult('🔄 Đang khởi tạo đăng ký Passkey...', 'info');
+
+            try {
+                // Bước 1: Lấy registration options
+                const optionsResponse = await apiCall('/public-register/start', {
+                    email: email,
+                    fullname: fullname
+                });
+
+                showResult('🔄 Vui lòng làm theo hướng dẫn passkey trên thiết bị...', 'info');
+
+                // Bước 2: Tạo credential
+                const credential = await SimpleWebAuthnBrowser.startRegistration(optionsResponse.options);
+
+                showResult('🔄 Đang xác thực đăng ký...', 'info');
+
+                // Bước 3: Xác thực registration
+                const verificationResponse = await apiCall('/public-register/finish', {
+                    email: email,
+                    credential: credential
+                });
+
+                showResult(`✅ Đăng ký thành công!<br>
+                    <strong>Email:</strong> ${email}<br>
+                    <strong>Token:</strong> ${verificationResponse.token?.substring(0, 50)}...<br>
+                    <strong>User ID:</strong> ${verificationResponse.user?.id || 'N/A'}<br>
+                    📱 Passkey đã được lưu vào thiết bị của bạn!`, 'success');
+                
+                console.log('✅ Đăng ký thành công:', verificationResponse);
+                
+            } catch (error) {
+                showResult(`❌ Đăng ký thất bại:<br><strong>Lỗi:</strong> ${error.message}`, 'error');
+                console.error('❌ Lỗi đăng ký:', error);
+            }
+
+            setLoading(false);
+        }
+
+        // Đăng nhập với email
+        async function loginUser() {
+            const email = document.getElementById('email').value;
+
+            if (!email) {
+                showResult('⚠️ Vui lòng nhập email', 'error');
+                return;
+            }
+
+            setLoading(true);
+            showResult('🔄 Đang khởi tạo xác thực...', 'info');
+
+            try {
+                // Bước 1: Lấy authentication options
+                const optionsResponse = await apiCall('/public-authenticate/start', {
+                    email: email
+                });
+
+                showResult('🔄 Vui lòng xác thực bằng passkey...', 'info');
+
+                // Bước 2: Authenticate
+                const credential = await SimpleWebAuthnBrowser.startAuthentication(optionsResponse.options);
+
+                showResult('🔄 Đang xác thực đăng nhập...', 'info');
+
+                // Bước 3: Verify authentication
+                const verificationResponse = await apiCall('/public-authenticate/finish', {
+                    email: email,
+                    credential: credential
+                });
+
+                showResult(`✅ Đăng nhập thành công!<br>
+                    <strong>Email:</strong> ${email}<br>
+                    <strong>Token:</strong> ${verificationResponse.token?.substring(0, 50)}...<br>
+                    <strong>User ID:</strong> ${verificationResponse.user?.id || 'N/A'}<br>
+                    🎉 Chào mừng trở lại!`, 'success');
+                
+                console.log('✅ Đăng nhập thành công:', verificationResponse);
+                
+            } catch (error) {
+                showResult(`❌ Đăng nhập thất bại:<br><strong>Lỗi:</strong> ${error.message}`, 'error');
+                console.error('❌ Lỗi đăng nhập:', error);
+            }
+
+            setLoading(false);
+        }
+
+        // Đăng nhập nhanh (resident key)
+        async function quickLogin() {
+            setLoading(true);
+            showResult('🔄 Đang khởi tạo đăng nhập nhanh...', 'info');
+
+            try {
+                // Bước 1: Lấy passwordless options
+                const optionsResponse = await apiCall('/public-passwordless/start', {});
+
+                showResult('🔄 Vui lòng chọn passkey từ danh sách...', 'info');
+
+                // Bước 2: Authenticate without email
+                const credential = await SimpleWebAuthnBrowser.startAuthentication(optionsResponse.options);
+
+                showResult('🔄 Đang xác thực đăng nhập nhanh...', 'info');
+
+                // Bước 3: Verify passwordless authentication
+                const verificationResponse = await apiCall('/public-passwordless/finish', {
+                    credential: credential
+                });
+
+                showResult(`✅ Đăng nhập nhanh thành công!<br>
+                    <strong>Token:</strong> ${verificationResponse.token?.substring(0, 50)}...<br>
+                    <strong>User ID:</strong> ${verificationResponse.user?.id || 'N/A'}<br>
+                    ⚡ Đăng nhập không cần email!`, 'success');
+                
+                console.log('✅ Đăng nhập nhanh thành công:', verificationResponse);
+                
+            } catch (error) {
+                showResult(`❌ Đăng nhập nhanh thất bại:<br><strong>Lỗi:</strong> ${error.message}`, 'error');
+                console.error('❌ Lỗi đăng nhập nhanh:', error);
+            }
+
+            setLoading(false);
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            if (checkBrowserSupport()) {
+                showResult('✅ Trình duyệt hỗ trợ WebAuthn! Sẵn sàng để test Passkey.', 'success');
+            }
+        });
+    </script>
+</body>
+</html> 

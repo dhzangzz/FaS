@@ -126,19 +126,17 @@ const AdminUsers = () => {
         setTotalUsers(response.data.pagination?.total || 0);
         setError('');
       } else {
-        // Mock data for development
-        const mockUsers = generateMockUsers();
-        setUsers(mockUsers);
-        setTotalUsers(mockUsers.length);
+        setError('API trả về dữ liệu không hợp lệ');
+        setUsers([]);
+        setTotalUsers(0);
       }
     } catch (err) {
-      setError('Không thể tải danh sách người dùng');
+      setError(`Không thể tải danh sách người dùng: ${err.response?.data?.error || err.message}`);
       console.error('Load users error:', err);
       
-      // Fallback to mock data
-      const mockUsers = generateMockUsers();
-      setUsers(mockUsers);
-      setTotalUsers(mockUsers.length);
+      // Clear data khi có lỗi thay vì dùng mock data
+      setUsers([]);
+      setTotalUsers(0);
     } finally {
       setLoading(false);
       setRefreshing(false);

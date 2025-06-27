@@ -76,33 +76,14 @@ const AdminDashboard = () => {
       setLastUpdated(new Date());
       setError('');
     } catch (err) {
-      setError('Không thể tải dữ liệu dashboard');
+      setError(`Không thể tải dữ liệu dashboard: ${err.response?.data?.error || err.message}`);
       console.error('Dashboard error:', err);
       
-      // Mock data khi API lỗi
-      setStats({
-        users: { total: 150, active: 120, admins: 3, newToday: 5 },
-        projects: { total: 45, active: 38, suspended: 2, newToday: 2 },
-        authentication: { 
-          totalLogins: 1250, 
-          successRate: 98.5, 
-          passkeyUsage: 85.2,
-          todayLogins: 45
-        },
-        system: {
-          uptime: 99.9,
-          responseTime: 120,
-          errorRate: 0.1
-        }
-      });
-      
-      setHealth({
-        database: { status: 'connected', name: 'MongoDB', latency: 15 },
-        environment: 'production',
-        memory: { used: 256, limit: 512 },
-        uptime: 72 * 3600,
-        version: '1.2.1'
-      });
+      // Reset stats để hiển thị lỗi thay vì mock data
+      setStats(null);
+      setHealth(null);
+      setRecentActivity([]);
+      setSystemAlerts([]);
     } finally {
       setLoading(false);
     }
@@ -151,6 +132,31 @@ const AdminDashboard = () => {
         <Typography sx={{ mt: 2, textAlign: 'center' }}>
           🔄 Đang tải bảng điều khiển quản trị...
         </Typography>
+      </Container>
+    );
+  }
+
+  if (error && !stats) {
+    return (
+      <Container maxWidth="xl" sx={{ mt: 4 }}>
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+        <Box sx={{ textAlign: 'center', mt: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            ❌ Không thể tải dữ liệu dashboard
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Vui lòng kiểm tra kết nối mạng và thử lại
+          </Typography>
+          <Button 
+            variant="contained" 
+            onClick={loadDashboardData}
+            disabled={loading}
+          >
+            🔄 Thử lại
+          </Button>
+        </Box>
       </Container>
     );
   }
