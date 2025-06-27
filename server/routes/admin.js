@@ -25,7 +25,281 @@ router.get('/dashboard', async (req, res) => {
     });
   } catch (error) {
     console.error('Admin dashboard error:', error);
-    res.status(500).json({ error: 'Failed to load dashboard' });
+    res.status(500).json({ error: 'Không thể tải bảng điều khiển' });
+  }
+});
+
+// System Health - Tình trạng hệ thống
+router.get('/health', async (req, res) => {
+  try {
+    const health = await getSystemHealth();
+    
+    res.json({
+      success: true,
+      health,
+      timestamp: new Date()
+    });
+  } catch (error) {
+    console.error('System health error:', error);
+    res.status(500).json({ error: 'Không thể tải tình trạng hệ thống' });
+  }
+});
+
+// Recent Activity - Hoạt động gần đây
+router.get('/recent-activity', async (req, res) => {
+  try {
+    const { limit = 10 } = req.query;
+    
+    const activities = await AuditLog.find({})
+      .sort({ createdAt: -1 })
+      .limit(parseInt(limit))
+      .select('action description ip createdAt')
+      .lean();
+
+    // Format activities for display
+    const formattedActivities = activities.map(activity => ({
+      description: `${activity.action}: ${activity.description}`,
+      timestamp: activity.createdAt,
+      ip: activity.ip
+    }));
+
+    res.json({
+      success: true,
+      activities: formattedActivities
+    });
+  } catch (error) {
+    console.error('Recent activity error:', error);
+    res.status(500).json({ error: 'Không thể tải hoạt động gần đây' });
+  }
+});
+
+// System Alerts - Cảnh báo hệ thống
+router.get('/system-alerts', async (req, res) => {
+  try {
+    const alerts = [];
+    
+    // Check for suspicious activities
+    const recentFailedLogins = await AuditLog.countDocuments({
+      action: 'login_failed',
+      createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+    });
+    
+    if (recentFailedLogins > 10) {
+      alerts.push({
+        severity: 'warning',
+        message: `${recentFailedLogins} lần đăng nhập thất bại trong 24h qua`
+      });
+    }
+    
+    // Check for inactive admins
+    const inactiveAdmins = await User.countDocuments({
+      type: 'admin',
+      lastLogin: { $lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
+    });
+    
+    if (inactiveAdmins > 0) {
+      alerts.push({
+        severity: 'info',
+        message: `${inactiveAdmins} quản trị viên chưa đăng nhập trong 7 ngày`
+      });
+    }
+
+    res.json({
+      success: true,
+      alerts
+    });
+  } catch (error) {
+    console.error('System alerts error:', error);
+    res.status(500).json({ error: 'Không thể tải cảnh báo hệ thống' });
+  }
+});
+
+// Analytics Data - Dữ liệu phân tích
+router.get('/analytics', async (req, res) => {
+  try {
+    const { range = '30d' } = req.query;
+    const analytics = await getAnalyticsData(range);
+    
+    res.json({
+      success: true,
+      analytics,
+      range,
+      generatedAt: new Date()
+    });
+  } catch (error) {
+    console.error('Analytics error:', error);
+    res.status(500).json({ error: 'Không thể tải dữ liệu phân tích' });
+  }
+});
+
+// Projects Management - Quản lý dự án
+router.get('/projects', async (req, res) => {
+  try {
+    const { page = 1, limit = 20, search, status } = req.query;
+    
+    const query = {};
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+    if (status) query.status = status;
+
+    const projects = await Project.find(query)
+      .populate('owner', 'email fullname')
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 });
+
+    const total = await Project.countDocuments(query);
+
+    res.json({
+      success: true,
+      projects,
+      pagination: {
+        total,
+        page: parseInt(page),
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Admin projects error:', error);
+    res.status(500).json({ error: 'Không thể tải danh sách dự án' });
+  }
+});
+
+// Project Actions - Hành động dự án
+router.post('/projects/:projectId/suspend', async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    
+    await Project.findByIdAndUpdate(projectId, { 
+      status: 'suspended',
+      suspendedAt: new Date(),
+      suspendedBy: req.userDetails._id
+    });
+
+    await logAdminSecurityEvent(req, 'project_suspended', true, 
+      `Project ${projectId} suspended by admin ${req.userDetails.email}`);
+
+    res.json({
+      success: true,
+      message: 'Đã tạm dừng dự án'
+    });
+  } catch (error) {
+    console.error('Suspend project error:', error);
+    res.status(500).json({ error: 'Không thể tạm dừng dự án' });
+  }
+});
+
+router.post('/projects/:projectId/activate', async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    
+    await Project.findByIdAndUpdate(projectId, { 
+      status: 'active',
+      activatedAt: new Date(),
+      activatedBy: req.userDetails._id
+    });
+
+    await logAdminSecurityEvent(req, 'project_activated', true, 
+      `Project ${projectId} activated by admin ${req.userDetails.email}`);
+
+    res.json({
+      success: true,
+      message: 'Đã kích hoạt dự án'
+    });
+  } catch (error) {
+    console.error('Activate project error:', error);
+    res.status(500).json({ error: 'Không thể kích hoạt dự án' });
+  }
+});
+
+// Security Logs - Nhật ký bảo mật
+router.get('/security-logs', async (req, res) => {
+  try {
+    const { page = 1, limit = 20, search, level, action, dateRange = '24h' } = req.query;
+    
+    // Calculate date range
+    const now = new Date();
+    let startDate;
+    switch (dateRange) {
+      case '1h':
+        startDate = new Date(now.getTime() - 60 * 60 * 1000);
+        break;
+      case '24h':
+        startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+        break;
+      case '7d':
+        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case '30d':
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        break;
+      default:
+        startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    }
+
+    const query = {
+      createdAt: { $gte: startDate }
+    };
+    
+    if (search) {
+      query.$or = [
+        { action: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } },
+        { ip: { $regex: search, $options: 'i' } }
+      ];
+    }
+    if (level) query.level = level;
+    if (action) query.action = action;
+
+    const logs = await AuditLog.find(query)
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 });
+
+    const total = await AuditLog.countDocuments(query);
+
+    // Generate statistics
+    const stats = {
+      totalEvents: await AuditLog.countDocuments({ createdAt: { $gte: startDate } }),
+      criticalEvents: await AuditLog.countDocuments({ 
+        createdAt: { $gte: startDate }, 
+        level: 'critical' 
+      }),
+      warningEvents: await AuditLog.countDocuments({ 
+        createdAt: { $gte: startDate }, 
+        level: 'warning' 
+      }),
+      infoEvents: await AuditLog.countDocuments({ 
+        createdAt: { $gte: startDate }, 
+        level: 'info' 
+      }),
+      failedLogins: await AuditLog.countDocuments({ 
+        createdAt: { $gte: startDate }, 
+        action: 'login_failed' 
+      }),
+      successfulLogins: await AuditLog.countDocuments({ 
+        createdAt: { $gte: startDate }, 
+        action: 'login_success' 
+      })
+    };
+
+    res.json({
+      success: true,
+      logs,
+      stats,
+      pagination: {
+        total,
+        page: parseInt(page),
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Security logs error:', error);
+    res.status(500).json({ error: 'Không thể tải nhật ký bảo mật' });
   }
 });
 
@@ -518,6 +792,29 @@ async function getSystemHealth() {
     memory: process.memoryUsage(),
     environment: process.env.NODE_ENV || 'development'
   };
+}
+
+// Helper function to log admin security events
+async function logAdminSecurityEvent(req, action, success, description, additionalData = {}) {
+  try {
+    const event = new AuditLog({
+      action,
+      level: success ? 'info' : 'warning',
+      description,
+      ip: req.ip || req.connection.remoteAddress,
+      userAgent: req.get('User-Agent'),
+      userId: req.userDetails._id,
+      details: {
+        success,
+        adminEmail: req.userDetails.email,
+        ...additionalData
+      }
+    });
+    
+    await event.save();
+  } catch (error) {
+    console.error('Failed to log admin security event:', error);
+  }
 }
 
 module.exports = router; 

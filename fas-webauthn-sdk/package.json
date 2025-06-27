@@ -1,6 +1,6 @@
 {
   "name": "@passkey-fas/webauthn-sdk",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Official JavaScript SDK for FaS (FIDO2 as Service) Platform - Easy passwordless authentication integration",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",

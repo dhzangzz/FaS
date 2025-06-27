@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.1] - 2024-12-19
+
+### Fixed
+- 🔧 Minor bug fixes and improvements
+- 📝 Documentation updates
+- 🚀 Performance optimizations
+
 ## [1.2.0] - 2024-12-19
 
 ### Changed

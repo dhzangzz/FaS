@@ -26,6 +26,8 @@ const CompleteProfile = React.lazy(() => import('./pages/CompleteProfile'));
 const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
 const AdminUsers = React.lazy(() => import('./pages/AdminUsers'));
 const AdminAnalytics = React.lazy(() => import('./pages/AdminAnalytics'));
+const AdminProjects = React.lazy(() => import('./pages/AdminProjects'));
+const AdminSecurity = React.lazy(() => import('./pages/AdminSecurity'));
 
 // Loading component
 const LoadingScreen = () => (
@@ -253,6 +255,8 @@ function App() {
                   <Route path="admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
                   <Route path="admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
                   <Route path="admin/analytics" element={<AdminRoute><AdminAnalytics /></AdminRoute>} />
+                  <Route path="admin/projects" element={<AdminRoute><AdminProjects /></AdminRoute>} />
+                  <Route path="admin/security" element={<AdminRoute><AdminSecurity /></AdminRoute>} />
                 </Route>
 
                 {/* Catch all route */}

@@ -169,18 +169,38 @@ const AdminAnalytics = () => {
   };
 
   const timeRangeOptions = [
-    { value: '7d', label: '7 ngày' },
-    { value: '30d', label: '30 ngày' },
-    { value: '90d', label: '3 tháng' },
-    { value: '1y', label: '1 năm' }
+    { value: '7d', label: '7 ngày qua' },
+    { value: '30d', label: '30 ngày qua' },
+    { value: '90d', label: '3 tháng qua' },
+    { value: '1y', label: '1 năm qua' }
   ];
+
+  // Auto refresh every 30 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadAnalyticsData();
+    }, 30000);
+    
+    return () => clearInterval(interval);
+  }, [loadAnalyticsData]);
 
   if (!user || user.type !== 'admin') {
     return (
       <Container maxWidth="md" sx={{ mt: 4 }}>
         <Alert severity="error">
-          Bạn không có quyền truy cập trang này. Chỉ admin mới có thể xem.
+          ⚠️ Bạn không có quyền truy cập trang này. Chỉ quản trị viên mới có thể xem.
         </Alert>
+      </Container>
+    );
+  }
+
+  if (loading && !mockData.userGrowth.length) {
+    return (
+      <Container maxWidth="xl" sx={{ mt: 4 }}>
+        <LinearProgress />
+        <Typography sx={{ mt: 2, textAlign: 'center' }}>
+          📊 Đang tải dữ liệu phân tích...
+        </Typography>
       </Container>
     );
   }
@@ -188,13 +208,30 @@ const AdminAnalytics = () => {
   return (
     <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
       {/* Header */}
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" component="h1" gutterBottom>
-          📊 Analytics & Reports
-        </Typography>
-        <Typography variant="subtitle1" color="text.secondary">
-          Biểu đồ thống kê và phân tích xu hướng hệ thống theo thời gian
-        </Typography>
+      <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box>
+          <Typography variant="h4" component="h1" gutterBottom>
+            📊 Phân tích & Báo cáo
+          </Typography>
+          <Typography variant="subtitle1" color="text.secondary">
+            Biểu đồ thống kê và phân tích xu hướng hệ thống theo thời gian
+          </Typography>
+        </Box>
+        
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Tooltip title="Làm mới dữ liệu">
+            <IconButton onClick={loadAnalyticsData} disabled={loading}>
+              <AssessmentIcon sx={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+            </IconButton>
+          </Tooltip>
+          
+          <Chip 
+            label={`Cập nhật: ${new Date().toLocaleTimeString('vi-VN')}`}
+            variant="outlined"
+            size="small"
+            color="info"
+          />
+        </Box>
       </Box>
 
       {error && (
@@ -227,20 +264,20 @@ const AdminAnalytics = () => {
       {/* Summary Cards */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
+          <Card sx={{ borderLeft: 4, borderColor: 'primary.main' }}>
             <CardContent>
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <PeopleIcon color="primary" sx={{ mr: 1 }} />
-                <Typography variant="h6">Total Users</Typography>
+                <PeopleIcon color="primary" sx={{ mr: 1, fontSize: 32 }} />
+                <Typography variant="h6">Tổng người dùng</Typography>
               </Box>
-              <Typography variant="h4" component="div">
+              <Typography variant="h4" component="div" sx={{ mb: 1 }}>
                 {mockData.summary.totalUsers}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                +{mockData.summary.newUsersThisWeek} this week
+                +{mockData.summary.newUsersThisWeek} tuần này
               </Typography>
               <Chip 
-                label={`+${Math.floor(mockData.summary.newUsersThisWeek / 7 * 100 / mockData.summary.totalUsers)}%`}
+                label={`+${Math.floor(mockData.summary.newUsersThisWeek / 7 * 100 / Math.max(mockData.summary.totalUsers, 1))}% tăng trưởng`}
                 color="success" 
                 size="small" 
                 sx={{ mt: 1 }}
@@ -250,20 +287,20 @@ const AdminAnalytics = () => {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
+          <Card sx={{ borderLeft: 4, borderColor: 'success.main' }}>
             <CardContent>
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <ProjectIcon color="success" sx={{ mr: 1 }} />
-                <Typography variant="h6">Total Projects</Typography>
+                <ProjectIcon color="success" sx={{ mr: 1, fontSize: 32 }} />
+                <Typography variant="h6">Tổng dự án</Typography>
               </Box>
-              <Typography variant="h4" component="div">
+              <Typography variant="h4" component="div" sx={{ mb: 1 }}>
                 {mockData.summary.totalProjects}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                +{mockData.summary.newProjectsThisWeek} this week
+                +{mockData.summary.newProjectsThisWeek} tuần này
               </Typography>
               <Chip 
-                label="Growing" 
+                label="Đang phát triển" 
                 color="success" 
                 size="small" 
                 sx={{ mt: 1 }}
@@ -325,7 +362,7 @@ const AdminAnalytics = () => {
         <Grid item xs={12} lg={6}>
           <Paper sx={{ p: 3, height: 400 }}>
             <Typography variant="h6" gutterBottom>
-              📈 User Growth Trend
+              📈 Xu hướng tăng trưởng người dùng
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
               <AreaChart data={mockData.userGrowth.slice(-20)}>
@@ -365,7 +402,7 @@ const AdminAnalytics = () => {
         <Grid item xs={12} lg={6}>
           <Paper sx={{ p: 3, height: 400 }}>
             <Typography variant="h6" gutterBottom>
-              🔐 Login Activity
+              🔐 Hoạt động đăng nhập
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
               <LineChart data={mockData.loginActivity.slice(-20)}>
@@ -401,7 +438,7 @@ const AdminAnalytics = () => {
         <Grid item xs={12} lg={6}>
           <Paper sx={{ p: 3, height: 400 }}>
             <Typography variant="h6" gutterBottom>
-              📁 Project Statistics
+              📁 Thống kê dự án
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
               <BarChart data={mockData.projectStats.slice(-15)}>
@@ -425,7 +462,7 @@ const AdminAnalytics = () => {
         <Grid item xs={12} lg={6}>
           <Paper sx={{ p: 3, height: 400 }}>
             <Typography variant="h6" gutterBottom>
-              👥 User Distribution
+              👥 Phân bố người dùng
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
               <PieChart>
