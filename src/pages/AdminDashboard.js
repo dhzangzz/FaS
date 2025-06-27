@@ -28,7 +28,7 @@ import {
   Security as SecurityIcon,
   TrendingUp as TrendingUpIcon,
   Warning as WarningIcon,
-  RefreshIcon,
+  Refresh as RefreshIcon,
   NotificationsActive as NotificationIcon,
   Timeline as TimelineIcon,
   Assessment as AssessmentIcon,

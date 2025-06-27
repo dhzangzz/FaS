@@ -14,7 +14,9 @@ import {
   FormControl,
   InputLabel,
   Select,
-  MenuItem
+  MenuItem,
+  LinearProgress,
+  IconButton
 } from '@mui/material';
 import {
   LineChart,
