@@ -3,6 +3,7 @@ const router = express.Router();
 const Project = require('../models/Project');
 const { authenticateToken } = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
+const { clearOriginsCache } = require('../middleware/cors');
 
 // Tạo project mới
 router.post('/', authenticateToken, async (req, res) => {
@@ -16,6 +17,10 @@ router.post('/', authenticateToken, async (req, res) => {
       owner: req.user.userId
     });
     await project.save();
+    
+    // Clear CORS cache khi có project mới
+    clearOriginsCache();
+    
     res.status(201).json(project);
   } catch (error) {
     console.error('Create project error:', error);
@@ -79,6 +84,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
       { new: true }
     );
     if (!project) return res.status(404).json({ error: 'Project không tồn tại' });
+    
+    // Clear CORS cache khi sửa project (có thể thay đổi allowedOrigins)
+    clearOriginsCache();
+    
     res.json(project);
   } catch (error) {
     res.status(500).json({ error: 'Không sửa được project' });
@@ -92,6 +101,10 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     if (!project) return res.status(404).json({ error: 'Project không tồn tại' });
     if (project.status === 'deleted') return res.status(400).json({ error: 'Project đã bị xóa' });
     await project.softDelete();
+    
+    // Clear CORS cache khi xóa project
+    clearOriginsCache();
+    
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Không xóa được project' });
@@ -105,6 +118,10 @@ router.patch('/:id/restore', authenticateToken, async (req, res) => {
     if (!project) return res.status(404).json({ error: 'Project không tồn tại' });
     if (project.status !== 'deleted') return res.status(400).json({ error: 'Project chưa bị xóa' });
     await project.restore();
+    
+    // Clear CORS cache khi khôi phục project
+    clearOriginsCache();
+    
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Không khôi phục được project' });
@@ -128,6 +145,10 @@ router.delete('/:id/force', authenticateToken, async (req, res) => {
     if (!project) return res.status(404).json({ error: 'Project không tồn tại' });
     if (project.status !== 'deleted') return res.status(400).json({ error: 'Project chưa bị xóa, không thể xóa vĩnh viễn' });
     await project.deleteOne();
+    
+    // Clear CORS cache khi xóa vĩnh viễn project
+    clearOriginsCache();
+    
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: 'Không xóa vĩnh viễn được project' });

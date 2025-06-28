@@ -136,11 +136,12 @@ const AdminSecurity = () => {
 
   // Auto refresh every 30 seconds
   useEffect(() => {
-    const interval = setInterval(() => {
-      loadSecurityLogs(false);
-    }, 30000);
+    // Tắt auto-refresh để tránh spam API
+    // const interval = setInterval(() => {
+    //   loadSecurityLogs(false);
+    // }, 30000);
 
-    return () => clearInterval(interval);
+    // return () => clearInterval(interval);
   }, [loadSecurityLogs]);
 
   const generateMockSecurityData = () => {

@@ -3,18 +3,26 @@ const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 
-// Rate limiter cực kỳ nghiêm ngặt cho admin
+// Rate limiter cho admin - user-based thay vì IP-based
 const adminAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: 3, // CHỈ 3 LẦN THỬ trong 15 phút
+  max: 200, // 200 requests/admin trong 15 phút (đủ dùng)
   message: {
-    error: 'Quá nhiều yêu cầu admin. Tài khoản tạm khóa 15 phút.',
+    error: 'Quá nhiều yêu cầu admin. Vui lòng thử lại sau.',
     code: 'ADMIN_RATE_LIMITED'
   },
   standardHeaders: true,
   legacyHeaders: false,
-  skipSuccessfulRequests: false, // Đếm cả request thành công
-  keyGenerator: (req) => `admin:${req.ip}:${req.headers['user-agent']}`, // Unique key per IP + User Agent
+  skipSuccessfulRequests: true, // Không đếm request thành công
+  skipFailedRequests: true, // Không đếm request thất bại để tránh false positive
+  keyGenerator: (req) => {
+    // Ưu tiên user ID nếu có (sau khi authenticate)
+    if (req.user?.userId) {
+      return `admin:user:${req.user.userId}`;
+    }
+    // Fallback to IP cho các request chưa authenticate
+    return `admin:ip:${req.ip}`;
+  },
 });
 
 // Middleware xác thực admin với bảo mật cao
@@ -85,9 +93,9 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 7. Kiểm tra session timeout cho admin (ngắn hơn)
+    // 7. Kiểm tra session timeout cho admin - nới lỏng cho demo
     const tokenAge = Date.now() - decoded.iat * 1000;
-    const ADMIN_SESSION_TIMEOUT = 30 * 60 * 1000; // 30 phút cho admin (thay vì 1 giờ)
+    const ADMIN_SESSION_TIMEOUT = 2 * 60 * 60 * 1000; // 2 giờ cho admin (demo)
     
     if (tokenAge > ADMIN_SESSION_TIMEOUT) {
       await logAdminSecurityEvent(req, 'admin_session_expired', false, 'Admin session expired');

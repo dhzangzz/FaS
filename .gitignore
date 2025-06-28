@@ -78,3 +78,9 @@ Desktop.ini
 # Environment files (additional)
 .env.example
 .env.sample
+
+# Demo projects
+fasdemo/
+
+# FAS Element (separate package)
+/fas-element/

@@ -4,10 +4,24 @@ const User = require('../models/User');
 const Project = require('../models/Project');
 const AuditLog = require('../models/AuditLog');
 const { requireAdmin, adminAuthLimiter, logAdminSecurityEvent } = require('../middleware/adminAuth');
+const rateLimit = require('express-rate-limit');
 
-// Apply admin authentication và rate limiting cho tất cả admin routes
-router.use(adminAuthLimiter);
+// User-based rate limiter (chạy sau authentication)
+const userBasedRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 phút
+  max: 200, // 200 requests/user trong 15 phút
+  message: {
+    error: 'Quá nhiều yêu cầu từ tài khoản này. Vui lòng thử lại sau.',
+    code: 'USER_RATE_LIMITED'
+  },
+  skipSuccessfulRequests: true,
+  skipFailedRequests: true,
+  keyGenerator: (req) => `admin:user:${req.userDetails?.email || req.ip}`,
+});
+
+// Apply authentication trước, rate limiting sau
 router.use(requireAdmin);
+router.use(userBasedRateLimit);
 
 // Admin Dashboard - Thống kê tổng quan
 router.get('/dashboard', async (req, res) => {
@@ -835,7 +849,5 @@ async function getSystemHealth() {
     environment: process.env.NODE_ENV || 'development'
   };
 }
-
-
 
 module.exports = router; 

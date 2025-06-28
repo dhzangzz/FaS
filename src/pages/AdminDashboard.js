@@ -62,11 +62,15 @@ const AdminDashboard = () => {
   const loadDashboardData = useCallback(async () => {
     try {
       setLoading(true);
+      
+      // Thêm delay nhỏ giữa các request để tránh rate limit
+      const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+      
       const [dashboardRes, healthRes, activityRes, alertsRes] = await Promise.all([
         api.get('/admin/dashboard'),
-        api.get('/admin/health'),
-        api.get('/admin/recent-activity?limit=10'),
-        api.get('/admin/system-alerts')
+        delay(100).then(() => api.get('/admin/health')),
+        delay(200).then(() => api.get('/admin/recent-activity?limit=10')),
+        delay(300).then(() => api.get('/admin/system-alerts'))
       ]);
 
       setStats(dashboardRes.data.stats);
@@ -92,10 +96,10 @@ const AdminDashboard = () => {
   useEffect(() => {
     loadDashboardData();
     
-    // Auto refresh every 30 seconds if enabled
+    // Auto refresh every 60 seconds if enabled (giảm từ 30s)
     let interval;
     if (autoRefresh) {
-      interval = setInterval(loadDashboardData, 30000);
+      interval = setInterval(loadDashboardData, 60000);
     }
     
     return () => {
