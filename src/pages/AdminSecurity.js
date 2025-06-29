@@ -50,6 +50,12 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { createAdminApiInstance } from '../utils/adminApi';
 
+// Thêm hàm stub để tránh lỗi build
+function getLogDescription(log) {
+  // TODO: Bổ sung logic mô tả log nếu cần
+  return log?.description || '';
+}
+
 const AdminSecurity = () => {
   const { user: currentUser } = useAuth();
   const [logs, setLogs] = useState([]);
@@ -479,7 +485,7 @@ const AdminSecurity = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
                       {getActionIcon(log.action)}
                       <Typography variant="body2" sx={{ ml: 1 }}>
-                        {getLogDescription(log.action)}
+                        {getLogDescription(log)}
                       </Typography>
                     </Box>
                   </TableCell>
