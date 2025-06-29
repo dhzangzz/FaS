@@ -44,14 +44,14 @@ import {
   Assessment as AssessmentIcon
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import { createAdminApiInstance } from '../utils/adminApi';
 
 const AdminAnalytics = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [timeRange, setTimeRange] = useState('30d');
-  const [mockData, setMockData] = useState({
+  const [analyticsData, setAnalyticsData] = useState({
     userGrowth: [],
     projectStats: [],
     loginActivity: [],
@@ -65,13 +65,15 @@ const AdminAnalytics = () => {
     }
   });
 
-  // API instance
-  const api = axios.create({
-    baseURL: '/api',
-    headers: {
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+  // API instance with validation
+  const getApiInstance = () => {
+    try {
+      return createAdminApiInstance();
+    } catch (error) {
+      setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      return null;
     }
-  });
+  };
 
   useEffect(() => {
     loadAnalyticsData();
@@ -80,94 +82,33 @@ const AdminAnalytics = () => {
   const loadAnalyticsData = async () => {
     try {
       setLoading(true);
+      
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.get(`/admin/analytics?range=${timeRange}`);
-      setMockData(response.data.analytics);
+      setAnalyticsData(response.data.analytics);
     } catch (err) {
       setError('Không thể tải dữ liệu analytics');
       console.error('Analytics error:', err);
-      // Fallback to mock data if API fails
-      generateMockData();
+      
+      // Clear data when error
+      setAnalyticsData({
+        userGrowth: [],
+        projectStats: [],
+        loginActivity: [],
+        summary: {
+          totalUsers: 0,
+          newUsersThisWeek: 0,
+          totalProjects: 0,
+          newProjectsThisWeek: 0,
+          totalLogins: 0,
+          avgDailyLogins: 0
+        }
+      });
     } finally {
       setLoading(false);
     }
-  };
-
-  const generateMockData = () => {
-    const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : timeRange === '90d' ? 90 : 365;
-    const userGrowth = [];
-    const projectStats = [];
-    const loginActivity = [];
-
-    let totalUsers = 100;
-    let totalProjects = 25;
-    let newUsersThisWeek = 0;
-    let newProjectsThisWeek = 0;
-    let totalLogins = 0;
-
-    for (let i = days; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dateStr = date.toLocaleDateString('vi-VN', { 
-        month: 'short', 
-        day: 'numeric' 
-      });
-
-      // User growth simulation
-      const newUsers = Math.floor(Math.random() * 5) + 1;
-      const activeUsers = Math.floor(totalUsers * 0.7 + Math.random() * 20);
-      totalUsers += newUsers;
-
-      if (i <= 7) newUsersThisWeek += newUsers;
-
-      userGrowth.push({
-        date: dateStr,
-        totalUsers,
-        newUsers,
-        activeUsers
-      });
-
-      // Project stats simulation
-      const newProjects = Math.floor(Math.random() * 2);
-      const activeProjects = Math.floor(totalProjects * 0.8 + Math.random() * 5);
-      totalProjects += newProjects;
-
-      if (i <= 7) newProjectsThisWeek += newProjects;
-
-      projectStats.push({
-        date: dateStr,
-        totalProjects,
-        newProjects,
-        activeProjects
-      });
-
-      // Login activity simulation
-      const dailyLogins = Math.floor(Math.random() * 50) + 20;
-      const uniqueLogins = Math.floor(dailyLogins * 0.8);
-      const failedLogins = Math.floor(Math.random() * 5);
-      totalLogins += dailyLogins;
-
-      loginActivity.push({
-        date: dateStr,
-        totalLogins: dailyLogins,
-        uniqueLogins,
-        failedLogins
-      });
-    }
-
-    setMockData({
-      userGrowth,
-      projectStats,
-      loginActivity,
-      summary: {
-        totalUsers,
-        newUsersThisWeek,
-        totalProjects,
-        newProjectsThisWeek,
-        totalLogins,
-        avgDailyLogins: Math.floor(totalLogins / days)
-      }
-    });
-    setLoading(false);
   };
 
   const timeRangeOptions = [
@@ -177,14 +118,15 @@ const AdminAnalytics = () => {
     { value: '1y', label: '1 năm qua' }
   ];
 
-  // Auto refresh every 30 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadAnalyticsData();
-    }, 30000);
+  // Auto refresh đã tắt để tránh gây tải cho server
+  // Admin có thể reload trang để cập nhật thủ công
+  // useEffect(() => {
+  //   const interval = setInterval(() => {
+  //     loadAnalyticsData();
+  //   }, 30000);
     
-    return () => clearInterval(interval);
-  }, [loadAnalyticsData]);
+  //   return () => clearInterval(interval);
+  // }, [loadAnalyticsData]);
 
   if (!user || user.type !== 'admin') {
     return (
@@ -196,7 +138,7 @@ const AdminAnalytics = () => {
     );
   }
 
-  if (loading && !mockData.userGrowth.length) {
+  if (loading && !analyticsData.userGrowth.length) {
     return (
       <Container maxWidth="xl" sx={{ mt: 4 }}>
         <LinearProgress />
@@ -242,6 +184,12 @@ const AdminAnalytics = () => {
         </Alert>
       )}
 
+      {!error && analyticsData.summary.totalUsers === 0 && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          📊 Chưa có dữ liệu analytics - Vui lòng tạo users và projects để xem biểu đồ
+        </Alert>
+      )}
+
       {/* Time Range Selector */}
       <Paper sx={{ p: 3, mb: 3 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -273,13 +221,13 @@ const AdminAnalytics = () => {
                 <Typography variant="h6">Tổng người dùng</Typography>
               </Box>
               <Typography variant="h4" component="div" sx={{ mb: 1 }}>
-                {mockData.summary.totalUsers}
+                {analyticsData.summary.totalUsers}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                +{mockData.summary.newUsersThisWeek} tuần này
+                +{analyticsData.summary.newUsersThisWeek} tuần này
               </Typography>
               <Chip 
-                label={`+${Math.floor(mockData.summary.newUsersThisWeek / 7 * 100 / Math.max(mockData.summary.totalUsers, 1))}% tăng trưởng`}
+                label={`+${Math.floor(analyticsData.summary.newUsersThisWeek / 7 * 100 / Math.max(analyticsData.summary.totalUsers, 1))}% tăng trưởng`}
                 color="success" 
                 size="small" 
                 sx={{ mt: 1 }}
@@ -296,10 +244,10 @@ const AdminAnalytics = () => {
                 <Typography variant="h6">Tổng dự án</Typography>
               </Box>
               <Typography variant="h4" component="div" sx={{ mb: 1 }}>
-                {mockData.summary.totalProjects}
+                {analyticsData.summary.totalProjects}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                +{mockData.summary.newProjectsThisWeek} tuần này
+                +{analyticsData.summary.newProjectsThisWeek} tuần này
               </Typography>
               <Chip 
                 label="Đang phát triển" 
@@ -319,7 +267,7 @@ const AdminAnalytics = () => {
                 <Typography variant="h6">Avg Daily Logins</Typography>
               </Box>
               <Typography variant="h4" component="div">
-                {mockData.summary.avgDailyLogins}
+                {analyticsData.summary.avgDailyLogins}
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Per day average
@@ -367,7 +315,7 @@ const AdminAnalytics = () => {
               📈 Xu hướng tăng trưởng người dùng
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
-              <AreaChart data={mockData.userGrowth.slice(-20)}>
+              <AreaChart data={analyticsData.userGrowth.slice(-20)}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis 
                   dataKey="date" 
@@ -407,7 +355,7 @@ const AdminAnalytics = () => {
               🔐 Hoạt động đăng nhập
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
-              <LineChart data={mockData.loginActivity.slice(-20)}>
+              <LineChart data={analyticsData.loginActivity.slice(-20)}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis 
                   dataKey="date" 
@@ -443,7 +391,7 @@ const AdminAnalytics = () => {
               📁 Thống kê dự án
             </Typography>
             <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={mockData.projectStats.slice(-15)}>
+              <BarChart data={analyticsData.projectStats.slice(-15)}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis 
                   dataKey="date" 
@@ -521,7 +469,7 @@ const AdminAnalytics = () => {
               📊 Recent User Activity
             </Typography>
             <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
-              {mockData.userGrowth.slice(-10).map((item, index) => (
+              {analyticsData.userGrowth.slice(-10).map((item, index) => (
                 <Box key={index} sx={{ display: 'flex', justifyContent: 'space-between', py: 1, borderBottom: 1, borderColor: 'divider' }}>
                   <Typography variant="body2">{item.date}</Typography>
                   <Box>
@@ -540,7 +488,7 @@ const AdminAnalytics = () => {
               📈 Recent Project Activity
             </Typography>
             <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
-              {mockData.projectStats.slice(-10).map((item, index) => (
+              {analyticsData.projectStats.slice(-10).map((item, index) => (
                 <Box key={index} sx={{ display: 'flex', justifyContent: 'space-between', py: 1, borderBottom: 1, borderColor: 'divider' }}>
                   <Typography variant="body2">{item.date}</Typography>
                   <Box>

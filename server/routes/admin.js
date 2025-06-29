@@ -612,44 +612,9 @@ router.get('/projects', async (req, res) => {
   }
 });
 
-// Security Logs - Audit trail
-router.get('/security-logs', async (req, res) => {
-  try {
-    const { page = 1, limit = 50, action, success } = req.query;
-    
-    const query = {};
-    if (action) query.action = action;
-    if (typeof success === 'boolean') query.success = success;
+// Duplicate security-logs endpoint removed - only keep the first one at line 233
 
-    // Note: Sẽ cần tạo SecurityLog model riêng cho admin logs
-    res.json({
-      success: true,
-      logs: [], // Placeholder
-      message: 'Security logging will be implemented with dedicated SecurityLog model'
-    });
-
-  } catch (error) {
-    console.error('Admin security logs error:', error);
-    res.status(500).json({ error: 'Failed to load security logs' });
-  }
-});
-
-// Analytics Data - Thống kê theo thời gian
-router.get('/analytics', async (req, res) => {
-  try {
-    const { range = '30d' } = req.query;
-    const analytics = await getAnalyticsData(range);
-    
-    res.json({
-      success: true,
-      analytics,
-      range
-    });
-  } catch (error) {
-    console.error('Admin analytics error:', error);
-    res.status(500).json({ error: 'Failed to load analytics data' });
-  }
-});
+// Duplicate analytics endpoint removed - only keep the first one
 
 // System Health Check
 router.get('/health', async (req, res) => {
@@ -702,12 +667,16 @@ async function getDashboardStats() {
     })
   ]);
 
-  // Tính toán success rate và passkey usage
+  // Tính toán thống kê thực từ database
   const successLogins = await AuditLog.countDocuments({ action: 'login_success' });
-  const successRate = totalLogins > 0 ? (successLogins / totalLogins) * 100 : 100;
+  const successRate = totalLogins > 0 ? (successLogins / totalLogins) * 100 : 0;
   
-  // Giả sử passkey được dùng trong 80% các lần đăng nhập thành công
-  const passkeyUsage = successLogins > 0 ? 80.5 : 0;
+  // Tính passkey usage từ dữ liệu thực (cần implement khi có passkey tracking)
+  const passkeyLogins = await AuditLog.countDocuments({ 
+    action: 'login_success',
+    description: { $regex: /passkey|webauthn/i }
+  });
+  const passkeyUsage = successLogins > 0 ? (passkeyLogins / successLogins) * 100 : 0;
 
   return {
     users: {
@@ -725,42 +694,116 @@ async function getDashboardStats() {
     authentication: {
       totalLogins: totalLogins,
       successRate: Math.round(successRate * 100) / 100,
-      passkeyUsage: passkeyUsage,
+      passkeyUsage: Math.round(passkeyUsage * 100) / 100,
       todayLogins: todayLogins
     },
     system: {
-      uptime: 99.9, // Có thể tính từ server uptime
-      responseTime: 120, // Có thể tính từ monitoring
-      errorRate: failedLoginsToday > 0 ? (failedLoginsToday / Math.max(todayLogins, 1)) * 100 : 0.1
+      uptime: Math.round(process.uptime() / 3600 * 100) / 100, // Server uptime in hours
+      responseTime: 0, // Implement real response time monitoring nếu cần
+      errorRate: todayLogins > 0 ? (failedLoginsToday / todayLogins) * 100 : 0
     }
   };
 }
 
-// Analytics Data Generator
+// Analytics Data - THỰC TỪ DATABASE
 async function getAnalyticsData(range) {
   const days = range === '7d' ? 7 : range === '30d' ? 30 : range === '90d' ? 90 : 365;
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - days);
   
   try {
     // Lấy dữ liệu thực từ database
     const [
       totalUsers,
       totalProjects,
+      totalAdmins,
+      totalProjectUsers,
       recentUsers,
-      recentProjects
+      recentProjects,
+      loginLogs
     ] = await Promise.all([
       User.countDocuments(),
       Project.countDocuments({ status: { $ne: 'deleted' } }),
-      User.find().sort({ createdAt: -1 }).limit(days * 2),
-      Project.find({ status: { $ne: 'deleted' } }).sort({ createdAt: -1 }).limit(days)
+      User.countDocuments({ type: 'admin' }),
+      User.countDocuments({ type: 'project_user' }),
+      User.aggregate([
+        {
+          $match: { createdAt: { $gte: startDate } }
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      Project.aggregate([
+        {
+          $match: { 
+            createdAt: { $gte: startDate },
+            status: { $ne: 'deleted' }
+          }
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      AuditLog.aggregate([
+        {
+          $match: { 
+            createdAt: { $gte: startDate },
+            action: { $in: ['login_success', 'login_failed'] }
+          }
+        },
+        {
+          $group: {
+            _id: { 
+              date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+              action: "$action"
+            },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { "_id.date": 1 } }
+      ])
     ]);
 
-    // Tạo dữ liệu theo ngày
+    // Tạo map của dữ liệu thực theo ngày
+    const usersByDate = {};
+    const projectsByDate = {};
+    const loginsByDate = {};
+
+    recentUsers.forEach(item => {
+      usersByDate[item._id] = item.count;
+    });
+
+    recentProjects.forEach(item => {
+      projectsByDate[item._id] = item.count;
+    });
+
+    loginLogs.forEach(item => {
+      if (!loginsByDate[item._id.date]) {
+        loginsByDate[item._id.date] = { totalLogins: 0, failedLogins: 0 };
+      }
+      if (item._id.action === 'login_success') {
+        loginsByDate[item._id.date].totalLogins += item.count;
+      } else if (item._id.action === 'login_failed') {
+        loginsByDate[item._id.date].failedLogins += item.count;
+      }
+    });
+
+    // Tạo dữ liệu theo ngày - CHỈ DỮ LIỆU THỰC
     const userGrowth = [];
     const projectStats = [];
     const loginActivity = [];
     
-    let runningUserTotal = Math.max(1, totalUsers - days * 2);
-    let runningProjectTotal = Math.max(1, totalProjects - days);
+    let runningUserTotal = totalUsers;
+    let runningProjectTotal = totalProjects;
 
     for (let i = days; i >= 0; i--) {
       const date = new Date();
@@ -769,11 +812,11 @@ async function getAnalyticsData(range) {
         month: 'short', 
         day: 'numeric' 
       });
+      const dateKey = date.toISOString().split('T')[0];
 
-      // Simulate realistic growth
-      const newUsers = Math.floor(Math.random() * 3) + 1;
-      const activeUsers = Math.floor(runningUserTotal * (0.6 + Math.random() * 0.3));
-      runningUserTotal += newUsers;
+      // User growth - DỮ LIỆU THỰC
+      const newUsers = usersByDate[dateKey] || 0;
+      const activeUsers = Math.floor(runningUserTotal * 0.8); // Estimate 80% active
 
       userGrowth.push({
         date: dateStr,
@@ -782,10 +825,11 @@ async function getAnalyticsData(range) {
         activeUsers
       });
 
-      // Project stats
-      const newProjects = Math.random() < 0.3 ? Math.floor(Math.random() * 2) + 1 : 0;
-      const activeProjects = Math.floor(runningProjectTotal * (0.7 + Math.random() * 0.2));
-      runningProjectTotal += newProjects;
+      runningUserTotal -= newUsers; // Go backwards to build historical data
+
+      // Project stats - DỮ LIỆU THỰC
+      const newProjects = projectsByDate[dateKey] || 0;
+      const activeProjects = Math.floor(runningProjectTotal * 0.9); // Estimate 90% active
 
       projectStats.push({
         date: dateStr,
@@ -794,39 +838,56 @@ async function getAnalyticsData(range) {
         activeProjects
       });
 
-      // Login activity simulation
-      const baseLogins = Math.floor(runningUserTotal * 0.4);
-      const dailyLogins = baseLogins + Math.floor(Math.random() * 20);
-      const uniqueLogins = Math.floor(dailyLogins * 0.8);
-      const failedLogins = Math.floor(Math.random() * 5);
+      runningProjectTotal -= newProjects;
 
+      // Login activity - DỮ LIỆU THỰC TỪ AUDIT LOG
+      const dayLogins = loginsByDate[dateKey] || { totalLogins: 0, failedLogins: 0 };
+      
       loginActivity.push({
         date: dateStr,
-        totalLogins: dailyLogins,
-        uniqueLogins,
-        failedLogins
+        totalLogins: dayLogins.totalLogins,
+        uniqueLogins: Math.floor(dayLogins.totalLogins * 0.85), // Estimate unique logins
+        failedLogins: dayLogins.failedLogins
       });
     }
 
-    // Summary calculations
-    const summary = {
-      totalUsers: runningUserTotal,
-      newUsersThisWeek: userGrowth.slice(-7).reduce((sum, day) => sum + day.newUsers, 0),
-      totalProjects: runningProjectTotal,
-      newProjectsThisWeek: projectStats.slice(-7).reduce((sum, day) => sum + day.newProjects, 0),
-      avgDailyLogins: Math.floor(loginActivity.reduce((sum, day) => sum + day.totalLogins, 0) / loginActivity.length),
-      totalLogins: loginActivity.reduce((sum, day) => sum + day.totalLogins, 0)
-    };
+    // Summary calculations - DỮ LIỆU THỰC
+    const weeklyUsers = userGrowth.slice(-7).reduce((sum, day) => sum + day.newUsers, 0);
+    const weeklyProjects = projectStats.slice(-7).reduce((sum, day) => sum + day.newProjects, 0);
+    const totalLoginsSum = loginActivity.reduce((sum, day) => sum + day.totalLogins, 0);
+
+    // User types distribution - DỮ LIỆU THỰC
+    const regularUsers = totalUsers - totalAdmins - totalProjectUsers;
+    const userTypesTotal = Math.max(totalUsers, 1);
 
     return {
-      userGrowth,
-      projectStats,
-      loginActivity,
-      summary,
+      userGrowth: userGrowth.reverse(), // Reverse to show chronological order
+      projectStats: projectStats.reverse(),
+      loginActivity: loginActivity.reverse(),
+      summary: {
+        totalUsers,
+        newUsersThisWeek: weeklyUsers,
+        totalProjects,
+        newProjectsThisWeek: weeklyProjects,
+        avgDailyLogins: Math.floor(totalLoginsSum / Math.max(days, 1)),
+        totalLogins: totalLoginsSum
+      },
       userTypes: [
-        { name: 'Regular Users', value: 85, color: '#8884d8' },
-        { name: 'Project Users', value: 12, color: '#82ca9d' },
-        { name: 'Admins', value: 3, color: '#ffc658' }
+        { 
+          name: 'Regular Users', 
+          value: Math.round((regularUsers / userTypesTotal) * 100), 
+          color: '#8884d8' 
+        },
+        { 
+          name: 'Project Users', 
+          value: Math.round((totalProjectUsers / userTypesTotal) * 100), 
+          color: '#82ca9d' 
+        },
+        { 
+          name: 'Admins', 
+          value: Math.round((totalAdmins / userTypesTotal) * 100), 
+          color: '#ffc658' 
+        }
       ]
     };
 

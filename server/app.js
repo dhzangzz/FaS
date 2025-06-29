@@ -106,6 +106,9 @@ app.use('/api/admin', require('./routes/admin')); // 🔐 Admin routes với b�
 const webauthnDemoRoutes = require('./routes/webauthnDemo');
 app.use('/api/webauthn-demo', webauthnDemoRoutes);
 
+const webauthnProxy = require('./routes/webauthnProxy');
+app.use('/api/webauthn', webauthnProxy);
+
 // Xử lý lỗi
 app.use(errorHandler);
 

@@ -48,7 +48,7 @@ import {
   Computer as ComputerIcon
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import { createAdminApiInstance } from '../utils/adminApi';
 
 const AdminSecurity = () => {
   const { user: currentUser } = useAuth();
@@ -79,18 +79,23 @@ const AdminSecurity = () => {
     successfulLogins: 0
   });
 
-  // API instance
-  const api = axios.create({
-    baseURL: '/api',
-    headers: {
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+  // API instance with validation
+  const getApiInstance = () => {
+    try {
+      return createAdminApiInstance();
+    } catch (error) {
+      setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      return null;
     }
-  });
+  };
 
   const loadSecurityLogs = useCallback(async (showProgress = true) => {
     try {
       if (showProgress) setLoading(true);
       else setRefreshing(true);
+      
+      const api = getApiInstance();
+      if (!api) return;
       
       const params = {
         page: page + 1,
@@ -109,26 +114,25 @@ const AdminSecurity = () => {
         setSecurityStats(response.data.stats || {});
         setError('');
       } else {
-        // Mock data for development
-        const mockData = generateMockSecurityData();
-        setLogs(mockData.logs);
-        setTotalLogs(mockData.logs.length);
-        setSecurityStats(mockData.stats);
+        // Clear data when API fails
+        setLogs([]);
+        setTotalLogs(0);
+        setSecurityStats({});
+        setError('API trả về dữ liệu không hợp lệ');
       }
     } catch (err) {
       setError('Không thể tải nhật ký bảo mật');
       console.error('Load security logs error:', err);
       
-      // Fallback to mock data
-      const mockData = generateMockSecurityData();
-      setLogs(mockData.logs);
-      setTotalLogs(mockData.logs.length);
-      setSecurityStats(mockData.stats);
+      // Clear data when error
+      setLogs([]);
+      setTotalLogs(0);
+      setSecurityStats({});
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, rowsPerPage, searchTerm, levelFilter, actionFilter, dateRange, api]);
+  }, [page, rowsPerPage, searchTerm, levelFilter, actionFilter, dateRange]);
 
   useEffect(() => {
     loadSecurityLogs();
@@ -144,58 +148,7 @@ const AdminSecurity = () => {
     // return () => clearInterval(interval);
   }, [loadSecurityLogs]);
 
-  const generateMockSecurityData = () => {
-    const mockLogs = [];
-    const actions = ['login_success', 'login_failed', 'admin_action', 'user_created', 'password_changed', 'suspicious_activity', 'api_access'];
-    const levels = ['info', 'warning', 'error', 'critical'];
-    const ips = ['192.168.1.1', '10.0.0.1', '172.16.0.1', '203.0.113.1'];
-    
-    for (let i = 1; i <= 100; i++) {
-      const action = actions[Math.floor(Math.random() * actions.length)];
-      const level = levels[Math.floor(Math.random() * levels.length)];
-      
-      mockLogs.push({
-        _id: `log_${i}`,
-        action,
-        level,
-        description: getLogDescription(action, level),
-        ip: ips[Math.floor(Math.random() * ips.length)],
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        userId: action.includes('login') ? `user_${Math.floor(Math.random() * 20)}` : null,
-        details: {
-          email: `user${Math.floor(Math.random() * 20)}@example.com`,
-          success: !action.includes('failed') && !action.includes('suspicious')
-        },
-        createdAt: new Date(Date.now() - Math.random() * 24 * 60 * 60 * 1000),
-        source: 'web'
-      });
-    }
 
-    const stats = {
-      totalEvents: mockLogs.length,
-      criticalEvents: mockLogs.filter(log => log.level === 'critical').length,
-      warningEvents: mockLogs.filter(log => log.level === 'warning').length,
-      infoEvents: mockLogs.filter(log => log.level === 'info').length,
-      failedLogins: mockLogs.filter(log => log.action === 'login_failed').length,
-      successfulLogins: mockLogs.filter(log => log.action === 'login_success').length
-    };
-
-    return { logs: mockLogs, stats };
-  };
-
-  const getLogDescription = (action, level) => {
-    const descriptions = {
-      login_success: 'Đăng nhập thành công',
-      login_failed: 'Đăng nhập thất bại',
-      admin_action: 'Thao tác quản trị',
-      user_created: 'Tạo tài khoản mới',
-      password_changed: 'Thay đổi mật khẩu',
-      suspicious_activity: 'Hoạt động đáng ngờ',
-      api_access: 'Truy cập API'
-    };
-    
-    return descriptions[action] || action;
-  };
 
   const getLevelChip = (level) => {
     const levelConfig = {

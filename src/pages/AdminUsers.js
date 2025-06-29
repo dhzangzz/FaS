@@ -65,7 +65,7 @@ import {
   Verified as VerifiedIcon
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import { createAdminApiInstance } from '../utils/adminApi';
 
 const AdminUsers = () => {
   const { user: currentUser } = useAuth();
@@ -98,18 +98,23 @@ const AdminUsers = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
 
-  // API instance
-  const api = axios.create({
-    baseURL: '/api',
-    headers: {
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+  // API instance with validation
+  const getApiInstance = () => {
+    try {
+      return createAdminApiInstance();
+    } catch (error) {
+      setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      return null;
     }
-  });
+  };
 
   const loadUsers = useCallback(async (showProgress = true) => {
     try {
       if (showProgress) setLoading(true);
       else setRefreshing(true);
+      
+      const api = getApiInstance();
+      if (!api) return;
       
       const params = {
         page: page + 1,
@@ -134,56 +139,24 @@ const AdminUsers = () => {
       setError(`Không thể tải danh sách người dùng: ${err.response?.data?.error || err.message}`);
       console.error('Load users error:', err);
       
-      // Clear data khi có lỗi thay vì dùng mock data
+      // Clear data khi có lỗi
       setUsers([]);
       setTotalUsers(0);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, rowsPerPage, searchTerm, typeFilter, statusFilter, api]);
+  }, [page, rowsPerPage, searchTerm, typeFilter, statusFilter]);
 
   useEffect(() => {
     loadUsers();
   }, [loadUsers]);
 
-  // Auto refresh every 60 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadUsers(false);
-    }, 60000);
-
-    return () => clearInterval(interval);
-  }, [loadUsers]);
-
-  const generateMockUsers = () => {
-    const mockUsers = [];
-    const userTypes = ['user', 'admin', 'project_user'];
-    const statuses = ['active', 'pending', 'suspended'];
-    
-    for (let i = 1; i <= 50; i++) {
-      mockUsers.push({
-        _id: `user_${i}`,
-        email: `user${i}@example.com`,
-        fullname: `Người dùng ${i}`,
-        type: userTypes[Math.floor(Math.random() * userTypes.length)],
-        status: statuses[Math.floor(Math.random() * statuses.length)],
-        emailVerified: Math.random() > 0.3,
-        hasPasskey: Math.random() > 0.4,
-        registrationCompleted: Math.random() > 0.2,
-        createdAt: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000),
-        lastLogin: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000),
-        adminSecurityLevel: ['admin'].includes(userTypes[Math.floor(Math.random() * userTypes.length)]) ? 
-          (Math.random() > 0.5 ? 'super' : 'standard') : null,
-        projectCount: Math.floor(Math.random() * 10),
-        loginCount: Math.floor(Math.random() * 100)
-      });
-    }
-    return mockUsers;
-  };
-
   const handleEditUser = async (userData) => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.put(`/admin/users/${userData._id}`, {
         status: userData.status,
         emailVerified: userData.emailVerified,
@@ -204,6 +177,9 @@ const AdminUsers = () => {
 
   const handleGrantAdmin = async () => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.post(`/admin/users/${adminDialog.user._id}/grant-admin`, {
         adminSecurityLevel: 'standard',
         confirmPassword
@@ -223,6 +199,9 @@ const AdminUsers = () => {
 
   const handleRevokeAdmin = async () => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.post(`/admin/users/${adminDialog.user._id}/revoke-admin`, {
         confirmPassword,
         reason: 'Thu hồi quyền quản trị thông qua bảng điều khiển'
@@ -242,6 +221,9 @@ const AdminUsers = () => {
 
   const handleSuspendUser = async (userId) => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.post(`/admin/users/${userId}/suspend`);
       if (response.data.success) {
         setSuccess('Đã tạm khóa tài khoản người dùng');
@@ -254,6 +236,9 @@ const AdminUsers = () => {
 
   const handleActivateUser = async (userId) => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.post(`/admin/users/${userId}/activate`);
       if (response.data.success) {
         setSuccess('Đã kích hoạt tài khoản người dùng');
@@ -266,6 +251,9 @@ const AdminUsers = () => {
 
   const handleDeleteUser = async () => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.delete(`/admin/users/${deleteDialog.user._id}`);
       if (response.data.success) {
         setSuccess('Đã xóa tài khoản người dùng');

@@ -45,10 +45,19 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 2. Verify JWT token
+    // 2. Validate token format before verify
+    if (!token || token === 'null' || token === 'undefined' || token.length < 10) {
+      await logAdminSecurityEvent(req, 'admin_access_denied', false, 'Invalid token format');
+      return res.status(401).json({ 
+        error: 'Admin access denied - Invalid token format',
+        code: 'ADMIN_INVALID_TOKEN'
+      });
+    }
+
+    // 3. Verify JWT token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
-    // 3. Load user từ database
+    // 4. Load user từ database
     const user = await User.findById(decoded.userId).select('-password');
     if (!user) {
       await logAdminSecurityEvent(req, 'admin_access_denied', false, 'User not found');
@@ -58,7 +67,7 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 4. KIỂM TRA QUYỀN ADMIN - QUAN TRỌNG NHẤT
+    // 5. KIỂM TRA QUYỀN ADMIN - QUAN TRỌNG NHẤT
     if (user.type !== 'admin') {
       await logAdminSecurityEvent(req, 'admin_access_denied', false, `User ${user.email} attempted admin access`, {
         userType: user.type,
@@ -72,7 +81,7 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 5. Kiểm tra trạng thái admin
+    // 6. Kiểm tra trạng thái admin
     if (user.status !== 'active') {
       await logAdminSecurityEvent(req, 'admin_access_denied', false, `Admin account suspended: ${user.email}`, {
         userStatus: user.status
@@ -84,7 +93,7 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 6. Kiểm tra email verified
+    // 7. Kiểm tra email verified
     if (!user.emailVerified) {
       await logAdminSecurityEvent(req, 'admin_access_denied', false, 'Admin email not verified');
       return res.status(403).json({ 
@@ -93,7 +102,7 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 7. Kiểm tra session timeout cho admin - nới lỏng cho demo
+    // 8. Kiểm tra session timeout cho admin - nới lỏng cho demo
     const tokenAge = Date.now() - decoded.iat * 1000;
     const ADMIN_SESSION_TIMEOUT = 2 * 60 * 60 * 1000; // 2 giờ cho admin (demo)
     
@@ -105,17 +114,17 @@ const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // 8. THÀNH CÔNG - Log và cho phép truy cập
+    // 9. THÀNH CÔNG - Log và cho phép truy cập
     await logAdminSecurityEvent(req, 'admin_access_granted', true, `Admin ${user.email} accessed ${req.path}`, {
       route: req.path,
       method: req.method
     });
 
-    // 9. Cập nhật last login
+    // 10. Cập nhật last login
     user.lastLogin = new Date();
     await user.save();
 
-    // 10. Attach user info
+    // 11. Attach user info
     req.user = decoded;
     req.userDetails = user;
     req.isAdmin = true; // Flag đặc biệt cho admin

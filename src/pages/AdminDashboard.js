@@ -32,12 +32,12 @@ import {
   NotificationsActive as NotificationIcon,
   Timeline as TimelineIcon,
   Assessment as AssessmentIcon,
-  Storage as DatabaseIcon,
-  Schedule as ScheduleIcon
+  Storage as DatabaseIcon
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { createAdminApiInstance } from '../utils/adminApi';
+import '../utils/adminUtils'; // Load admin utilities
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -49,19 +49,24 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [autoRefresh, setAutoRefresh] = useState(true);
 
-  // API instance
-  const api = axios.create({
-    baseURL: '/api',
-    headers: {
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+  // API instance with token validation
+  const getApiInstance = () => {
+    try {
+      return createAdminApiInstance();
+    } catch (error) {
+      setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      console.error('Admin API instance error:', error);
+      return null;
     }
-  });
+  };
 
   const loadDashboardData = useCallback(async () => {
     try {
       setLoading(true);
+      
+      const api = getApiInstance();
+      if (!api) return;
       
       // Thêm delay nhỏ giữa các request để tránh rate limit
       const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -83,7 +88,7 @@ const AdminDashboard = () => {
       setError(`Không thể tải dữ liệu dashboard: ${err.response?.data?.error || err.message}`);
       console.error('Dashboard error:', err);
       
-      // Reset stats để hiển thị lỗi thay vì mock data
+      // Clear all data when error
       setStats(null);
       setHealth(null);
       setRecentActivity([]);
@@ -91,21 +96,22 @@ const AdminDashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, []);
 
   useEffect(() => {
     loadDashboardData();
     
-    // Auto refresh every 60 seconds if enabled (giảm từ 30s)
-    let interval;
-    if (autoRefresh) {
-      interval = setInterval(loadDashboardData, 60000);
-    }
+    // Auto refresh đã tắt để tránh gây tải cho server
+    // Admin có thể dùng nút refresh để cập nhật thủ công
+    // let interval;
+    // if (autoRefresh) {
+    //   interval = setInterval(loadDashboardData, 60000);
+    // }
     
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [loadDashboardData, autoRefresh]);
+    // return () => {
+    //   if (interval) clearInterval(interval);
+    // };
+  }, []);
 
   const handleRefresh = () => {
     loadDashboardData();
@@ -148,10 +154,10 @@ const AdminDashboard = () => {
         </Alert>
         <Box sx={{ textAlign: 'center', mt: 4 }}>
           <Typography variant="h6" gutterBottom>
-            ❌ Không thể tải dữ liệu dashboard
+            ❌ Không thể tải dữ liệu thực từ database
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Vui lòng kiểm tra kết nối mạng và thử lại
+            Hệ thống chỉ hiển thị dữ liệu thực từ MongoDB
           </Typography>
           <Button 
             variant="contained" 
@@ -191,16 +197,7 @@ const AdminDashboard = () => {
           </Box>
         </Box>
         
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Tooltip title={autoRefresh ? 'Tắt tự động làm mới' : 'Bật tự động làm mới'}>
-            <IconButton 
-              onClick={() => setAutoRefresh(!autoRefresh)}
-              color={autoRefresh ? 'success' : 'default'}
-            >
-              <ScheduleIcon />
-            </IconButton>
-          </Tooltip>
-          
+        <Box sx={{ display: 'flex', gap: 1 }}>          
           <Tooltip title="Làm mới dữ liệu">
             <IconButton onClick={handleRefresh} disabled={loading}>
               <RefreshIcon sx={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
@@ -562,7 +559,7 @@ const AdminDashboard = () => {
         <Typography variant="caption" color="text.secondary">
           FaS Admin Dashboard v{health?.version || '1.2.1'} - 
           Cập nhật lần cuối: {lastUpdated.toLocaleString('vi-VN')} - 
-          {autoRefresh && 'Tự động làm mới mỗi 30 giây'}
+          Dùng nút refresh để cập nhật thủ công
         </Typography>
       </Box>
     </Container>

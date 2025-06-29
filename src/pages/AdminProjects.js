@@ -56,7 +56,7 @@ import {
   Analytics as AnalyticsIcon
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import { createAdminApiInstance } from '../utils/adminApi';
 
 const AdminProjects = () => {
   const { user: currentUser } = useAuth();
@@ -84,18 +84,23 @@ const AdminProjects = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
 
-  // API instance
-  const api = axios.create({
-    baseURL: '/api',
-    headers: {
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+  // API instance with validation
+  const getApiInstance = () => {
+    try {
+      return createAdminApiInstance();
+    } catch (error) {
+      setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      return null;
     }
-  });
+  };
 
   const loadProjects = useCallback(async (showProgress = true) => {
     try {
       if (showProgress) setLoading(true);
       else setRefreshing(true);
+      
+      const api = getApiInstance();
+      if (!api) return;
       
       const params = {
         page: page + 1,
@@ -119,60 +124,24 @@ const AdminProjects = () => {
       setError(`Không thể tải danh sách dự án: ${err.response?.data?.error || err.message}`);
       console.error('Load projects error:', err);
       
-      // Clear data khi có lỗi thay vì dùng mock data
+      // Clear data khi có lỗi
       setProjects([]);
       setTotalProjects(0);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, rowsPerPage, searchTerm, statusFilter, api]);
+  }, [page, rowsPerPage, searchTerm, statusFilter]);
 
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
 
-  // Auto refresh every 60 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadProjects(false);
-    }, 60000);
-
-    return () => clearInterval(interval);
-  }, [loadProjects]);
-
-  const generateMockProjects = () => {
-    const mockProjects = [];
-    const statuses = ['active', 'inactive', 'pending', 'suspended'];
-    
-    for (let i = 1; i <= 30; i++) {
-      mockProjects.push({
-        _id: `project_${i}`,
-        name: `Dự án ${i}`,
-        description: `Mô tả cho dự án ${i}`,
-        clientId: `client_${i}_${Math.random().toString(36).substr(2, 8)}`,
-        status: statuses[Math.floor(Math.random() * statuses.length)],
-        owner: {
-          _id: `user_${i}`,
-          email: `owner${i}@example.com`,
-          fullname: `Chủ dự án ${i}`
-        },
-        createdAt: new Date(Date.now() - Math.random() * 90 * 24 * 60 * 60 * 1000),
-        lastActivity: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000),
-        usageStats: {
-          totalRequests: Math.floor(Math.random() * 10000),
-          successfulAuth: Math.floor(Math.random() * 5000),
-          failedAuth: Math.floor(Math.random() * 100)
-        },
-        domain: `project${i}.example.com`,
-        isPublic: Math.random() > 0.5
-      });
-    }
-    return mockProjects;
-  };
-
   const handleSuspendProject = async (projectId) => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.post(`/admin/projects/${projectId}/suspend`);
       if (response.data.success) {
         setSuccess('Đã tạm dừng dự án');
@@ -185,6 +154,9 @@ const AdminProjects = () => {
 
   const handleActivateProject = async (projectId) => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.post(`/admin/projects/${projectId}/activate`);
       if (response.data.success) {
         setSuccess('Đã kích hoạt dự án');
@@ -197,6 +169,9 @@ const AdminProjects = () => {
 
   const handleDeleteProject = async () => {
     try {
+      const api = getApiInstance();
+      if (!api) return;
+      
       const response = await api.delete(`/admin/projects/${deleteDialog.project._id}`);
       if (response.data.success) {
         setSuccess('Đã xóa dự án');
