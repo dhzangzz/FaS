@@ -453,7 +453,7 @@ const AdminProjects = () => {
                           {project.description || 'Chưa có mô tả'}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          ID: {project.clientId}
+                          ID: {project.clientID}
                         </Typography>
                       </Box>
                     </Box>
@@ -608,7 +608,7 @@ const AdminProjects = () => {
               </Grid>
               <Grid item xs={12} md={6}>
                 <Typography variant="subtitle2" color="text.secondary">Client ID</Typography>
-                <Typography variant="body1" sx={{ fontFamily: 'monospace' }}>{viewDialog.project.clientId}</Typography>
+                                  <Typography variant="body1" sx={{ fontFamily: 'monospace' }}>{viewDialog.project.clientID}</Typography>
               </Grid>
               <Grid item xs={12}>
                 <Typography variant="subtitle2" color="text.secondary">Mô tả</Typography>
