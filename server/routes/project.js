@@ -14,7 +14,9 @@ router.post('/', authenticateToken, async (req, res) => {
       name,
       description,
       allowedOrigins,
-      owner: req.user.userId
+      owner: req.user.userId,
+      clientId: uuidv4(),
+      clientSecret: uuidv4()
     });
     await project.save();
     
