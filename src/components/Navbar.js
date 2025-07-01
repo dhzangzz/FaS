@@ -26,6 +26,7 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import PeopleIcon from '@mui/icons-material/People';
 import AnalyticsIcon from '@mui/icons-material/Analytics';
+import FolderIcon from '@mui/icons-material/Folder';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -170,9 +171,13 @@ const Navbar = () => {
                       <PeopleIcon fontSize="small" />
                       Quản lý Users
                     </MenuItem>
+                    <MenuItem onClick={() => navigate('/admin/projects')} sx={{ gap: 1.5 }}>
+                      <FolderIcon fontSize="small" />
+                      Quản lý Projects
+                    </MenuItem>
                     <MenuItem onClick={() => navigate('/admin/analytics')} sx={{ gap: 1.5 }}>
                       <AnalyticsIcon fontSize="small" />
-                      Analytics
+                      Phân tích
                     </MenuItem>
                     <Divider sx={{ my: 1 }} />
                   </>

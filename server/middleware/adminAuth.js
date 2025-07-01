@@ -1,7 +1,6 @@
 const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
-const AuditLog = require('../models/AuditLog');
 
 // Rate limiter cho admin - user-based thay vì IP-based
 const adminAuthLimiter = rateLimit({

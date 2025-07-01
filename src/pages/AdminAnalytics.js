@@ -54,14 +54,11 @@ const AdminAnalytics = () => {
   const [analyticsData, setAnalyticsData] = useState({
     userGrowth: [],
     projectStats: [],
-    loginActivity: [],
     summary: {
       totalUsers: 0,
       newUsersThisWeek: 0,
       totalProjects: 0,
-      newProjectsThisWeek: 0,
-      totalLogins: 0,
-      avgDailyLogins: 0
+      newProjectsThisWeek: 0
     }
   });
 
@@ -96,14 +93,11 @@ const AdminAnalytics = () => {
       setAnalyticsData({
         userGrowth: [],
         projectStats: [],
-        loginActivity: [],
         summary: {
           totalUsers: 0,
           newUsersThisWeek: 0,
           totalProjects: 0,
-          newProjectsThisWeek: 0,
-          totalLogins: 0,
-          avgDailyLogins: 0
+          newProjectsThisWeek: 0
         }
       });
     } finally {
@@ -227,7 +221,7 @@ const AdminAnalytics = () => {
                 +{analyticsData.summary.newUsersThisWeek} tuần này
               </Typography>
               <Chip 
-                label={`+${Math.floor(analyticsData.summary.newUsersThisWeek / 7 * 100 / Math.max(analyticsData.summary.totalUsers, 1))}% tăng trưởng`}
+                label="Đang phát triển"
                 color="success" 
                 size="small" 
                 sx={{ mt: 1 }}
@@ -259,51 +253,7 @@ const AdminAnalytics = () => {
           </Card>
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <SecurityIcon color="info" sx={{ mr: 1 }} />
-                <Typography variant="h6">Avg Daily Logins</Typography>
-              </Box>
-              <Typography variant="h4" component="div">
-                {analyticsData.summary.avgDailyLogins}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Per day average
-              </Typography>
-              <Chip 
-                label="Stable" 
-                color="info" 
-                size="small" 
-                sx={{ mt: 1 }}
-              />
-            </CardContent>
-          </Card>
-        </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <TrendingUpIcon color="secondary" sx={{ mr: 1 }} />
-                <Typography variant="h6">Growth Rate</Typography>
-              </Box>
-              <Typography variant="h4" component="div">
-                +12%
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Monthly growth
-              </Typography>
-              <Chip 
-                label="Trending up" 
-                color="secondary" 
-                size="small" 
-                sx={{ mt: 1 }}
-              />
-            </CardContent>
-          </Card>
-        </Grid>
       </Grid>
 
       {/* Charts Placeholder */}
@@ -332,57 +282,23 @@ const AdminAnalytics = () => {
                   stroke="#8884d8" 
                   fill="#8884d8" 
                   fillOpacity={0.6}
-                  name="Total Users"
+                  name="Tổng người dùng"
                 />
                 <Area 
                   type="monotone" 
-                  dataKey="activeUsers" 
+                  dataKey="newUsers" 
                   stackId="2"
                   stroke="#82ca9d" 
                   fill="#82ca9d" 
                   fillOpacity={0.6}
-                  name="Active Users"
+                  name="Người dùng mới"
                 />
               </AreaChart>
             </ResponsiveContainer>
           </Paper>
         </Grid>
 
-        {/* Login Activity Chart */}
-        <Grid item xs={12} lg={6}>
-          <Paper sx={{ p: 3, height: 400 }}>
-            <Typography variant="h6" gutterBottom>
-              🔐 Hoạt động đăng nhập
-            </Typography>
-            <ResponsiveContainer width="100%" height={320}>
-              <LineChart data={analyticsData.loginActivity.slice(-20)}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis 
-                  dataKey="date" 
-                  tick={{ fontSize: 12 }}
-                  interval="preserveStartEnd"
-                />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Line 
-                  type="monotone" 
-                  dataKey="totalLogins" 
-                  stroke="#8884d8" 
-                  strokeWidth={2}
-                  name="Successful Logins"
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="failedLogins" 
-                  stroke="#ff7300" 
-                  strokeWidth={2}
-                  name="Failed Logins"
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </Paper>
-        </Grid>
+
 
         {/* Project Statistics */}
         <Grid item xs={12} lg={6}>
@@ -401,80 +317,32 @@ const AdminAnalytics = () => {
                 <YAxis />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="totalProjects" fill="#8884d8" name="Total Projects" />
-                <Bar dataKey="activeProjects" fill="#82ca9d" name="Active Projects" />
+                <Bar dataKey="totalProjects" fill="#8884d8" name="Tổng dự án" />
+                <Bar dataKey="newProjects" fill="#82ca9d" name="Dự án mới" />
               </BarChart>
             </ResponsiveContainer>
           </Paper>
         </Grid>
 
-        {/* User Types Distribution */}
-        <Grid item xs={12} lg={6}>
-          <Paper sx={{ p: 3, height: 400 }}>
-            <Typography variant="h6" gutterBottom>
-              👥 Phân bố người dùng
-            </Typography>
-            <ResponsiveContainer width="100%" height={320}>
-              <PieChart>
-                <Pie
-                  data={[
-                    { name: 'Regular Users', value: 85, color: '#8884d8' },
-                    { name: 'Project Users', value: 12, color: '#82ca9d' },
-                    { name: 'Admins', value: 3, color: '#ffc658' }
-                  ]}
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={100}
-                  fill="#8884d8"
-                  dataKey="value"
-                  label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                >
-                  {[
-                    { name: 'Regular Users', value: 85, color: '#8884d8' },
-                    { name: 'Project Users', value: 12, color: '#82ca9d' },
-                    { name: 'Admins', value: 3, color: '#ffc658' }
-                  ].map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </Paper>
-        </Grid>
+
       </Grid>
 
-      {/* Implementation Notes */}
-      <Alert severity="info" sx={{ mt: 4 }}>
-        <Typography variant="body2">
-          <strong>🚀 Kế hoạch triển khai Analytics:</strong>
-          <br />
-          <strong>1. Backend API:</strong> Tạo endpoint <code>/api/admin/analytics</code> để lấy dữ liệu thống kê
-          <br />
-          <strong>2. Database:</strong> Lưu trữ dữ liệu analytics trong collections riêng (UserAnalytics, ProjectAnalytics)
-          <br />
-          <strong>3. Charts Library:</strong> Sử dụng Recharts hoặc Chart.js để vẽ biểu đồ
-          <br />
-          <strong>4. Real-time:</strong> Implement WebSocket để cập nhật real-time
-          <br />
-          <strong>5. Export:</strong> Tính năng export reports ra PDF/Excel
-        </Typography>
-      </Alert>
+
 
       {/* Data Tables */}
       <Grid container spacing={3} sx={{ mt: 2 }}>
         <Grid item xs={12} md={6}>
           <Paper sx={{ p: 3 }}>
             <Typography variant="h6" gutterBottom>
-              📊 Recent User Activity
+              📊 Hoạt động người dùng gần đây
             </Typography>
             <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
               {analyticsData.userGrowth.slice(-10).map((item, index) => (
                 <Box key={index} sx={{ display: 'flex', justifyContent: 'space-between', py: 1, borderBottom: 1, borderColor: 'divider' }}>
                   <Typography variant="body2">{item.date}</Typography>
                   <Box>
-                    <Chip label={`+${item.newUsers} users`} size="small" color="primary" sx={{ mr: 1 }} />
-                    <Chip label={`${item.activeUsers} active`} size="small" color="success" />
+                    <Chip label={`+${item.newUsers} người dùng`} size="small" color="primary" sx={{ mr: 1 }} />
+                    <Chip label={`${item.totalUsers} tổng`} size="small" color="info" />
                   </Box>
                 </Box>
               ))}
@@ -485,15 +353,15 @@ const AdminAnalytics = () => {
         <Grid item xs={12} md={6}>
           <Paper sx={{ p: 3 }}>
             <Typography variant="h6" gutterBottom>
-              📈 Recent Project Activity
+              📈 Hoạt động dự án gần đây
             </Typography>
             <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
               {analyticsData.projectStats.slice(-10).map((item, index) => (
                 <Box key={index} sx={{ display: 'flex', justifyContent: 'space-between', py: 1, borderBottom: 1, borderColor: 'divider' }}>
                   <Typography variant="body2">{item.date}</Typography>
                   <Box>
-                    <Chip label={`+${item.newProjects} projects`} size="small" color="secondary" sx={{ mr: 1 }} />
-                    <Chip label={`${item.activeProjects} active`} size="small" color="success" />
+                    <Chip label={`+${item.newProjects} dự án`} size="small" color="secondary" sx={{ mr: 1 }} />
+                    <Chip label={`${item.totalProjects} tổng`} size="small" color="info" />
                   </Box>
                 </Box>
               ))}

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const Project = require('../models/Project');
-const AuditLog = require('../models/AuditLog');
+
 const { requireAdmin, adminAuthLimiter, logAdminSecurityEvent } = require('../middleware/adminAuth');
 const rateLimit = require('express-rate-limit');
 
@@ -59,27 +59,52 @@ router.get('/health', async (req, res) => {
   }
 });
 
-// Recent Activity - Hoạt động gần đây
+// Recent Activity - Hoạt động gần đây (từ User và Project)
 router.get('/recent-activity', async (req, res) => {
   try {
     const { limit = 10 } = req.query;
     
-    const activities = await AuditLog.find({})
-      .sort({ createdAt: -1 })
-      .limit(parseInt(limit))
-      .select('action description ip createdAt')
-      .lean();
+    // Lấy hoạt động từ User và Project thay vì AuditLog
+    const [recentUsers, recentProjects] = await Promise.all([
+      User.find({}).sort({ createdAt: -1 }).limit(5).select('email createdAt lastLogin'),
+      Project.find({}).sort({ createdAt: -1 }).limit(5).select('name createdAt owner').populate('owner', 'email')
+    ]);
 
-    // Format activities for display
-    const formattedActivities = activities.map(activity => ({
-      description: `${activity.action}: ${activity.description}`,
-      timestamp: activity.createdAt,
-      ip: activity.ip
-    }));
+    const activities = [];
+    
+    // User activities
+    recentUsers.forEach(user => {
+      activities.push({
+        description: `Người dùng mới: ${user.email}`,
+        timestamp: user.createdAt,
+        type: 'user_register'
+      });
+      if (user.lastLogin) {
+        activities.push({
+          description: `Đăng nhập: ${user.email}`,
+          timestamp: user.lastLogin,
+          type: 'user_login'
+        });
+      }
+    });
+
+    // Project activities
+    recentProjects.forEach(project => {
+      activities.push({
+        description: `Dự án mới: ${project.name} bởi ${project.owner?.email}`,
+        timestamp: project.createdAt,
+        type: 'project_create'
+      });
+    });
+
+    // Sort by timestamp và limit
+    const sortedActivities = activities
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+      .slice(0, parseInt(limit));
 
     res.json({
       success: true,
-      activities: formattedActivities
+      activities: sortedActivities
     });
   } catch (error) {
     console.error('Recent activity error:', error);
@@ -92,19 +117,6 @@ router.get('/system-alerts', async (req, res) => {
   try {
     const alerts = [];
     
-    // Check for suspicious activities
-    const recentFailedLogins = await AuditLog.countDocuments({
-      action: 'login_failed',
-      createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
-    });
-    
-    if (recentFailedLogins > 10) {
-      alerts.push({
-        severity: 'warning',
-        message: `${recentFailedLogins} lần đăng nhập thất bại trong 24h qua`
-      });
-    }
-    
     // Check for inactive admins
     const inactiveAdmins = await User.countDocuments({
       type: 'admin',
@@ -115,6 +127,19 @@ router.get('/system-alerts', async (req, res) => {
       alerts.push({
         severity: 'info',
         message: `${inactiveAdmins} quản trị viên chưa đăng nhập trong 7 ngày`
+      });
+    }
+
+    // Check for users without verified email
+    const unverifiedUsers = await User.countDocuments({
+      emailVerified: false,
+      createdAt: { $lt: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+    });
+
+    if (unverifiedUsers > 5) {
+      alerts.push({
+        severity: 'warning',
+        message: `${unverifiedUsers} người dùng chưa xác thực email sau 24h`
       });
     }
 
@@ -151,22 +176,39 @@ router.get('/projects', async (req, res) => {
   try {
     const { page = 1, limit = 20, search, status } = req.query;
     
-    const query = {};
+    // Xây dựng query dựa trên status
+    let projectQuery;
+    if (status === 'active') {
+      projectQuery = Project.findActive();
+    } else if (status === 'deleted') {
+      projectQuery = Project.findDeleted();
+    } else {
+      projectQuery = Project.find({}); // Lấy tất cả nếu không chỉ định status
+    }
+
+    // Thêm điều kiện tìm kiếm nếu có
     if (search) {
-      query.$or = [
+      projectQuery = projectQuery.or([
         { name: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } }
-      ];
+      ]);
     }
-    if (status) query.status = status;
 
-    const projects = await Project.find(query)
+    // Thêm populate và phân trang
+    const projects = await projectQuery
       .populate('owner', 'email fullname')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
 
-    const total = await Project.countDocuments(query);
+    // Đếm tổng số project theo query hiện tại
+    const total = await projectQuery.countDocuments();
+
+    // Lấy thống kê thực từ database
+    const [activeCount, deletedCount] = await Promise.all([
+      Project.findActive().countDocuments(),
+      Project.findDeleted().countDocuments()
+    ]);
 
     res.json({
       success: true,
@@ -175,11 +217,16 @@ router.get('/projects', async (req, res) => {
         total,
         page: parseInt(page),
         pages: Math.ceil(total / limit)
+      },
+      stats: {
+        active: activeCount,
+        deleted: deletedCount,
+        total: activeCount + deletedCount
       }
     });
   } catch (error) {
     console.error('Admin projects error:', error);
-    res.status(500).json({ error: 'Không thể tải danh sách dự án' });
+    res.status(500).json({ error: 'Failed to load projects' });
   }
 });
 
@@ -230,115 +277,56 @@ router.post('/projects/:projectId/activate', async (req, res) => {
   }
 });
 
-// Security Logs - Nhật ký bảo mật
-router.get('/security-logs', async (req, res) => {
-  try {
-    const { page = 1, limit = 20, search, level, action, dateRange = '24h' } = req.query;
-    
-    // Calculate date range
-    const now = new Date();
-    let startDate;
-    switch (dateRange) {
-      case '1h':
-        startDate = new Date(now.getTime() - 60 * 60 * 1000);
-        break;
-      case '24h':
-        startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        break;
-      case '7d':
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        break;
-      case '30d':
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        break;
-      default:
-        startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    }
-
-    const query = {
-      createdAt: { $gte: startDate }
-    };
-    
-    if (search) {
-      query.$or = [
-        { action: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { ip: { $regex: search, $options: 'i' } }
-      ];
-    }
-    if (level) query.level = level;
-    if (action) query.action = action;
-
-    const logs = await AuditLog.find(query)
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .sort({ createdAt: -1 });
-
-    const total = await AuditLog.countDocuments(query);
-
-    // Generate statistics
-    const stats = {
-      totalEvents: await AuditLog.countDocuments({ createdAt: { $gte: startDate } }),
-      criticalEvents: await AuditLog.countDocuments({ 
-        createdAt: { $gte: startDate }, 
-        level: 'critical' 
-      }),
-      warningEvents: await AuditLog.countDocuments({ 
-        createdAt: { $gte: startDate }, 
-        level: 'warning' 
-      }),
-      infoEvents: await AuditLog.countDocuments({ 
-        createdAt: { $gte: startDate }, 
-        level: 'info' 
-      }),
-      failedLogins: await AuditLog.countDocuments({ 
-        createdAt: { $gte: startDate }, 
-        action: 'login_failed' 
-      }),
-      successfulLogins: await AuditLog.countDocuments({ 
-        createdAt: { $gte: startDate }, 
-        action: 'login_success' 
-      })
-    };
-
-    res.json({
-      success: true,
-      logs,
-      stats,
-      pagination: {
-        total,
-        page: parseInt(page),
-        pages: Math.ceil(total / limit)
-      }
-    });
-  } catch (error) {
-    console.error('Security logs error:', error);
-    res.status(500).json({ error: 'Không thể tải nhật ký bảo mật' });
-  }
-});
+// Security Logs endpoint đã bị xóa vì AuditLog không còn được sử dụng
 
 // User Management - Danh sách users
 router.get('/users', async (req, res) => {
   try {
     const { page = 1, limit = 20, search, type, status } = req.query;
     
+    // Xây dựng query
     const query = {};
+    
+    // Tìm kiếm theo email hoặc fullname
     if (search) {
       query.$or = [
         { email: { $regex: search, $options: 'i' } },
         { fullname: { $regex: search, $options: 'i' } }
       ];
     }
+    
+    // Filter theo type và status
     if (type) query.type = type;
     if (status) query.status = status;
 
+    // Thực hiện query với phân trang
     const users = await User.find(query)
       .select('-password -resetPasswordToken -emailVerificationToken')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
 
+    // Đếm tổng số users theo query hiện tại
     const total = await User.countDocuments(query);
+
+    // Lấy thống kê thực từ database
+    const [
+      totalUsers,
+      activeUsers,
+      pendingUsers,
+      suspendedUsers,
+      adminUsers,
+      regularUsers,
+      projectUsers
+    ] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ status: 'active' }),
+      User.countDocuments({ status: 'pending' }),
+      User.countDocuments({ status: 'suspended' }),
+      User.countDocuments({ type: 'admin' }),
+      User.countDocuments({ type: 'user' }),
+      User.countDocuments({ type: 'project_user' })
+    ]);
 
     res.json({
       success: true,
@@ -347,6 +335,19 @@ router.get('/users', async (req, res) => {
         total,
         page: parseInt(page),
         pages: Math.ceil(total / limit)
+      },
+      stats: {
+        total: totalUsers,
+        byStatus: {
+          active: activeUsers,
+          pending: pendingUsers,
+          suspended: suspendedUsers
+        },
+        byType: {
+          admin: adminUsers,
+          user: regularUsers,
+          project_user: projectUsers
+        }
       }
     });
   } catch (error) {
@@ -575,43 +576,6 @@ router.post('/users/:userId/revoke-admin', async (req, res) => {
   }
 });
 
-// Project Management - Danh sách projects
-router.get('/projects', async (req, res) => {
-  try {
-    const { page = 1, limit = 20, search, status } = req.query;
-    
-    const query = { status: { $ne: 'deleted' } };
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
-      ];
-    }
-    if (status) query.status = status;
-
-    const projects = await Project.find(query)
-      .populate('owner', 'email fullname')
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .sort({ createdAt: -1 });
-
-    const total = await Project.countDocuments(query);
-
-    res.json({
-      success: true,
-      projects,
-      pagination: {
-        total,
-        page: parseInt(page),
-        pages: Math.ceil(total / limit)
-      }
-    });
-  } catch (error) {
-    console.error('Admin projects error:', error);
-    res.status(500).json({ error: 'Failed to load projects' });
-  }
-});
-
 // Duplicate security-logs endpoint removed - only keep the first one at line 233
 
 // Duplicate analytics endpoint removed - only keep the first one
@@ -643,10 +607,7 @@ async function getDashboardStats() {
     totalProjects,
     activeProjects,
     suspendedProjects,
-    newProjectsToday,
-    totalLogins,
-    todayLogins,
-    failedLoginsToday
+    newProjectsToday
   ] = await Promise.all([
     User.countDocuments(),
     User.countDocuments({ status: 'active' }),
@@ -655,28 +616,8 @@ async function getDashboardStats() {
     Project.countDocuments({ status: { $ne: 'deleted' } }),
     Project.countDocuments({ status: 'active' }),
     Project.countDocuments({ status: 'suspended' }),
-    Project.countDocuments({ createdAt: { $gte: today } }),
-    AuditLog.countDocuments({ action: { $in: ['login_success', 'login_failed'] } }),
-    AuditLog.countDocuments({ 
-      action: { $in: ['login_success', 'login_failed'] },
-      createdAt: { $gte: today }
-    }),
-    AuditLog.countDocuments({ 
-      action: 'login_failed',
-      createdAt: { $gte: today }
-    })
+    Project.countDocuments({ createdAt: { $gte: today } })
   ]);
-
-  // Tính toán thống kê thực từ database
-  const successLogins = await AuditLog.countDocuments({ action: 'login_success' });
-  const successRate = totalLogins > 0 ? (successLogins / totalLogins) * 100 : 0;
-  
-  // Tính passkey usage từ dữ liệu thực (cần implement khi có passkey tracking)
-  const passkeyLogins = await AuditLog.countDocuments({ 
-    action: 'login_success',
-    description: { $regex: /passkey|webauthn/i }
-  });
-  const passkeyUsage = successLogins > 0 ? (passkeyLogins / successLogins) * 100 : 0;
 
   return {
     users: {
@@ -691,16 +632,8 @@ async function getDashboardStats() {
       suspended: suspendedProjects,
       newToday: newProjectsToday
     },
-    authentication: {
-      totalLogins: totalLogins,
-      successRate: Math.round(successRate * 100) / 100,
-      passkeyUsage: Math.round(passkeyUsage * 100) / 100,
-      todayLogins: todayLogins
-    },
     system: {
-      uptime: Math.round(process.uptime() / 3600 * 100) / 100, // Server uptime in hours
-      responseTime: 0, // Implement real response time monitoring nếu cần
-      errorRate: todayLogins > 0 ? (failedLoginsToday / todayLogins) * 100 : 0
+      uptime: Math.round(process.uptime() / 3600 * 100) / 100 // Server uptime in hours
     }
   };
 }
@@ -712,15 +645,14 @@ async function getAnalyticsData(range) {
   startDate.setDate(startDate.getDate() - days);
   
   try {
-    // Lấy dữ liệu thực từ database
+    // Lấy dữ liệu thực từ database (không bao gồm AuditLog)
     const [
       totalUsers,
       totalProjects,
       totalAdmins,
       totalProjectUsers,
       recentUsers,
-      recentProjects,
-      loginLogs
+      recentProjects
     ] = await Promise.all([
       User.countDocuments(),
       Project.countDocuments({ status: { $ne: 'deleted' } }),
@@ -752,31 +684,12 @@ async function getAnalyticsData(range) {
           }
         },
         { $sort: { _id: 1 } }
-      ]),
-      AuditLog.aggregate([
-        {
-          $match: { 
-            createdAt: { $gte: startDate },
-            action: { $in: ['login_success', 'login_failed'] }
-          }
-        },
-        {
-          $group: {
-            _id: { 
-              date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-              action: "$action"
-            },
-            count: { $sum: 1 }
-          }
-        },
-        { $sort: { "_id.date": 1 } }
       ])
     ]);
 
     // Tạo map của dữ liệu thực theo ngày
     const usersByDate = {};
     const projectsByDate = {};
-    const loginsByDate = {};
 
     recentUsers.forEach(item => {
       usersByDate[item._id] = item.count;
@@ -784,17 +697,6 @@ async function getAnalyticsData(range) {
 
     recentProjects.forEach(item => {
       projectsByDate[item._id] = item.count;
-    });
-
-    loginLogs.forEach(item => {
-      if (!loginsByDate[item._id.date]) {
-        loginsByDate[item._id.date] = { totalLogins: 0, failedLogins: 0 };
-      }
-      if (item._id.action === 'login_success') {
-        loginsByDate[item._id.date].totalLogins += item.count;
-      } else if (item._id.action === 'login_failed') {
-        loginsByDate[item._id.date].failedLogins += item.count;
-      }
     });
 
     // Tạo dữ liệu theo ngày - CHỈ DỮ LIỆU THỰC
@@ -816,45 +718,32 @@ async function getAnalyticsData(range) {
 
       // User growth - DỮ LIỆU THỰC
       const newUsers = usersByDate[dateKey] || 0;
-      const activeUsers = Math.floor(runningUserTotal * 0.8); // Estimate 80% active
 
       userGrowth.push({
         date: dateStr,
         totalUsers: runningUserTotal,
-        newUsers,
-        activeUsers
+        newUsers
       });
 
       runningUserTotal -= newUsers; // Go backwards to build historical data
 
       // Project stats - DỮ LIỆU THỰC
       const newProjects = projectsByDate[dateKey] || 0;
-      const activeProjects = Math.floor(runningProjectTotal * 0.9); // Estimate 90% active
 
       projectStats.push({
         date: dateStr,
         totalProjects: runningProjectTotal,
-        newProjects,
-        activeProjects
+        newProjects
       });
 
       runningProjectTotal -= newProjects;
 
-      // Login activity - DỮ LIỆU THỰC TỪ AUDIT LOG
-      const dayLogins = loginsByDate[dateKey] || { totalLogins: 0, failedLogins: 0 };
-      
-      loginActivity.push({
-        date: dateStr,
-        totalLogins: dayLogins.totalLogins,
-        uniqueLogins: Math.floor(dayLogins.totalLogins * 0.85), // Estimate unique logins
-        failedLogins: dayLogins.failedLogins
-      });
+      // Login activity đã bị loại bỏ - không có AuditLog data
     }
 
     // Summary calculations - DỮ LIỆU THỰC
     const weeklyUsers = userGrowth.slice(-7).reduce((sum, day) => sum + day.newUsers, 0);
     const weeklyProjects = projectStats.slice(-7).reduce((sum, day) => sum + day.newProjects, 0);
-    const totalLoginsSum = loginActivity.reduce((sum, day) => sum + day.totalLogins, 0);
 
     // User types distribution - DỮ LIỆU THỰC
     const regularUsers = totalUsers - totalAdmins - totalProjectUsers;
@@ -863,32 +752,12 @@ async function getAnalyticsData(range) {
     return {
       userGrowth: userGrowth.reverse(), // Reverse to show chronological order
       projectStats: projectStats.reverse(),
-      loginActivity: loginActivity.reverse(),
       summary: {
         totalUsers,
         newUsersThisWeek: weeklyUsers,
         totalProjects,
-        newProjectsThisWeek: weeklyProjects,
-        avgDailyLogins: Math.floor(totalLoginsSum / Math.max(days, 1)),
-        totalLogins: totalLoginsSum
-      },
-      userTypes: [
-        { 
-          name: 'Regular Users', 
-          value: Math.round((regularUsers / userTypesTotal) * 100), 
-          color: '#8884d8' 
-        },
-        { 
-          name: 'Project Users', 
-          value: Math.round((totalProjectUsers / userTypesTotal) * 100), 
-          color: '#82ca9d' 
-        },
-        { 
-          name: 'Admins', 
-          value: Math.round((totalAdmins / userTypesTotal) * 100), 
-          color: '#ffc658' 
-        }
-      ]
+        newProjectsThisWeek: weeklyProjects
+      }
     };
 
   } catch (error) {

@@ -2,7 +2,6 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const EndUser = require('../models/EndUser');
 const Authenticator = require('../models/Authenticator');
-const AuditLog = require('../models/AuditLog');
 
 /**
  * Migration script to move external users from User model to EndUser model
@@ -60,20 +59,8 @@ async function migrateExternalUsersToEndUser() {
         
         console.log(`🔄 Updated ${authenticators.length} authenticators for user: ${user.email.substring(0, 3)}***`);
         
-        // Log the migration
-        await AuditLog.logAction({
-          projectId: user.projectId,
-          action: 'data_migration',
-          userHash: userHash,
-          ip: '127.0.0.1', // System IP
-          userAgent: 'Migration Script',
-          success: true,
-          metadata: {
-            operation: 'user_to_enduser_migration',
-            originalUserId: user._id.toString(),
-            newEndUserId: endUser._id.toString()
-          }
-        });
+        // Migration completed - AuditLog removed
+        console.log(`✅ Migration logged for user: ${user.email.substring(0, 3)}***`);
         
       } catch (error) {
         console.error(`❌ Error migrating user ${user.email}:`, error);

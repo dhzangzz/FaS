@@ -22,7 +22,13 @@ const getAllowedOrigins = async () => {
 
     // Default origins cho development và production
     allOrigins.add('http://localhost:3000');
+    allOrigins.add('http://localhost:3000/');
     allOrigins.add('https://localhost:3000');
+    allOrigins.add('https://localhost:3000/');
+    allOrigins.add('http://localhost:10000');  // Server port
+    allOrigins.add('http://localhost:10000/');
+    allOrigins.add('https://localhost:10000');
+    allOrigins.add('https://localhost:10000/');
     allOrigins.add('https://fas-l450.onrender.com');
 
     // Thêm origins từ projects
@@ -45,7 +51,13 @@ const getAllowedOrigins = async () => {
   } catch (error) {
     console.error('Error getting allowed origins:', error);
     // Fallback to basic origins if DB error
-    return ['http://localhost:3000', 'https://localhost:3000', 'https://fas-l450.onrender.com'];
+    return [
+      'http://localhost:3000', 
+      'https://localhost:3000', 
+      'http://localhost:10000',
+      'https://localhost:10000',
+      'https://fas-l450.onrender.com'
+    ];
   }
 };
 
@@ -62,6 +74,12 @@ const corsOptions = {
       
       // Kiểm tra exact match
       if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      // Handle trailing slash variations
+      const normalizedOrigin = origin.endsWith('/') ? origin.slice(0, -1) : origin + '/';
+      if (allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
 
@@ -88,7 +106,7 @@ const corsOptions = {
     }
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-client-id', 'x-client-secret'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-client-id', 'x-client-secret', 'x-project-id', 'Origin'],
   credentials: true,
   maxAge: 86400, // 24 hours in seconds
   exposedHeaders: ['Content-Length', 'Content-Type', 'ETag'],

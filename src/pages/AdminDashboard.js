@@ -342,117 +342,60 @@ const AdminDashboard = () => {
                   Uptime: {Math.floor((health?.uptime || 0) / 3600)}h
                 </Typography>
               </Box>
-              <Typography variant="body2" color="text.secondary">
-                Thời gian phản hồi: {stats?.system?.responseTime || 0}ms
-              </Typography>
               <Typography variant="body2" color="success.main">
-                Tỷ lệ hoạt động: {stats?.system?.uptime || 99.9}%
+                Hệ thống ổn định
               </Typography>
             </CardContent>
           </Card>
         </Grid>
       </Grid>
 
-      {/* Authentication Stats */}
+      {/* System Status */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                🔐 Thống kê xác thực
-              </Typography>
-              <Grid container spacing={2}>
-                <Grid item xs={6}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h4" color="primary">
-                      {stats?.authentication?.totalLogins || 0}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Tổng lượt đăng nhập
-                    </Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={6}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h4" color="success.main">
-                      {stats?.authentication?.successRate || 0}%
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Tỷ lệ thành công
-                    </Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={6}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h4" color="info.main">
-                      {stats?.authentication?.passkeyUsage || 0}%
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Sử dụng Passkey
-                    </Typography>
-                  </Box>
-                </Grid>
-                <Grid item xs={6}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="h4" color="warning.main">
-                      {stats?.authentication?.todayLogins || 0}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Đăng nhập hôm nay
-                    </Typography>
-                  </Box>
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        <Grid item xs={12} md={6}>
+        <Grid item xs={12}>
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 🔧 Tình trạng hệ thống
               </Typography>
-              <List dense>
-                <ListItem>
-                  <DatabaseIcon sx={{ mr: 2 }} color="primary" />
-                  <ListItemText
-                    primary="Cơ sở dữ liệu"
-                    secondary={`${health?.database?.status || 'unknown'} - ${health?.database?.name || 'N/A'} (${health?.database?.latency || 0}ms)`}
-                  />
-                  <Chip
-                    label={health?.database?.status === 'connected' ? 'OK' : 'LỖI'}
-                    color={health?.database?.status === 'connected' ? 'success' : 'error'}
-                    size="small"
-                  />
-                </ListItem>
-                <Divider />
-                <ListItem>
-                  <SecurityIcon sx={{ mr: 2 }} color="success" />
-                  <ListItemText
-                    primary="Môi trường"
-                    secondary={health?.environment || 'development'}
-                  />
-                  <Chip
-                    label={health?.environment === 'production' ? 'PRODUCTION' : 'DEV'}
-                    color={health?.environment === 'production' ? 'success' : 'warning'}
-                    size="small"
-                  />
-                </ListItem>
-                <Divider />
-                <ListItem>
-                  <TrendingUpIcon sx={{ mr: 2 }} color="info" />
-                  <ListItemText
-                    primary="Bộ nhớ"
-                    secondary={`${Math.round((health?.memory?.used || 0) / 1024 / 1024)} MB / ${Math.round((health?.memory?.limit || 512) / 1024 / 1024)} MB`}
-                  />
-                  <LinearProgress 
-                    variant="determinate" 
-                    value={(health?.memory?.used / health?.memory?.limit) * 100 || 0}
-                    sx={{ width: 60, height: 6, borderRadius: 1 }}
-                  />
-                </ListItem>
-              </List>
+              <Grid container spacing={3}>
+                <Grid item xs={12} md={4}>
+                  <Box sx={{ textAlign: 'center' }}>
+                    <Chip
+                      label={health?.database?.status === 'connected' ? 'Cơ sở dữ liệu: Trực tuyến' : 'Cơ sở dữ liệu: Ngoại tuyến'}
+                      color={health?.database?.status === 'connected' ? 'success' : 'error'}
+                      sx={{ mb: 1 }}
+                    />
+                    <Typography variant="body2" color="text.secondary">
+                      Database: {health?.database?.name || 'N/A'}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <Box sx={{ textAlign: 'center' }}>
+                    <Chip
+                      label={`Uptime: ${Math.floor((health?.uptime || 0) / 3600)}h ${Math.floor(((health?.uptime || 0) % 3600) / 60)}m`}
+                      color="info"
+                      sx={{ mb: 1 }}
+                    />
+                    <Typography variant="body2" color="text.secondary">
+                      Server đã chạy liên tục
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={12} md={4}>
+                  <Box sx={{ textAlign: 'center' }}>
+                    <Chip
+                      label={health?.environment === 'production' ? 'PRODUCTION' : 'DEVELOPMENT'}
+                      color={health?.environment === 'production' ? 'success' : 'warning'}
+                      sx={{ mb: 1 }}
+                    />
+                    <Typography variant="body2" color="text.secondary">
+                      Môi trường chạy
+                    </Typography>
+                  </Box>
+                </Grid>
+              </Grid>
             </CardContent>
           </Card>
         </Grid>
@@ -498,17 +441,6 @@ const AdminDashboard = () => {
                   sx={{ mb: 1 }}
                 >
                   Quản lý dự án
-                </Button>
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <Button
-                  variant="outlined"
-                  fullWidth
-                  startIcon={<SecurityIcon />}
-                  onClick={() => navigate('/admin/security')}
-                  sx={{ mb: 1 }}
-                >
-                  Nhật ký bảo mật
                 </Button>
               </Grid>
             </Grid>

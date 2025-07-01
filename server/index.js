@@ -22,6 +22,7 @@ console.log('Dependencies loaded successfully');
 console.log('Loading routes...');
 // Import routes
 const webauthnRoutes = require('./routes/webauthn');
+const publicWebauthnRoutes = require('./routes/publicWebauthn');  // ➕ PUBLIC API
 const projectRoutes = require('./routes/project');
 const authRoutes = require('./routes/auth');
 const usersRoutes = require('./routes/user');
@@ -140,9 +141,18 @@ console.log('=== ROUTES SETUP ===');
 console.log('Setting up API routes...');
 app.use('/api/auth', authRoutes);
 app.use('/api/webauthn', webauthnRoutes);
+app.use('/api/public/webauthn', publicWebauthnRoutes);  // ➕ PUBLIC API
 app.use('/api/projects', projectRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/cdn', require('./routes/cdn'));  // ➕ CDN SERVING
+
+// 🎯 Serve demo files in development (after API routes)
+if (process.env.NODE_ENV !== 'production') {
+  console.log('📁 Setting up demo files serving...');
+  app.use(express.static(path.join(__dirname, '..')));
+}
+
 console.log('API routes configured successfully');
 
 // Health check endpoint
@@ -270,9 +280,25 @@ if (process.env.NODE_ENV === 'production') {
     res.sendFile(indexPath);
   });
 } else {
-  console.log('Development mode - API only');
+  console.log('Development mode - API and demo serving');
+  
   app.get('/', (req, res) => {
-    res.send('API is running...');
+    res.send(`
+      <h1>🚀 FaS Platform Development Server</h1>
+      <h2>📋 Available Resources:</h2>
+      <ul>
+        <li><a href="/demo-public-api.html">🌐 Public API Demo</a></li>
+        <li><a href="/cdn/">📦 CDN Info</a></li>
+        <li><a href="/health">🏥 Health Check</a></li>
+      </ul>
+      <h2>🔗 API Endpoints:</h2>
+      <ul>
+        <li>POST /api/public/webauthn/register/start</li>
+        <li>POST /api/public/webauthn/register/finish</li>
+        <li>POST /api/public/webauthn/authenticate/start</li>
+        <li>POST /api/public/webauthn/authenticate/finish</li>
+      </ul>
+    `);
   });
 }
 

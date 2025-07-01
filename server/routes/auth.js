@@ -682,4 +682,93 @@ router.post('/reset-password', authLimiter, async (req, res) => {
   }
 });
 
+// Refresh admin token sau khi update user type trong database
+router.post('/refresh-admin-token', authenticateToken, async (req, res) => {
+  try {
+    // Lấy user mới nhất từ database
+    const user = await User.findById(req.user.userId).select('-password');
+    
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    console.log('🔄 Refreshing admin token for user:', {
+      email: user.email,
+      currentType: user.type,
+      tokenType: req.user.type || 'unknown'
+    });
+    
+    // Kiểm tra user có phải admin không (trong database)
+    if (user.type !== 'admin') {
+      return res.status(403).json({ 
+        error: 'User is not admin in database',
+        userType: user.type 
+      });
+    }
+    
+    // Tạo access token mới với thông tin admin cập nhật
+    const accessToken = jwt.sign(
+      { 
+        userId: user._id, 
+        email: user.email,
+        type: user.type, // Lấy từ database (admin)
+        adminSecurityLevel: user.adminSecurityLevel || 'standard'
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '2h' } // 2 giờ cho admin
+    );
+    
+    // Tạo refresh token mới
+    const refreshToken = jwt.sign(
+      { userId: user._id },
+      process.env.JWT_REFRESH_SECRET,
+      { expiresIn: '7d' }
+    );
+    
+    // Lưu refresh token vào database
+    await RefreshToken.create({
+      token: refreshToken,
+      userId: user._id,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 ngày
+    });
+    
+    // Cập nhật lastLogin
+    user.lastLogin = new Date();
+    await user.save();
+    
+    // Set HTTP-only cookie cho refresh token
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 ngày
+    });
+    
+    console.log('✅ Admin token refreshed successfully for:', user.email);
+    
+    res.json({
+      success: true,
+      message: 'Admin token refreshed successfully',
+      accessToken,
+      user: {
+        _id: user._id,
+        email: user.email,
+        fullname: user.fullname,
+        type: user.type,
+        adminSecurityLevel: user.adminSecurityLevel,
+        status: user.status,
+        emailVerified: user.emailVerified,
+        lastLogin: user.lastLogin
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Refresh admin token error:', error);
+    res.status(500).json({ 
+      error: 'Failed to refresh admin token',
+      details: error.message 
+    });
+  }
+});
+
 module.exports = router; 

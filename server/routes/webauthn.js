@@ -19,7 +19,7 @@ const {
 } = require('@simplewebauthn/server');
 const { isoBase64URL } = require('@simplewebauthn/server/helpers');
 
-const { webauthnConfig } = require('../config/webauthn');
+const { webauthnConfig, getDomainFromOrigin, isOriginAllowed } = require('../config/webauthn');
 
 // Import projectAuth middleware
 const { projectAuth } = require('../middleware/projectAuth');
@@ -349,10 +349,22 @@ router.post('/public-register/start',
         transports: auth.transports || [],
       }));
 
-      // Generate registration options
+      // 🌐 UNIVERSAL DOMAIN SUPPORT: Get RP_ID from request origin
+      const requestOrigin = req.headers.origin;
+      const dynamicRpId = getDomainFromOrigin(requestOrigin);
+      
+      // Validate origin for security
+      if (!isOriginAllowed(requestOrigin)) {
+        console.log('❌ Origin not allowed:', requestOrigin);
+        return res.status(403).json({ error: 'Origin not allowed for WebAuthn' });
+      }
+      
+      console.log('🌐 Using dynamic RP_ID:', dynamicRpId, 'for origin:', requestOrigin);
+
+      // Generate registration options với dynamic RP_ID
       const options = await generateRegistrationOptions({
         rpName: webauthnConfig.rpName,
-        rpID: webauthnConfig.rpID,
+        rpID: dynamicRpId, // 🌐 Dynamic RP_ID based on request origin
         userID: Buffer.from(user._id.toString(), 'utf8'),
         userName: user.email,
         userDisplayName: user.fullname || user.email,
@@ -417,12 +429,24 @@ router.post('/public-register/finish',
         return res.status(400).json({ error: 'Challenge not found or expired' });
       }
 
-      // Verify registration
+      // 🌐 UNIVERSAL DOMAIN SUPPORT: Use dynamic RP_ID for verification
+      const requestOrigin = req.headers.origin;
+      const dynamicRpId = getDomainFromOrigin(requestOrigin);
+      
+      // Validate origin for security
+      if (!isOriginAllowed(requestOrigin)) {
+        console.log('❌ Origin not allowed for verification:', requestOrigin);
+        return res.status(403).json({ error: 'Origin not allowed for WebAuthn' });
+      }
+      
+      console.log('🌐 Verifying with dynamic RP_ID:', dynamicRpId, 'for origin:', requestOrigin);
+
+      // Verify registration với dynamic RP_ID
       const verification = await verifyRegistrationResponse({
         response: credential,
         expectedChallenge: storedChallenge.challenge,
-        expectedOrigin: req.headers.origin,
-        expectedRPID: webauthnConfig.rpID,
+        expectedOrigin: requestOrigin,
+        expectedRPID: dynamicRpId, // 🌐 Dynamic RP_ID based on request origin
         requireUserVerification: true,
       });
 
@@ -523,9 +547,21 @@ router.post('/public-authenticate/start',
         transports: auth.transports || [],
       }));
 
-      // Generate authentication options
+      // 🌐 UNIVERSAL DOMAIN SUPPORT: Get RP_ID from request origin
+      const requestOrigin = req.headers.origin;
+      const dynamicRpId = getDomainFromOrigin(requestOrigin);
+      
+      // Validate origin for security
+      if (!isOriginAllowed(requestOrigin)) {
+        console.log('❌ Origin not allowed:', requestOrigin);
+        return res.status(403).json({ error: 'Origin not allowed for WebAuthn' });
+      }
+      
+      console.log('🌐 Using dynamic RP_ID for auth:', dynamicRpId, 'for origin:', requestOrigin);
+
+      // Generate authentication options với dynamic RP_ID
       const options = await generateAuthenticationOptions({
-        rpID: webauthnConfig.rpID,
+        rpID: dynamicRpId, // 🌐 Dynamic RP_ID based on request origin
         allowCredentials,
         userVerification: 'required',
         timeout: webauthnConfig.timeout,
@@ -601,12 +637,24 @@ router.post('/public-authenticate/finish',
         return res.status(400).json({ error: 'Không tìm thấy thiết bị xác thực' });
       }
 
-      // Verify authentication
+      // 🌐 UNIVERSAL DOMAIN SUPPORT: Use dynamic RP_ID for verification
+      const requestOrigin = req.headers.origin;
+      const dynamicRpId = getDomainFromOrigin(requestOrigin);
+      
+      // Validate origin for security
+      if (!isOriginAllowed(requestOrigin)) {
+        console.log('❌ Origin not allowed for auth verification:', requestOrigin);
+        return res.status(403).json({ error: 'Origin not allowed for WebAuthn' });
+      }
+      
+      console.log('🌐 Verifying auth with dynamic RP_ID:', dynamicRpId, 'for origin:', requestOrigin);
+
+      // Verify authentication với dynamic RP_ID
       const verification = await verifyAuthenticationResponse({
         response: credential,
         expectedChallenge: storedChallenge.challenge,
-        expectedOrigin: req.headers.origin,
-        expectedRPID: webauthnConfig.rpID,
+        expectedOrigin: requestOrigin,
+        expectedRPID: dynamicRpId, // 🌐 Dynamic RP_ID based on request origin
         authenticator: {
           credentialID: authenticator.credentialID,
           credentialPublicKey: authenticator.credentialPublicKey,

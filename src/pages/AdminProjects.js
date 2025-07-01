@@ -73,7 +73,7 @@ const AdminProjects = () => {
   
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('active');
   const [selectedTab, setSelectedTab] = useState(0);
   
   // Dialogs
@@ -83,6 +83,12 @@ const AdminProjects = () => {
   // Menu states
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
+
+  const [stats, setStats] = useState({
+    active: 0,
+    deleted: 0,
+    total: 0
+  });
 
   // API instance with validation
   const getApiInstance = () => {
@@ -106,7 +112,7 @@ const AdminProjects = () => {
         page: page + 1,
         limit: rowsPerPage,
         ...(searchTerm && { search: searchTerm }),
-        ...(statusFilter && { status: statusFilter })
+        status: statusFilter
       };
 
       const response = await api.get('/admin/projects', { params });
@@ -114,6 +120,7 @@ const AdminProjects = () => {
       if (response.data.success) {
         setProjects(response.data.projects || []);
         setTotalProjects(response.data.pagination?.total || 0);
+        setStats(response.data.stats);
         setError('');
       } else {
         setError('API trả về dữ liệu không hợp lệ');
@@ -123,8 +130,6 @@ const AdminProjects = () => {
     } catch (err) {
       setError(`Không thể tải danh sách dự án: ${err.response?.data?.error || err.message}`);
       console.error('Load projects error:', err);
-      
-      // Clear data khi có lỗi
       setProjects([]);
       setTotalProjects(0);
     } finally {
@@ -195,14 +200,21 @@ const AdminProjects = () => {
 
   const getStatusChip = (status) => {
     const statusConfig = {
-      active: { label: 'Hoạt động', color: 'success', icon: <CheckCircleIcon /> },
-      inactive: { label: 'Không hoạt động', color: 'default', icon: <BlockIcon /> },
-      pending: { label: 'Chờ duyệt', color: 'warning', icon: <WarningIcon /> },
-      suspended: { label: 'Tạm dừng', color: 'error', icon: <BlockIcon /> }
+      active: { label: 'Đang hoạt động', color: 'success', icon: <CheckCircleIcon /> },
+      deleted: { label: 'Đã xóa', color: 'error', icon: <BlockIcon /> }
     };
+
+    const config = statusConfig[status] || statusConfig.deleted;
     
-    const config = statusConfig[status] || { label: status, color: 'default' };
-    return <Chip label={config.label} color={config.color} size="small" icon={config.icon} />;
+    return (
+      <Chip
+        icon={config.icon}
+        label={config.label}
+        color={config.color}
+        size="small"
+        variant="outlined"
+      />
+    );
   };
 
   const getProjectAvatar = (projectName) => {
@@ -220,6 +232,35 @@ const AdminProjects = () => {
     
     return tabFilters[selectedTab] ? tabFilters[selectedTab]() : true;
   });
+
+  // Filter component
+  const StatusFilter = () => (
+    <FormControl size="small" sx={{ minWidth: 200, ml: 2 }}>
+      <InputLabel>Trạng thái</InputLabel>
+      <Select
+        value={statusFilter}
+        label="Trạng thái"
+        onChange={(e) => setStatusFilter(e.target.value)}
+      >
+        <MenuItem value="active">Đang hoạt động</MenuItem>
+        <MenuItem value="deleted">Đã xóa</MenuItem>
+      </Select>
+    </FormControl>
+  );
+
+  // Thêm hàm khôi phục project đã xóa
+  const handleRestoreProject = async (projectId) => {
+    try {
+      const api = getApiInstance();
+      if (!api) return;
+      
+      await api.post(`/admin/projects/${projectId}/restore`);
+      setSuccess('Đã khôi phục project thành công');
+      loadProjects(false);
+    } catch (err) {
+      setError('Không thể khôi phục project');
+    }
+  };
 
   if (!currentUser || currentUser.type !== 'admin') {
     return (
@@ -282,70 +323,47 @@ const AdminProjects = () => {
         </Alert>
       </Snackbar>
 
-      {/* Statistics Cards */}
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <Avatar sx={{ bgcolor: 'primary.main', mr: 2 }}>
-                  {totalProjects}
-                </Avatar>
-                <Typography variant="h6">Tổng số dự án</Typography>
-              </Box>
-              <Typography variant="body2" color="text.secondary">
-                Tất cả dự án trong hệ thống
-              </Typography>
-            </CardContent>
-          </Card>
+      {/* Thống kê */}
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid item xs={12} md={4}>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="subtitle2" color="text.secondary">
+              Tổng số Projects
+            </Typography>
+            <Typography variant="h4">{stats.total}</Typography>
+          </Paper>
         </Grid>
-        
-        <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <Avatar sx={{ bgcolor: 'success.main', mr: 2 }}>
-                  <CheckCircleIcon />
-                </Avatar>
-                <Typography variant="h6">Đang hoạt động</Typography>
-              </Box>
-              <Typography variant="h4" component="div">
-                {projects.filter(p => p.status === 'active').length}
-              </Typography>
-            </CardContent>
-          </Card>
+        <Grid item xs={12} md={4}>
+          <Paper 
+            sx={{ 
+              p: 2, 
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setStatusFilter('active')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Đang hoạt động
+            </Typography>
+            <Typography variant="h4" color="success.main">{stats.active}</Typography>
+          </Paper>
         </Grid>
-        
-        <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <Avatar sx={{ bgcolor: 'warning.main', mr: 2 }}>
-                  <WarningIcon />
-                </Avatar>
-                <Typography variant="h6">Chờ duyệt</Typography>
-              </Box>
-              <Typography variant="h4" component="div">
-                {projects.filter(p => p.status === 'pending').length}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        
-        <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                <Avatar sx={{ bgcolor: 'error.main', mr: 2 }}>
-                  <BlockIcon />
-                </Avatar>
-                <Typography variant="h6">Tạm dừng</Typography>
-              </Box>
-              <Typography variant="h4" component="div">
-                {projects.filter(p => p.status === 'suspended').length}
-              </Typography>
-            </CardContent>
-          </Card>
+        <Grid item xs={12} md={4}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setStatusFilter('deleted')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Đã xóa
+            </Typography>
+            <Typography variant="h4" color="error.main">{stats.deleted}</Typography>
+          </Paper>
         </Grid>
       </Grid>
 
@@ -370,20 +388,7 @@ const AdminProjects = () => {
           </Grid>
           
           <Grid item xs={12} md={3}>
-            <FormControl fullWidth>
-              <InputLabel>Trạng thái</InputLabel>
-              <Select
-                value={statusFilter}
-                label="Trạng thái"
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <MenuItem value="">Tất cả</MenuItem>
-                <MenuItem value="active">Hoạt động</MenuItem>
-                <MenuItem value="pending">Chờ duyệt</MenuItem>
-                <MenuItem value="suspended">Tạm dừng</MenuItem>
-                <MenuItem value="inactive">Không hoạt động</MenuItem>
-              </Select>
-            </FormControl>
+            <StatusFilter />
           </Grid>
           
           <Grid item xs={12} md={5}>
@@ -507,9 +512,35 @@ const AdminProjects = () => {
                   </TableCell>
                   
                   <TableCell align="center">
-                    <IconButton onClick={(e) => handleMenuClick(e, project)}>
-                      <MoreVertIcon />
-                    </IconButton>
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                      {project.status === 'deleted' ? (
+                        <Tooltip title="Khôi phục">
+                          <IconButton 
+                            size="small"
+                            onClick={() => handleRestoreProject(project._id)}
+                          >
+                            <RefreshIcon />
+                          </IconButton>
+                        </Tooltip>
+                      ) : (
+                        <Tooltip title="Xóa">
+                          <IconButton 
+                            size="small"
+                            onClick={() => setDeleteDialog({ open: true, project })}
+                          >
+                            <DeleteIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      <Tooltip title="Xem chi tiết">
+                        <IconButton 
+                          size="small"
+                          onClick={(e) => handleMenuClick(e, project)}
+                        >
+                          <ViewIcon />
+                        </IconButton>
+                      </Tooltip>
+                    </Box>
                   </TableCell>
                 </TableRow>
               ))}

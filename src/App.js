@@ -6,6 +6,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import WebAuthnDemo from './pages/WebAuthnDemo';
+import { autoFixAdminAuth } from './utils/adminDebug';
 
 // Lazy load components
 const AuthForm = React.lazy(() => import('./components/AuthForm'));
@@ -27,7 +28,6 @@ const AdminDashboard = React.lazy(() => import('./pages/AdminDashboard'));
 const AdminUsers = React.lazy(() => import('./pages/AdminUsers'));
 const AdminAnalytics = React.lazy(() => import('./pages/AdminAnalytics'));
 const AdminProjects = React.lazy(() => import('./pages/AdminProjects'));
-const AdminSecurity = React.lazy(() => import('./pages/AdminSecurity'));
 
 // Loading component
 const LoadingScreen = () => (
@@ -147,14 +147,39 @@ const RegisterRoute = () => {
   );
 };
 
-// Admin Route Component
+// Admin Route Component với debug
 const AdminRoute = ({ children }) => {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
-  if (!user || user.type !== 'admin') {
-    return <Navigate to="/" replace />;
+  // Debug logging
+  console.log('🔍 AdminRoute Check:', {
+    hasUser: !!user,
+    userType: user?.type,
+    isAdmin: user?.type === 'admin',
+    loading,
+    currentPath: window.location.pathname
+  });
+
+  // Nếu đang loading, hiển thị loading screen
+  if (loading) {
+    console.log('⏳ AdminRoute: Still loading user data...');
+    return <LoadingScreen />;
   }
 
+  // Nếu không có user, redirect về login (không phải trang chủ)
+  if (!user) {
+    console.log('❌ AdminRoute: No user found, redirecting to login');
+    return <Navigate to="/login" replace />;
+  }
+
+  // Nếu user không phải admin, redirect về projects (không phải trang chủ)
+  if (user.type !== 'admin') {
+    console.log('❌ AdminRoute: User is not admin, redirecting to projects');
+    console.log('User details:', { type: user.type, email: user.email });
+    return <Navigate to="/projects" replace />;
+  }
+
+  console.log('✅ AdminRoute: Admin access granted');
   return children;
 };
 
@@ -224,6 +249,11 @@ const theme = createTheme({
 });
 
 function App() {
+  // Auto-fix admin auth issues on app load
+  React.useEffect(() => {
+    autoFixAdminAuth();
+  }, []);
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -256,7 +286,6 @@ function App() {
                   <Route path="admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
                   <Route path="admin/analytics" element={<AdminRoute><AdminAnalytics /></AdminRoute>} />
                   <Route path="admin/projects" element={<AdminRoute><AdminProjects /></AdminRoute>} />
-                  <Route path="admin/security" element={<AdminRoute><AdminSecurity /></AdminRoute>} />
                 </Route>
 
                 {/* Catch all route */}

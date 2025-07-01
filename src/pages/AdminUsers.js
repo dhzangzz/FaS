@@ -98,6 +98,21 @@ const AdminUsers = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
 
+  // Stats
+  const [stats, setStats] = useState({
+    total: 0,
+    byStatus: {
+      active: 0,
+      pending: 0,
+      suspended: 0
+    },
+    byType: {
+      admin: 0,
+      user: 0,
+      project_user: 0
+    }
+  });
+
   // API instance with validation
   const getApiInstance = () => {
     try {
@@ -129,6 +144,7 @@ const AdminUsers = () => {
       if (response.data.success) {
         setUsers(response.data.users || []);
         setTotalUsers(response.data.pagination?.total || 0);
+        setStats(response.data.stats);
         setError('');
       } else {
         setError('API trả về dữ liệu không hợp lệ');
@@ -138,8 +154,6 @@ const AdminUsers = () => {
     } catch (err) {
       setError(`Không thể tải danh sách người dùng: ${err.response?.data?.error || err.message}`);
       console.error('Load users error:', err);
-      
-      // Clear data khi có lỗi
       setUsers([]);
       setTotalUsers(0);
     } finally {
@@ -461,6 +475,136 @@ const AdminUsers = () => {
               </Typography>
             </CardContent>
           </Card>
+        </Grid>
+      </Grid>
+
+      {/* Thống kê */}
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid item xs={12} md={3}>
+          <Paper sx={{ p: 2 }}>
+            <Typography variant="subtitle2" color="text.secondary">
+              Tổng số Users
+            </Typography>
+            <Typography variant="h4">{stats.total}</Typography>
+          </Paper>
+        </Grid>
+        
+        {/* Thống kê theo trạng thái */}
+        <Grid item xs={12} md={3}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setStatusFilter('active')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Đang hoạt động
+            </Typography>
+            <Typography variant="h4" color="success.main">
+              {stats.byStatus.active}
+            </Typography>
+          </Paper>
+        </Grid>
+        
+        <Grid item xs={12} md={3}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setStatusFilter('pending')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Chờ xác thực
+            </Typography>
+            <Typography variant="h4" color="warning.main">
+              {stats.byStatus.pending}
+            </Typography>
+          </Paper>
+        </Grid>
+        
+        <Grid item xs={12} md={3}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setStatusFilter('suspended')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Đã tạm khóa
+            </Typography>
+            <Typography variant="h4" color="error.main">
+              {stats.byStatus.suspended}
+            </Typography>
+          </Paper>
+        </Grid>
+      </Grid>
+
+      {/* Thống kê theo loại user */}
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid item xs={12} md={4}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setTypeFilter('admin')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Quản trị viên
+            </Typography>
+            <Typography variant="h4" color="primary.main">
+              {stats.byType.admin}
+            </Typography>
+          </Paper>
+        </Grid>
+        
+        <Grid item xs={12} md={4}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setTypeFilter('user')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Người dùng thường
+            </Typography>
+            <Typography variant="h4">
+              {stats.byType.user}
+            </Typography>
+          </Paper>
+        </Grid>
+        
+        <Grid item xs={12} md={4}>
+          <Paper 
+            sx={{ 
+              p: 2,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              '&:hover': { transform: 'translateY(-2px)' }
+            }}
+            onClick={() => setTypeFilter('project_user')}
+          >
+            <Typography variant="subtitle2" color="text.secondary">
+              Project Users
+            </Typography>
+            <Typography variant="h4">
+              {stats.byType.project_user}
+            </Typography>
+          </Paper>
         </Grid>
       </Grid>
 

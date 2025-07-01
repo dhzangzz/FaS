@@ -11,10 +11,10 @@
   // Lấy domain hiện tại
   const CURRENT_DOMAIN = window.location.origin;
 
-  // Cấu hình axios
+  // Cấu hình axios với cookie authentication
   const api = axios.create({
     baseURL: API_BASE_URL,
-    withCredentials: true,
+    withCredentials: true, // Important: send cookies automatically
     timeout: 10000,
     headers: {
       'Content-Type': 'application/json',
@@ -35,15 +35,12 @@
       checkAuth();
     }, []);
 
-    // Thiết lập axios interceptors
+    // Thiết lập axios interceptors (cookies-based, no Authorization header needed)
     useEffect(() => {
-      // Request interceptor
+      // Request interceptor - không cần Authorization header vì dùng cookies
       const requestInterceptor = api.interceptors.request.use(
         (config) => {
-          const token = localStorage.getItem('accessToken');
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-          }
+          // Cookies sẽ được gửi tự động qua withCredentials: true
           return config;
         },
         (error) => Promise.reject(error)
@@ -63,7 +60,8 @@
                 return api(originalRequest);
               }
             } catch (refreshError) {
-              localStorage.clear();
+              // Clear user data only, cookies will be handled by server
+              localStorage.removeItem('user');
               // Chỉ redirect đến login nếu không đang ở trang login/register
               if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
                 window.location.href = '/login';
@@ -84,14 +82,18 @@
 
     const checkAuth = async () => {
       try {
+        // Sử dụng cookies thay vì localStorage tokens
         const response = await api.get('/api/auth/me');
         if (response.data?.user) {
           setUser(response.data.user);
           setIsAuthenticated(true);
-          console.log('User authenticated:', response.data.user.email);
+          // Save user to localStorage for components to access
+          localStorage.setItem('user', JSON.stringify(response.data.user));
+          console.log('User authenticated via cookies:', response.data.user.email, 'Type:', response.data.user.type);
         } else {
           setUser(null);
           setIsAuthenticated(false);
+          localStorage.removeItem('user');
         }
       } catch (error) {
         // 401 is expected when user is not logged in, don't log as error
@@ -102,6 +104,7 @@
         }
         setUser(null);
         setIsAuthenticated(false);
+        localStorage.removeItem('user');
       } finally {
         setLoading(false);
       }
@@ -186,6 +189,8 @@
         if (response.data?.user) {
           setUser(response.data.user);
           setIsAuthenticated(true);
+          // Save user to localStorage for components to access
+          localStorage.setItem('user', JSON.stringify(response.data.user));
           return { success: true, user: response.data.user };
         }
 
@@ -246,9 +251,8 @@
       } catch (error) {
         console.warn('Logout error:', error);
       } finally {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        delete api.defaults.headers.common['Authorization'];
+        // Only clear user data, server will clear cookies
+        localStorage.removeItem('user');
         setUser(null);
         setIsAuthenticated(false);
         setError(null);
@@ -261,9 +265,8 @@
       } catch (error) {
         console.warn('Logout all error:', error);
       } finally {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        delete api.defaults.headers.common['Authorization'];
+        // Only clear user data, server will clear cookies
+        localStorage.removeItem('user');
         setUser(null);
         setIsAuthenticated(false);
         setError(null);

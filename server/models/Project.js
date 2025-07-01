@@ -28,8 +28,38 @@ const projectSchema = new mongoose.Schema({
     default: uuidv4
   },
   allowedOrigins: [{
-    type: String
+    type: String,
+    validate: {
+      validator: function(v) {
+        return /^https?:\/\//.test(v) || v === 'localhost' || v.includes('localhost:') || v.includes('127.0.0.1');
+      },
+      message: 'Invalid origin format. Use http://localhost:3000 or https://domain.com'
+    }
   }],
+  
+  // 🌐 PUBLIC API FIELDS
+  publicApiEnabled: {
+    type: Boolean,
+    default: true
+  },
+  projectId: {
+    type: String,
+    unique: true,
+    default: function() {
+      return 'fas_proj_' + uuidv4().replace(/-/g, '').substring(0, 16);
+    }
+  },
+  publicRateLimits: {
+    requestsPerHour: {
+      type: Number,
+      default: 1000
+    },
+    requestsPerDay: {
+      type: Number, 
+      default: 10000
+    }
+  },
+  
   status: {
     type: String,
     enum: ['active', 'deleted'],

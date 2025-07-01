@@ -12,26 +12,42 @@ class FaSSDK {
   /**
    * Khởi tạo SDK
    * @param {Object} config - Đối tượng cấu hình
-   * @param {string} config.clientId - Client ID của project bạn
-   * @param {string} [config.clientSecret] - Client secret (required nếu không dùng proxy)
+   * @param {string} [config.clientId] - Client ID của project bạn (Legacy - Private API)
+   * @param {string} [config.projectId] - Project ID cho Public API (Recommended)
+   * @param {string} [config.clientSecret] - Client secret (required cho Private API)
    * @param {string} [config.apiBase] - URL cơ sở API (mặc định: production)
    * @param {boolean} [config.useProxy] - Sử dụng backend proxy thay vì direct API calls
    * @param {number} [config.timeout] - Timeout request tính bằng ms (mặc định: 60000)
    */
   constructor(config) {
-    if (!config.clientId) {
-      throw new Error('clientId is required');
+    // Support both clientId (legacy) and projectId (new public API)
+    if (!config.clientId && !config.projectId) {
+      throw new Error('Either clientId or projectId is required');
     }
 
-    // Nếu không dùng proxy thì clientSecret là bắt buộc
-    if (!config.useProxy && !config.clientSecret) {
-      throw new Error('clientSecret is required when not using proxy mode. Set useProxy: true to use backend proxy.');
+    // Determine if using Public API or Private API
+    this.isPublicApi = !!config.projectId;
+    
+    if (this.isPublicApi) {
+      // Public API mode
+      this.projectId = config.projectId;
+      this.apiBase = config.apiBase || '/api/public';
+      this.useProxy = false; // Public API always direct
+      console.log('🌐 FaS SDK initialized in Public API mode');
+    } else {
+      // Private API mode (legacy)
+      this.clientId = config.clientId;
+      this.clientSecret = config.clientSecret;
+      this.useProxy = config.useProxy || false;
+      this.apiBase = config.apiBase || 'https://fas-l450.onrender.com/api/webauthn';
+      
+      // Nếu không dùng proxy thì clientSecret là bắt buộc
+      if (!this.useProxy && !this.clientSecret) {
+        throw new Error('clientSecret is required when not using proxy mode. Set useProxy: true to use backend proxy.');
+      }
+      console.log('🔒 FaS SDK initialized in Private API mode');
     }
 
-    this.clientId = config.clientId;
-    this.clientSecret = config.clientSecret;
-    this.useProxy = config.useProxy || false;
-    this.apiBase = config.apiBase || 'https://fas-l450.onrender.com/api/webauthn';
     this.timeout = config.timeout || 60000;
   }
 
@@ -48,16 +64,38 @@ class FaSSDK {
         'Content-Type': 'application/json'
       };
 
-      // Nếu dùng proxy, không gửi credentials trong headers
-      if (!this.useProxy) {
-        headers['X-Client-ID'] = this.clientId;
-        headers['X-Client-Secret'] = this.clientSecret;
+      // Set authentication headers based on API mode
+      if (this.isPublicApi) {
+        // Public API - use project ID
+        headers['X-Project-ID'] = this.projectId;
+        console.log('🌐 Public API request with Project ID:', this.projectId);
+      } else {
+        // Private API - use client credentials (if not using proxy)
+        if (!this.useProxy) {
+          headers['X-Client-ID'] = this.clientId;
+          headers['X-Client-Secret'] = this.clientSecret;
+          console.log('🔒 Private API request with Client ID:', this.clientId);
+        }
       }
 
-      // Map endpoints cho proxy mode
+      // Build URL based on API mode and proxy settings
       let url = `${this.apiBase}${endpoint}`;
-      if (this.useProxy) {
-        // Map FaS endpoints sang backend proxy endpoints
+      
+      if (this.isPublicApi) {
+        // Public API - map to public endpoints
+        const publicEndpointMap = {
+          '/public-register/start': '/register/start',
+          '/public-register/finish': '/register/finish', 
+          '/public-authenticate/start': '/authenticate/start',
+          '/public-authenticate/finish': '/authenticate/finish'
+        };
+        
+        const publicEndpoint = publicEndpointMap[endpoint];
+        if (publicEndpoint) {
+          url = `${this.apiBase}/webauthn${publicEndpoint}`;
+        }
+      } else if (this.useProxy) {
+        // Private API with proxy - map endpoints
         const endpointMap = {
           '/public-register/start': '/register/start',
           '/public-register/finish': '/register/finish', 
@@ -70,6 +108,8 @@ class FaSSDK {
           url = `${this.apiBase}${proxyEndpoint}`;
         }
       }
+
+      console.log('📡 Making request to:', url);
 
       const response = await fetch(url, {
         method: 'POST',

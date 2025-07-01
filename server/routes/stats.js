@@ -35,20 +35,71 @@ router.get('/', authenticateToken, async (req, res) => {
       }
     ]);
 
-    // Giả lập số liệu xác thực thành công/thất bại
-    const successfulAuths = Math.floor(Math.random() * 1000);
-    const failedAuths = Math.floor(Math.random() * 100);
+    // Tính tổng số lần xác thực thành công từ usageCount của authenticators
+    const authStats = await Authenticator.aggregate([
+      { $match: { userId: req.user.userId } },
+      {
+        $group: {
+          _id: null,
+          totalUsage: { $sum: '$usageCount' },
+          totalCounter: { $sum: '$counter' },
+          activeAuthenticators: { $sum: { $cond: ['$isActive', 1, 0] } }
+        }
+      }
+    ]);
 
-    // Giả lập dữ liệu hoạt động gần đây
-    const recentActivity = Array.from({ length: 7 }, (_, i) => {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      return {
-        date: date.toISOString().split('T')[0],
-        successful: Math.floor(Math.random() * 50),
-        failed: Math.floor(Math.random() * 10)
-      };
-    }).reverse();
+    const successfulAuths = authStats.length > 0 ? authStats[0].totalUsage : 0;
+    
+    // Estimate failed auths từ admin login attempts và các metrics khác
+    const user = await User.findById(req.user.userId);
+    const failedAuths = user?.adminLoginAttempts || 0;
+
+    // Tạo recent activity từ nhiều nguồn dữ liệu thực
+    const activityCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    
+    // 1. Authentication activities
+    const recentAuth = await Authenticator.find({ 
+      userId: req.user.userId,
+      lastUsed: { $gte: activityCutoff }
+    }).sort({ lastUsed: -1 }).limit(5);
+
+    // 2. Project activities
+    const recentProjectActivity = await Project.find({ 
+      owner: req.user.userId,
+      lastUsedAt: { $gte: activityCutoff }
+    }).sort({ lastUsedAt: -1 }).limit(5);
+
+    // Kết hợp tất cả activities
+    const activities = [
+      // Authentication activities
+      ...recentAuth.map(auth => ({
+        id: `auth_${auth._id}`,
+        action: `🔐 Xác thực bằng ${auth.getFriendlyName()}`,
+        timestamp: auth.lastUsed,
+        type: 'authentication'
+      })),
+      
+      // Project activities  
+      ...recentProjectActivity.map(project => ({
+        id: `project_${project._id}`,
+        action: `📁 Sử dụng project "${project.name}"`,
+        timestamp: project.lastUsedAt,
+        type: 'project_usage'
+      })),
+
+      // User login activity
+      ...(user?.lastLogin ? [{
+        id: `login_${user._id}`,
+        action: `👤 Đăng nhập hệ thống`,
+        timestamp: user.lastLogin,
+        type: 'login'
+      }] : [])
+    ];
+
+    // Sort theo timestamp mới nhất và giới hạn 10 items
+    const recentActivity = activities
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+      .slice(0, 10);
 
     // Thống kê authenticators theo thời gian tạo (7 ngày gần đây)
     const sevenDaysAgo = new Date();
@@ -61,13 +112,20 @@ router.get('/', authenticateToken, async (req, res) => {
 
     res.json({
       totalProjects,
-      totalAuthenticators,
+      totalCredentials: totalAuthenticators, // Fix tên field cho frontend
       projectStats,
       authenticatorStats,
       recentAuthenticators,
-      successfulAuths,
-      failedAuths,
-      recentActivity
+      successfulAuths,    // ✅ Từ tổng usageCount của authenticators
+      failedAuths,        // ✅ Từ adminLoginAttempts của user
+      recentActivity,     // ✅ Từ lastUsed của authenticators (7 ngày gần đây)
+      
+      // ✅ Thêm metrics mới từ dữ liệu thực
+      totalWebAuthnCounter: authStats.length > 0 ? authStats[0].totalCounter : 0,
+      activeAuthenticators: authStats.length > 0 ? authStats[0].activeAuthenticators : 0,
+      userLastLogin: user?.lastLogin,
+      accountCreated: user?.createdAt,
+      accountStatus: user?.status
     });
   } catch (error) {
     console.error('Stats error:', error);
