@@ -6,7 +6,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import WebAuthnDemo from './pages/WebAuthnDemo';
-import { autoFixAdminAuth } from './utils/adminDebug';
+
 
 // Lazy load components
 const AuthForm = React.lazy(() => import('./components/AuthForm'));
@@ -249,10 +249,6 @@ const theme = createTheme({
 });
 
 function App() {
-  // Auto-fix admin auth issues on app load
-  React.useEffect(() => {
-    autoFixAdminAuth();
-  }, []);
 
   return (
     <ThemeProvider theme={theme}>
