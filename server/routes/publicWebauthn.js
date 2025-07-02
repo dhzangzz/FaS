@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const Authenticator = require('../models/Authenticator');
+const VerificationCode = require('../models/VerificationCode');
 const jwt = require('jsonwebtoken');
 const { 
   generateRegistrationOptions,
@@ -16,6 +17,7 @@ const {
   webauthnRegistrationLimiter, 
   webauthnAuthLimiter 
 } = require('../middleware/rateLimiter');
+const sendEmail = require('../utils/email');
 
 // In-memory challenge store (same as private API)
 const challengeStore = new Map();
@@ -29,6 +31,183 @@ setInterval(() => {
     }
   }
 }, 3600000);
+
+// ===========================================
+// PUBLIC EMAIL VERIFICATION ENDPOINTS
+// ===========================================
+
+// Send verification passcode for public API
+router.post('/send-verification', 
+  publicProjectAuth,
+  publicRateLimit,
+  async (req, res) => {
+    try {
+      const { email } = req.body;
+      const project = req.project;
+
+      if (!email) {
+        return res.status(400).json({
+          success: false,
+          message: 'Email không được để trống'
+        });
+      }
+
+      console.log(`🔧 Public send verification for: ${email} Project: ${project.name}`);
+
+      // Xóa mã cũ nếu có cho project này
+      await VerificationCode.deleteMany({ 
+        email, 
+        type: 'public-registration',
+        projectId: project._id 
+      });
+
+      // Tạo mã xác thực 6 chữ số
+      const passcode = Math.floor(100000 + Math.random() * 900000).toString();
+      
+      // Lưu mã xác thực vào database với projectId
+      await VerificationCode.create({
+        email,
+        code: passcode,
+        type: 'public-registration',
+        projectId: project._id
+      });
+
+      // Tạo nội dung email
+      const emailContent = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2>Xác thực email cho ${project.name}</h2>
+          <p>Xin chào,</p>
+          <p>Đây là mã xác thực cho tài khoản của bạn tại ${project.name}:</p>
+          <div style="background: #f5f5f5; padding: 15px; text-align: center; font-size: 24px; letter-spacing: 5px; margin: 20px 0;">
+            <strong>${passcode}</strong>
+          </div>
+          <p>Mã xác thực này sẽ hết hạn sau 5 phút.</p>
+          <p>Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email này.</p>
+        </div>
+      `;
+
+      // Gửi email
+      await sendEmail(
+        email,
+        `Mã xác thực đăng ký - ${project.name}`,
+        emailContent
+      );
+
+      console.log(`✅ Verification code sent to: ${email} for project: ${project.name}`);
+
+      res.json({
+        success: true,
+        message: 'Mã xác thực đã được gửi đến email của bạn'
+      });
+
+    } catch (error) {
+      console.error('Public send verification error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Có lỗi xảy ra khi gửi mã xác thực'
+      });
+    }
+  }
+);
+
+// Verify passcode for public API
+router.post('/verify-passcode',
+  publicProjectAuth,
+  publicRateLimit,
+  async (req, res) => {
+    try {
+      const { email, passcode } = req.body;
+      const project = req.project;
+
+      if (!email || !passcode) {
+        return res.status(400).json({
+          success: false,
+          message: 'Email và mã xác thực không được để trống'
+        });
+      }
+
+      console.log(`🔧 Public verify passcode for: ${email} Project: ${project.name}`);
+
+      // Tìm mã xác thực trong database cho project này
+      const verification = await VerificationCode.findOne({ 
+        email,
+        type: 'public-registration',
+        projectId: project._id
+      });
+      
+      if (!verification) {
+        return res.status(400).json({
+          success: false,
+          message: 'Mã xác thực không tồn tại hoặc đã hết hạn'
+        });
+      }
+
+      // Kiểm tra số lần thử
+      if (verification.attempts >= 3) {
+        await VerificationCode.deleteOne({ _id: verification._id });
+        return res.status(400).json({
+          success: false,
+          message: 'Đã vượt quá số lần thử. Vui lòng yêu cầu mã mới'
+        });
+      }
+
+      // Kiểm tra mã xác thực
+      if (passcode !== verification.code) {
+        // Tăng số lần thử
+        verification.attempts += 1;
+        await verification.save();
+        
+        return res.status(400).json({
+          success: false,
+          message: `Mã xác thực không đúng. Còn ${3 - verification.attempts} lần thử`
+        });
+      }
+
+      // Xóa mã xác thực đã sử dụng
+      await VerificationCode.deleteOne({ _id: verification._id });
+
+      // Tạo hoặc cập nhật user cho project này
+      let user = await User.findOne({ 
+        email,
+        type: 'external-user'
+      });
+      
+      if (!user) {
+        user = new User({
+          email,
+          fullname: email, // Sẽ được cập nhật sau khi setup passkey
+          type: 'external-user',
+          status: 'active',
+          emailVerified: true,
+          registrationCompleted: false,
+          projectId: project._id
+        });
+        await user.save();
+        console.log(`👤 Created new verified public user: ${email} for project: ${project.name}`);
+      } else {
+        // Cập nhật thông tin email verified
+        user.emailVerified = true;
+        user.projectId = project._id;
+        await user.save();
+      }
+
+      console.log(`✅ Email verification successful for: ${email} Project: ${project.name}`);
+
+      res.json({
+        success: true,
+        message: 'Xác thực email thành công',
+        emailVerified: true
+      });
+
+    } catch (error) {
+      console.error('Public verify passcode error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Có lỗi xảy ra khi xác thực mã'
+      });
+    }
+  }
+);
 
 // ===========================================
 // PUBLIC WEBAUTHN API ENDPOINTS
@@ -55,23 +234,25 @@ router.post('/register/start',
 
       console.log(`🔧 Public registration start for: ${email} Project: ${project.name}`);
 
-      // Find or create user (use email + project combination)
+      // Find user (email must be verified first)
       let user = await User.findOne({ 
         email,
-        // Note: Users in public API are project-specific via external reference
+        type: 'external-user',
+        projectId: project._id
       });
       
       if (!user) {
-        user = new User({
-          email,
-          fullname: fullname || email,
-          type: 'external-user',
-          status: 'active',
-          emailVerified: true,
-          registrationCompleted: false
+        return res.status(400).json({ 
+          error: 'Email chưa được xác thực. Vui lòng xác thực email trước khi đăng ký passkey.',
+          requiresEmailVerification: true
         });
-        await user.save();
-        console.log(`👤 Created new public user: ${email}`);
+      }
+      
+      if (!user.emailVerified) {
+        return res.status(400).json({ 
+          error: 'Email chưa được xác thực. Vui lòng xác thực email trước khi đăng ký passkey.',
+          requiresEmailVerification: true
+        });
       }
 
       // Get existing authenticators for this project
@@ -152,12 +333,13 @@ router.post('/register/finish',
 
       // Find user
       const user = await User.findOne({ 
-        email, 
+        email,
+        type: 'external-user',
         projectId: req.project._id 
       });
       
       if (!user) {
-        return res.status(404).json({ error: 'User not found' });
+        return res.status(404).json({ error: 'User not found. Please verify email first.' });
       }
 
       // Get stored challenge
@@ -258,6 +440,7 @@ router.post('/authenticate/start',
       // Find user
       const user = await User.findOne({ 
         email,
+        type: 'external-user',
         projectId: req.project._id 
       });
       
@@ -337,6 +520,7 @@ router.post('/authenticate/finish',
       // Find user
       const user = await User.findOne({ 
         email,
+        type: 'external-user',
         projectId: req.project._id 
       });
       

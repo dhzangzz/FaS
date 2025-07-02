@@ -12,8 +12,13 @@ const verificationCodeSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['registration', 'password_reset'],
+    enum: ['registration', 'password_reset', 'public-registration'],
     default: 'registration'
+  },
+  projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    required: false
   },
   attempts: {
     type: Number,

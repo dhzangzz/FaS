@@ -22,6 +22,7 @@ const ProjectsTable = ({ projects, onView, onEdit, onDelete }) => {
         <TableHead>
           <TableRow>
             <TableCell>Tên Project</TableCell>
+            <TableCell>Project ID</TableCell>
             <TableCell>Mô tả</TableCell>
             <TableCell>Trạng thái</TableCell>
             <TableCell align="right">Ngày tạo</TableCell>
@@ -33,6 +34,9 @@ const ProjectsTable = ({ projects, onView, onEdit, onDelete }) => {
             <TableRow key={project._id} hover>
               <TableCell component="th" scope="row">
                 {project.name}
+              </TableCell>
+              <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.95em' }}>
+                {project._id}
               </TableCell>
               <TableCell sx={{ maxWidth: 350 }}>
                 {project.description || '(Không có mô tả)'}
