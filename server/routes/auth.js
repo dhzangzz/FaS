@@ -8,6 +8,7 @@ const RefreshToken = require('../models/RefreshToken');
 const { authLimiter } = require('../middleware/rateLimiter');
 const { authenticateToken } = require('../middleware/auth');
 const sendEmail = require('../utils/email');
+const VerificationCode = require('../models/VerificationCode');
 
 // Middleware kiểm tra user đã xác thực
 const isAuthenticated = (req, res, next) => {
@@ -560,6 +561,129 @@ router.post('/verify-email', async (req, res) => {
   } catch (err) {
     console.error('Verify email error:', err);
     res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Thêm route xử lý gửi mã xác thực
+router.post('/send-verification', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email không được để trống'
+      });
+    }
+
+    // Xóa mã cũ nếu có
+    await VerificationCode.deleteMany({ email });
+
+    // Tạo mã xác thực 6 chữ số
+    const passcode = Math.floor(100000 + Math.random() * 900000).toString();
+    
+    // Lưu mã xác thực vào database
+    await VerificationCode.create({
+      email,
+      code: passcode,
+      type: 'registration'
+    });
+
+    // Tạo nội dung email
+    const emailContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Xác thực email của bạn</h2>
+        <p>Xin chào,</p>
+        <p>Đây là mã xác thực cho tài khoản của bạn:</p>
+        <div style="background: #f5f5f5; padding: 15px; text-align: center; font-size: 24px; letter-spacing: 5px; margin: 20px 0;">
+          <strong>${passcode}</strong>
+        </div>
+        <p>Mã xác thực này sẽ hết hạn sau 5 phút.</p>
+        <p>Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email này.</p>
+      </div>
+    `;
+
+    // Gửi email
+    await sendEmail(
+      email,
+      'Mã xác thực đăng ký tài khoản',
+      emailContent
+    );
+
+    res.json({
+      success: true,
+      message: 'Mã xác thực đã được gửi đến email của bạn'
+    });
+
+  } catch (error) {
+    console.error('Send verification error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Có lỗi xảy ra khi gửi mã xác thực'
+    });
+  }
+});
+
+// Thêm route xác thực mã
+router.post('/verify-passcode', async (req, res) => {
+  try {
+    const { email, passcode } = req.body;
+
+    if (!email || !passcode) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email và mã xác thực không được để trống'
+      });
+    }
+
+    // Tìm mã xác thực trong database
+    const verification = await VerificationCode.findOne({ 
+      email,
+      type: 'registration'
+    });
+    
+    if (!verification) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã xác thực không tồn tại hoặc đã hết hạn'
+      });
+    }
+
+    // Kiểm tra số lần thử
+    if (verification.attempts >= 3) {
+      await VerificationCode.deleteOne({ _id: verification._id });
+      return res.status(400).json({
+        success: false,
+        message: 'Đã vượt quá số lần thử. Vui lòng yêu cầu mã mới'
+      });
+    }
+
+    // Kiểm tra mã xác thực
+    if (passcode !== verification.code) {
+      // Tăng số lần thử
+      verification.attempts += 1;
+      await verification.save();
+      
+      return res.status(400).json({
+        success: false,
+        message: `Mã xác thực không đúng. Còn ${3 - verification.attempts} lần thử`
+      });
+    }
+
+    // Xóa mã xác thực đã sử dụng
+    await VerificationCode.deleteOne({ _id: verification._id });
+
+    res.json({
+      success: true,
+      message: 'Xác thực email thành công'
+    });
+
+  } catch (error) {
+    console.error('Verify passcode error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Có lỗi xảy ra khi xác thực mã'
+    });
   }
 });
 

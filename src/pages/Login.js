@@ -13,10 +13,9 @@ import axios from 'axios';
 
 const Login = () => {
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const { login, loginWithPasskey, authenticateWithPasskey, loginWithGoogle } = useAuth();
+  const { loginWithPasskey, authenticateWithPasskey, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -28,31 +27,6 @@ const Login = () => {
       'Content-Type': 'application/json'
     }
   });
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-
-    if (!email || !password) {
-      setError('Vui lòng nhập đầy đủ thông tin');
-      return;
-    }
-
-    try {
-      const result = await login(email, password);
-      if (result.success) {
-        setSuccess('Đăng nhập thành công!');
-        // Get redirect path from location state or default to home page
-        const redirectPath = location?.state?.from?.pathname || '/';
-        navigate(redirectPath);
-      } else {
-        setError(result.error || 'Đăng nhập thất bại');
-      }
-    } catch (err) {
-      setError('Có lỗi xảy ra khi đăng nhập');
-    }
-  };
 
   const handlePasskeyAuth = async () => {
     try {
@@ -92,13 +66,13 @@ const Login = () => {
       setLoading(true);
       setError('');
 
-      // Get authentication options - FIX: Use correct endpoint
+      // Get authentication options
       const { data: optionsResponse } = await api.post('/webauthn/login/options');
 
       // Start authentication
       const assertionResponse = await startAuthentication(optionsResponse);
 
-      // Verify authentication - FIX: Use correct endpoint and payload
+      // Verify authentication
       const { data: verifyResponse } = await api.post('/webauthn/login/verify', {
         assertionResponse
       });
@@ -135,48 +109,6 @@ const Login = () => {
     }
   };
 
-  const handlePasswordLogin = async (e) => {
-    e.preventDefault();
-    
-    if (!email || !password) {
-      setError('Vui lòng nhập đầy đủ thông tin');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError('');
-
-      const { data } = await api.post('/auth/login', {
-        email,
-        password
-      });
-
-      if (data.success) {
-        // Save tokens
-        localStorage.setItem('accessToken', data.accessToken);
-        if (data.refreshToken) {
-          localStorage.setItem('refreshToken', data.refreshToken);
-        }
-
-        // Redirect based on user status
-        if (data.user.status === 'pending') {
-          navigate('/complete-profile');
-        } else {
-          navigate('/?login_success=true');
-        }
-      } else {
-        throw new Error(data.message || 'Đăng nhập thất bại');
-      }
-
-    } catch (error) {
-      console.error('Login error:', error);
-      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng nhập');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <>
       <Header />
@@ -198,85 +130,39 @@ const Login = () => {
             </Alert>
           )}
 
-          <Paper sx={{ p: 4 }}>
-            <Box component="form" onSubmit={handlePasskeyLogin} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Paper sx={{ p: 4, mt: 4 }}>
+            <form onSubmit={handlePasskeyLogin}>
               <TextField
-                margin="normal"
-                required
                 fullWidth
-                id="email"
                 label="Email"
-                name="email"
-                autoComplete="email"
-                autoFocus
+                type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
+                margin="normal"
+                required
+                autoFocus
               />
+
               <Button
                 type="submit"
+                fullWidth
                 variant="contained"
-                fullWidth
+                sx={{ mt: 3, mb: 2 }}
                 disabled={loading}
-              >
-                {loading ? (
-                  <CircularProgress size={24} />
-                ) : (
-                  'Đăng nhập với Passkey'
-                )}
-              </Button>
-
-              <Divider sx={{ my: 2 }}>hoặc</Divider>
-
-              <form onSubmit={handlePasswordLogin}>
-                <TextField
-                  margin="normal"
-                  required
-                  fullWidth
-                  name="password"
-                  label="Mật khẩu"
-                  type="password"
-                  id="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={loading}
-                />
-                <Button
-                  type="submit"
-                  variant="contained"
-                  fullWidth
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <CircularProgress size={24} />
-                  ) : (
-                    'Đăng nhập với mật khẩu'
-                  )}
-                </Button>
-              </form>
-
-              <Divider sx={{ my: 2 }}>hoặc</Divider>
-
-              <Button
-                variant="outlined"
                 startIcon={<KeyIcon />}
-                onClick={loginWithGoogle}
-                disabled={loading}
-                fullWidth
               >
-                Đăng nhập với Google
+                {loading ? <CircularProgress size={24} /> : 'Đăng nhập với Passkey'}
               </Button>
 
               <Box sx={{ mt: 2, textAlign: 'center' }}>
-                <Typography variant="body2">
+                <Typography variant="body2" color="text.secondary">
                   Chưa có tài khoản?{' '}
-                  <Link component={RouterLink} to="/register">
+                  <Link component={RouterLink} to="/register" color="primary">
                     Đăng ký ngay
                   </Link>
                 </Typography>
               </Box>
-            </Box>
+            </form>
           </Paper>
         </Box>
       </Container>

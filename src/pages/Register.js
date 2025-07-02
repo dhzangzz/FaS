@@ -9,13 +9,13 @@ import axios from 'axios';
 
 const Register = () => {
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullname, setFullname] = useState('');
+  const [passcode, setPasscode] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
-  const { register, loginWithGoogle } = useAuth();
+  const [step, setStep] = useState('email'); // 'email' or 'verify' or 'passkey'
+  const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   // Tạo axios instance
@@ -26,49 +26,73 @@ const Register = () => {
     }
   });
 
-  const handleSubmit = async (e) => {
+  const handleSendPasscode = async (e) => {
     e.preventDefault();
-    setError('');
-    setSuccess('');
-    setIsLoading(true);
+    
+    if (!email) {
+      setError('Vui lòng nhập email');
+      return;
+    }
 
     try {
-      const result = await register(email, password, fullname);
-      if (result.success) {
-        setSuccess('Đăng ký thành công!');
-        setTimeout(() => {
-          navigate('/');
-        }, 1000);
+      setIsLoading(true);
+      setError('');
+
+      // Gửi request để gửi mã xác thực về email
+      const { data } = await api.post('/auth/send-verification', {
+        email
+      });
+
+      if (data.success) {
+        setSuccess('Mã xác thực đã được gửi đến email của bạn');
+        setStep('verify');
       } else {
-        setError(result.error || 'Đăng ký thất bại');
+        throw new Error(data.message || 'Không thể gửi mã xác thực');
       }
-    } catch (err) {
-      console.error('Registration error:', err);
-      setError('Có lỗi xảy ra khi đăng ký');
+
+    } catch (error) {
+      console.error('Send verification error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi gửi mã xác thực');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleWebAuthnSuccess = (result) => {
-    setSuccess('Passkey đã được đăng ký thành công!');
-    setTimeout(() => {
-      navigate('/');
-    }, 1000);
-  };
+  const handleVerifyPasscode = async (e) => {
+    e.preventDefault();
+    
+    if (!passcode) {
+      setError('Vui lòng nhập mã xác thực');
+      return;
+    }
 
-  const handleWebAuthnError = (error) => {
-    console.error('WebAuthn error:', error);
-    setError(error || 'Có lỗi xảy ra khi đăng ký passkey');
+    try {
+      setIsLoading(true);
+      setError('');
+
+      // Gửi request để xác thực mã
+      const { data } = await api.post('/auth/verify-passcode', {
+        email,
+        passcode
+      });
+
+      if (data.success) {
+        setSuccess('Xác thực email thành công');
+        setStep('passkey');
+      } else {
+        throw new Error(data.message || 'Mã xác thực không đúng');
+      }
+
+    } catch (error) {
+      console.error('Verify passcode error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi xác thực mã');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePasskeyRegister = async (e) => {
     e.preventDefault();
-    
-    if (!email || !fullname) {
-      setError('Vui lòng nhập đầy đủ thông tin');
-      return;
-    }
 
     try {
       setIsPasskeyLoading(true);
@@ -76,8 +100,7 @@ const Register = () => {
 
       // Get registration options
       const { data: optionsResponse } = await api.post('/webauthn/passkey-register/start', {
-        email,
-        fullname
+        email
       });
 
       // Start registration
@@ -86,7 +109,6 @@ const Register = () => {
       // Verify registration
       const { data: verifyResponse } = await api.post('/webauthn/passkey-register/finish', {
         email,
-        fullname,
         attestationResponse: attResp
       });
 
@@ -115,57 +137,94 @@ const Register = () => {
     }
   };
 
-  const handlePasswordRegister = async (e) => {
-    e.preventDefault();
+  const renderStep = () => {
+    switch (step) {
+      case 'email':
+        return (
+          <form onSubmit={handleSendPasscode}>
+            <TextField
+              fullWidth
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              margin="normal"
+              required
+              autoFocus
+            />
 
-    if (!email || !password || !fullname) {
-      setError('Vui lòng nhập đầy đủ thông tin');
-      return;
-    }
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              sx={{ mt: 3, mb: 2 }}
+              disabled={isLoading}
+            >
+              {isLoading ? <CircularProgress size={24} /> : 'Tiếp tục'}
+            </Button>
+          </form>
+        );
 
-    try {
-      setIsLoading(true);
-      setError('');
+      case 'verify':
+        return (
+          <form onSubmit={handleVerifyPasscode}>
+            <Typography variant="body1" sx={{ mb: 2 }}>
+              Vui lòng nhập mã xác thực đã được gửi đến email {email}
+            </Typography>
+            
+            <TextField
+              fullWidth
+              label="Mã xác thực"
+              value={passcode}
+              onChange={(e) => setPasscode(e.target.value)}
+              margin="normal"
+              required
+              autoFocus
+            />
 
-      const { data } = await api.post('/auth/register', {
-        email,
-        password,
-        fullname
-      });
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              sx={{ mt: 3, mb: 2 }}
+              disabled={isLoading}
+            >
+              {isLoading ? <CircularProgress size={24} /> : 'Xác thực'}
+            </Button>
 
-      if (data.success) {
-        // Save tokens
-        localStorage.setItem('accessToken', data.accessToken);
-        if (data.refreshToken) {
-          localStorage.setItem('refreshToken', data.refreshToken);
-        }
+            <Button
+              fullWidth
+              variant="text"
+              onClick={handleSendPasscode}
+              disabled={isLoading}
+              sx={{ mb: 2 }}
+            >
+              Gửi lại mã xác thực
+            </Button>
+          </form>
+        );
 
-        // Redirect based on user status
-        if (data.user.status === 'pending') {
-          navigate('/complete-profile');
-        } else {
-          navigate('/projects');
-        }
-      } else {
-        throw new Error(data.message || 'Đăng ký thất bại');
-      }
+      case 'passkey':
+        return (
+          <form onSubmit={handlePasskeyRegister}>
+            <Typography variant="body1" sx={{ mb: 2 }}>
+              Thiết lập Passkey cho tài khoản của bạn
+            </Typography>
 
-    } catch (error) {
-      console.error('Registration error:', error);
-      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đăng ký');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              sx={{ mt: 3, mb: 2 }}
+              disabled={isPasskeyLoading}
+            >
+              {isPasskeyLoading ? <CircularProgress size={24} /> : 'Thiết lập Passkey'}
+            </Button>
+          </form>
+        );
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name === 'email') {
-      setEmail(value);
-    } else if (name === 'password') {
-      setPassword(value);
-    } else if (name === 'fullname') {
-      setFullname(value);
+      default:
+        return null;
     }
   };
 
@@ -201,175 +260,29 @@ const Register = () => {
           </Typography>
 
           {error && (
-            <Alert severity="error" sx={{ width: '100%', mb: 2 }}>
+            <Alert severity="error" sx={{ mb: 2, width: '100%' }}>
               {error}
             </Alert>
           )}
 
           {success && (
-            <Alert severity="success" sx={{ width: '100%', mb: 2 }}>
+            <Alert severity="success" sx={{ mb: 2, width: '100%' }}>
               {success}
             </Alert>
           )}
 
-          <Box component="form" sx={{ width: '100%' }} onSubmit={handlePasskeyRegister}>
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="fullname"
-              label="Họ và tên"
-              name="fullname"
-              autoComplete="name"
-              autoFocus
-              value={fullname}
-              onChange={handleChange}
-              disabled={isLoading || isPasskeyLoading}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': {
-                    borderColor: 'rgba(255, 255, 255, 0.2)',
-                  },
-                  '&:hover fieldset': {
-                    borderColor: 'rgba(255, 255, 255, 0.3)',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: 'white',
-                  },
-                },
-              }}
-            />
-
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="email"
-              label="Email"
-              name="email"
-              autoComplete="email"
-              value={email}
-              onChange={handleChange}
-              disabled={isLoading || isPasskeyLoading}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': {
-                    borderColor: 'rgba(255, 255, 255, 0.2)',
-                  },
-                  '&:hover fieldset': {
-                    borderColor: 'rgba(255, 255, 255, 0.3)',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: 'white',
-                  },
-                },
-              }}
-            />
-
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="password"
-              label="Mật khẩu"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={handleChange}
-              disabled={isLoading || isPasskeyLoading}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': {
-                    borderColor: 'rgba(255, 255, 255, 0.2)',
-                  },
-                  '&:hover fieldset': {
-                    borderColor: 'rgba(255, 255, 255, 0.3)',
-                  },
-                  '&.Mui-focused fieldset': {
-                    borderColor: 'white',
-                  },
-                },
-              }}
-            />
-
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={isLoading || isPasskeyLoading}
-              sx={{
-                mt: 3,
-                mb: 2,
-                py: 1.5,
-                backgroundColor: '#4CAF50',
-                '&:hover': {
-                  backgroundColor: '#45a049'
-                }
-              }}
-            >
-              {isLoading ? (
-                <CircularProgress size={24} />
-              ) : (
-                'Đăng ký với Passkey'
-              )}
-            </Button>
-
-            <Divider sx={{ my: 2 }}>Hoặc</Divider>
-
-            <Button
-              fullWidth
-              variant="outlined"
-              disabled={isLoading || isPasskeyLoading}
-              onClick={handlePasswordRegister}
-              sx={{ 
-                mb: 2, 
-                py: 1.5,
-                borderColor: '#4CAF50',
-                color: '#4CAF50',
-                '&:hover': {
-                  borderColor: '#45a049',
-                  backgroundColor: 'rgba(76, 175, 80, 0.1)'
-                }
-              }}
-            >
-              {isLoading ? (
-                <CircularProgress size={24} />
-              ) : (
-                'Đăng ký với mật khẩu'
-              )}
-            </Button>
+          <Paper sx={{ p: 4, width: '100%' }}>
+            {renderStep()}
 
             <Box sx={{ mt: 2, textAlign: 'center' }}>
               <Typography variant="body2" color="text.secondary">
                 Đã có tài khoản?{' '}
-                <Link component={RouterLink} to="/login" sx={{ color: '#4CAF50' }}>
+                <Link component={RouterLink} to="/login" color="primary">
                   Đăng nhập
                 </Link>
               </Typography>
             </Box>
-          </Box>
-
-          <Divider sx={{ my: 2 }}>Hoặc</Divider>
-
-          <Button
-            fullWidth
-            variant="outlined"
-            onClick={loginWithGoogle}
-            disabled={isLoading || isPasskeyLoading}
-            sx={{ 
-              mb: 2, 
-              py: 1.5,
-              borderColor: '#4CAF50',
-              color: '#4CAF50',
-              '&:hover': {
-                borderColor: '#45a049',
-                backgroundColor: 'rgba(76, 175, 80, 0.1)'
-              }
-            }}
-          >
-            Đăng ký với Google
-          </Button>
+          </Paper>
         </Box>
       </Container>
     </>

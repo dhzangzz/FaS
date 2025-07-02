@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const Project = require('../models/Project');
+const User = require('../models/User');
+const Authenticator = require('../models/Authenticator');
 const { authenticateToken } = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { clearOriginsCache } = require('../middleware/cors');
@@ -70,8 +72,46 @@ router.get('/:id', authenticateToken, async (req, res) => {
   try {
     const project = await Project.findOne({ _id: req.params.id, owner: req.user.userId });
     if (!project) return res.status(404).json({ error: 'Project không tồn tại' });
-    res.json(project);
+    
+    // Tính toán thống kê từ database
+    const [totalUsers, totalAuthenticators, totalAuths] = await Promise.all([
+      // Đếm tổng số người dùng đã đăng ký trong project (external users)
+      User.countDocuments({ 
+        projectId: project._id,
+        isExternalUser: true,
+        status: { $ne: 'deleted' }
+      }),
+      
+      // Đếm tổng số authenticators của project
+      Authenticator.countDocuments({ 
+        projectId: project._id 
+      }),
+      
+      // Tính tổng số lần xác thực thành công từ usageCount của authenticators
+      Authenticator.aggregate([
+        { $match: { projectId: project._id } },
+        {
+          $group: {
+            _id: null,
+            totalUsage: { $sum: '$usageCount' }
+          }
+        }
+      ])
+    ]);
+
+    const successfulAuths = totalAuths.length > 0 ? totalAuths[0].totalUsage : 0;
+    
+    // Thêm thống kê vào response
+    const projectWithStats = {
+      ...project.toObject(),
+      userCount: totalUsers,
+      authCount: totalAuthenticators,
+      successfulAuths: successfulAuths
+    };
+    
+    res.json(projectWithStats);
   } catch (error) {
+    console.error('Project detail error:', error);
     res.status(500).json({ error: 'Không lấy được project' });
   }
 });

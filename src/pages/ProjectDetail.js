@@ -127,7 +127,7 @@ const ProjectDetail = () => {
     }
   };
 
-  const handleDelete = async () => {
+  const handleDeleteCredential = async () => {
     if (!selectedCredential) return;
     setLoading(true);
     setError('');
@@ -141,6 +141,26 @@ const ProjectDetail = () => {
       fetchCredentials();
     } catch (err) {
       setError(err.message || 'Lỗi không xác định');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    try {
+      await api.delete(`/projects/${id}`);
+      setSuccess('Xóa project thành công!');
+      setDeleteDialog(false);
+      // Chuyển về trang projects sau khi xóa
+      setTimeout(() => {
+        navigate('/projects');
+      }, 1500);
+    } catch (err) {
+      console.error('Error deleting project:', err);
+      setError(err.response?.data?.error || 'Không thể xóa project');
     } finally {
       setLoading(false);
     }
@@ -253,7 +273,8 @@ const ProjectDetail = () => {
                 Thống kê
               </Typography>
               <Typography><strong>Số lượng users:</strong> {project.userCount || 0}</Typography>
-              <Typography><strong>Số lượng authentications:</strong> {project.authCount || 0}</Typography>
+              <Typography><strong>Số lượng credentials:</strong> {project.authCount || 0}</Typography>
+              <Typography><strong>Xác thực thành công:</strong> {project.successfulAuths || 0}</Typography>
             </Grid>
           </Grid>
 
@@ -339,14 +360,14 @@ const ProjectDetail = () => {
           <Button onClick={() => setDeleteDialog(false)}>Hủy</Button>
           <Button 
             onClick={() => {
-              handleDelete();
+              handleDeleteProject();
               setDeleteDialog(false);
             }}
             color="error"
             disabled={loading}
             startIcon={loading && <CircularProgress size={20} />}
           >
-            Xóa
+            Xóa Project
           </Button>
         </DialogActions>
       </Dialog>

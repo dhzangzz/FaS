@@ -47,7 +47,7 @@ import {
   MoreVert as MoreVertIcon,
   Add as AddIcon,
   Refresh as RefreshIcon,
-  Download as DownloadIcon,
+
   FilterList as FilterIcon,
   Block as BlockIcon,
   CheckCircle as CheckCircleIcon,
@@ -225,9 +225,8 @@ const AdminProjects = () => {
     const tabFilters = {
       0: () => true, // Tất cả
       1: () => project.status === 'active', // Hoạt động
-      2: () => project.status === 'pending', // Chờ duyệt
-      3: () => project.status === 'suspended', // Tạm dừng
-      4: () => project.status === 'inactive' // Không hoạt động
+      2: () => project.status === 'deleted', // Đã xóa
+      3: () => project.status === 'suspended' // Tạm dừng
     };
     
     return tabFilters[selectedTab] ? tabFilters[selectedTab]() : true;
@@ -278,10 +277,10 @@ const AdminProjects = () => {
       <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Box>
           <Typography variant="h4" component="h1" gutterBottom>
-            📁 Quản lý Dự án
+            📁 Quản lý Projects
           </Typography>
           <Typography variant="subtitle1" color="text.secondary">
-            Theo dõi và quản lý tất cả các dự án trong hệ thống
+            Theo dõi và quản lý tất cả các projects trong hệ thống
           </Typography>
         </Box>
         
@@ -289,12 +288,6 @@ const AdminProjects = () => {
           <Tooltip title="Làm mới danh sách">
             <IconButton onClick={() => loadProjects(false)} disabled={refreshing}>
               <RefreshIcon sx={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
-            </IconButton>
-          </Tooltip>
-          
-          <Tooltip title="Xuất danh sách">
-            <IconButton>
-              <DownloadIcon />
             </IconButton>
           </Tooltip>
         </Box>
@@ -417,9 +410,8 @@ const AdminProjects = () => {
         >
           <Tab label={`Tất cả (${projects.length})`} />
           <Tab label={`Hoạt động (${projects.filter(p => p.status === 'active').length})`} />
-          <Tab label={`Chờ duyệt (${projects.filter(p => p.status === 'pending').length})`} />
+          <Tab label={`Đã xóa (${projects.filter(p => p.status === 'deleted').length})`} />
           <Tab label={`Tạm dừng (${projects.filter(p => p.status === 'suspended').length})`} />
-          <Tab label={`Không hoạt động (${projects.filter(p => p.status === 'inactive').length})`} />
         </Tabs>
       </Paper>
 
@@ -436,7 +428,7 @@ const AdminProjects = () => {
                 <TableCell>Trạng thái</TableCell>
                 <TableCell>Hoạt động</TableCell>
                 <TableCell>Ngày tạo</TableCell>
-                <TableCell>Thống kê</TableCell>
+                <TableCell>Người dùng</TableCell>
                 <TableCell align="center">Thao tác</TableCell>
               </TableRow>
             </TableHead>
@@ -498,17 +490,9 @@ const AdminProjects = () => {
                   </TableCell>
                   
                   <TableCell>
-                    <Box sx={{ display: 'flex', gap: 1, flexDirection: 'column' }}>
-                      <Typography variant="caption">
-                        📊 {project.usageStats?.totalRequests || 0} requests
-                      </Typography>
-                      <Typography variant="caption" color="success.main">
-                        ✅ {project.usageStats?.successfulAuth || 0} thành công
-                      </Typography>
-                      <Typography variant="caption" color="error.main">
-                        ❌ {project.usageStats?.failedAuth || 0} thất bại
-                      </Typography>
-                    </Box>
+                    <Typography variant="body2">
+                      👥 {project.userStats?.totalUsers || 0} người dùng
+                    </Typography>
                   </TableCell>
                   
                   <TableCell align="center">
@@ -666,6 +650,18 @@ const AdminProjects = () => {
                     new Date(viewDialog.project.lastActivity).toLocaleString('vi-VN') : 
                     'Chưa có hoạt động'
                   }
+                </Typography>
+              </Grid>
+              
+              {/* Thống kê người dùng */}
+              <Grid item xs={12}>
+                <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+                  👥 Người dùng đã đăng ký
+                </Typography>
+              </Grid>
+              <Grid item xs={12}>
+                <Typography variant="h4" color="primary.main">
+                  {viewDialog.project.userStats?.totalUsers || 0} người dùng
                 </Typography>
               </Grid>
             </Grid>

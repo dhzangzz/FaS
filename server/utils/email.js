@@ -1,12 +1,18 @@
 // Email utility using nodemailer and Gmail
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
+const transporter = nodemailer.createTransporter({
   service: 'gmail',
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
+  // Thêm cấu hình cho production
+  pool: true, // Sử dụng connection pool
+  maxConnections: 5, // Tối đa 5 connection đồng thời
+  maxMessages: 100, // Tối đa 100 email per connection
+  rateDelta: 1000, // 1 giây
+  rateLimit: 5, // Tối đa 5 email/giây
 });
 
 /**
@@ -20,12 +26,21 @@ async function sendEmail(to, subject, html) {
     console.warn('Email credentials not set, skip sending');
     return;
   }
-  await transporter.sendMail({
-    from: `FaS <${process.env.EMAIL_USER}>`,
-    to,
-    subject,
-    html,
-  });
+  
+  try {
+    const info = await transporter.sendMail({
+      from: `FaS <${process.env.EMAIL_USER}>`,
+      to,
+      subject,
+      html,
+    });
+    
+    console.log('Email sent successfully:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Email send error:', error);
+    throw error;
+  }
 }
 
 module.exports = sendEmail; 

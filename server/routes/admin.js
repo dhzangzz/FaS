@@ -176,43 +176,63 @@ router.get('/projects', async (req, res) => {
   try {
     const { page = 1, limit = 20, search, status } = req.query;
     
-    // Xây dựng query dựa trên status
-    let projectQuery;
+    // Xây dựng query object thay vì query builder
+    let query = {};
+    
+    // Thêm điều kiện status
     if (status === 'active') {
-      projectQuery = Project.findActive();
+      query.status = 'active';
     } else if (status === 'deleted') {
-      projectQuery = Project.findDeleted();
-    } else {
-      projectQuery = Project.find({}); // Lấy tất cả nếu không chỉ định status
+      query.status = 'deleted';
     }
+    // Nếu không có status, lấy tất cả
 
     // Thêm điều kiện tìm kiếm nếu có
     if (search) {
-      projectQuery = projectQuery.or([
+      query.$or = [
         { name: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } }
-      ]);
+      ];
     }
 
-    // Thêm populate và phân trang
-    const projects = await projectQuery
+    // Thực hiện query với phân trang
+    const projects = await Project.find(query)
       .populate('owner', 'email fullname')
       .limit(limit * 1)
       .skip((page - 1) * limit)
       .sort({ createdAt: -1 });
 
     // Đếm tổng số project theo query hiện tại
-    const total = await projectQuery.countDocuments();
+    const total = await Project.countDocuments(query);
 
     // Lấy thống kê thực từ database
     const [activeCount, deletedCount] = await Promise.all([
-      Project.findActive().countDocuments(),
-      Project.findDeleted().countDocuments()
+      Project.countDocuments({ status: 'active' }),
+      Project.countDocuments({ status: 'deleted' })
     ]);
+
+    // Thêm thống kê người dùng cho mỗi project
+    const projectsWithStats = await Promise.all(
+      projects.map(async (project) => {
+        // Đếm tổng số người dùng đã đăng ký trong project (external users)
+        const totalUsers = await User.countDocuments({ 
+          projectId: project._id,
+          isExternalUser: true,
+          status: { $ne: 'deleted' }
+        });
+
+        return {
+          ...project.toObject(),
+          userStats: {
+            totalUsers
+          }
+        };
+      })
+    );
 
     res.json({
       success: true,
-      projects,
+      projects: projectsWithStats,
       pagination: {
         total,
         page: parseInt(page),
@@ -274,6 +294,32 @@ router.post('/projects/:projectId/activate', async (req, res) => {
   } catch (error) {
     console.error('Activate project error:', error);
     res.status(500).json({ error: 'Không thể kích hoạt dự án' });
+  }
+});
+
+// Restore deleted project
+router.post('/projects/:projectId/restore', async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found' });
+    }
+
+    // Sử dụng method restore từ model
+    await project.restore();
+
+    await logAdminSecurityEvent(req, 'project_restored', true, 
+      `Project ${projectId} restored by admin ${req.userDetails.email}`);
+
+    res.json({
+      success: true,
+      message: 'Đã khôi phục dự án'
+    });
+  } catch (error) {
+    console.error('Restore project error:', error);
+    res.status(500).json({ error: 'Không thể khôi phục dự án' });
   }
 });
 

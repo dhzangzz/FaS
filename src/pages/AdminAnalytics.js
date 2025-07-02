@@ -329,46 +329,7 @@ const AdminAnalytics = () => {
 
 
 
-      {/* Data Tables */}
-      <Grid container spacing={3} sx={{ mt: 2 }}>
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              📊 Hoạt động người dùng gần đây
-            </Typography>
-            <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
-              {analyticsData.userGrowth.slice(-10).map((item, index) => (
-                <Box key={index} sx={{ display: 'flex', justifyContent: 'space-between', py: 1, borderBottom: 1, borderColor: 'divider' }}>
-                  <Typography variant="body2">{item.date}</Typography>
-                  <Box>
-                    <Chip label={`+${item.newUsers} người dùng`} size="small" color="primary" sx={{ mr: 1 }} />
-                    <Chip label={`${item.totalUsers} tổng`} size="small" color="info" />
-                  </Box>
-                </Box>
-              ))}
-            </Box>
-          </Paper>
-        </Grid>
 
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              📈 Hoạt động dự án gần đây
-            </Typography>
-            <Box sx={{ maxHeight: 300, overflow: 'auto' }}>
-              {analyticsData.projectStats.slice(-10).map((item, index) => (
-                <Box key={index} sx={{ display: 'flex', justifyContent: 'space-between', py: 1, borderBottom: 1, borderColor: 'divider' }}>
-                  <Typography variant="body2">{item.date}</Typography>
-                  <Box>
-                    <Chip label={`+${item.newProjects} dự án`} size="small" color="secondary" sx={{ mr: 1 }} />
-                    <Chip label={`${item.totalProjects} tổng`} size="small" color="info" />
-                  </Box>
-                </Box>
-              ))}
-            </Box>
-          </Paper>
-        </Grid>
-      </Grid>
     </Container>
   );
 };

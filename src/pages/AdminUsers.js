@@ -50,12 +50,12 @@ import {
   AdminPanelSettings as AdminIcon,
   PersonRemove as RevokeIcon,
   MoreVert as MoreVertIcon,
-  PersonAdd as PersonAddIcon,
+
   Email as EmailIcon,
   Phone as PhoneIcon,
   CalendarToday as CalendarIcon,
   Refresh as RefreshIcon,
-  Download as DownloadIcon,
+
   FilterList as FilterIcon,
   Visibility as ViewIcon,
   Delete as DeleteIcon,
@@ -358,10 +358,10 @@ const AdminUsers = () => {
       <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Box>
           <Typography variant="h4" component="h1" gutterBottom>
-            👥 Quản lý Người dùng
+            👥 Quản lý Users
           </Typography>
           <Typography variant="subtitle1" color="text.secondary">
-            Quản lý tài khoản, phân quyền và theo dõi hoạt động người dùng trong hệ thống
+            Quản lý tài khoản, phân quyền và theo dõi hoạt động users trong hệ thống
           </Typography>
         </Box>
         
@@ -372,19 +372,7 @@ const AdminUsers = () => {
             </IconButton>
           </Tooltip>
           
-          <Tooltip title="Xuất danh sách">
-            <IconButton>
-              <DownloadIcon />
-            </IconButton>
-          </Tooltip>
-          
-          <Button
-            variant="contained"
-            startIcon={<PersonAddIcon />}
-            onClick={() => setEditDialog({ open: true, user: null })}
-          >
-            Thêm người dùng
-          </Button>
+
         </Box>
       </Box>
 
