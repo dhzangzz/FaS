@@ -169,25 +169,27 @@ router.post('/verify-passcode',
       // Tạo hoặc cập nhật user cho project này
       let user = await User.findOne({ 
         email,
-        type: 'project_user'
+        type: 'project_user',
+        project: project._id
       });
       
       if (!user) {
         user = new User({
           email,
-          fullname: email, // Sẽ được cập nhật sau khi setup passkey
+          fullname: email, // Will be updated later
           type: 'project_user',
           status: 'active',
           emailVerified: true,
           registrationCompleted: false,
-          projectId: project._id
+          project: project._id,
+          isExternalUser: true
         });
         await user.save();
         console.log(`👤 Created new verified public user: ${email} for project: ${project.name}`);
       } else {
         // Cập nhật thông tin email verified
         user.emailVerified = true;
-        user.projectId = project._id;
+        user.project = project._id;  // Sử dụng project thay vì projectId
         await user.save();
       }
 
@@ -225,7 +227,6 @@ router.post('/register/start',
       console.log('🌐 Content-Type:', req.get('Content-Type'));
       
       const { email, fullname } = req.body;
-      const projectId = req.projectId;
       const project = req.project;
       
       if (!email) {
@@ -238,7 +239,7 @@ router.post('/register/start',
       let user = await User.findOne({ 
         email,
         type: 'project_user',
-        projectId: project._id
+        project: project._id
       });
       
       if (!user) {
@@ -258,7 +259,7 @@ router.post('/register/start',
       // Get existing authenticators for this project
       const authenticators = await Authenticator.find({ 
         userId: user._id,
-        projectId: project._id  // Use project._id consistently
+        projectId: project._id
       });
       
       const excludeCredentials = authenticators.map(auth => ({
@@ -335,7 +336,7 @@ router.post('/register/finish',
       const user = await User.findOne({ 
         email,
         type: 'project_user',
-        projectId: req.project._id 
+        project: req.project._id
       });
       
       if (!user) {
@@ -387,6 +388,11 @@ router.post('/register/finish',
       });
 
       await newAuthenticator.save();
+      
+      // Update user status
+      user.hasPasskey = true;
+      user.isExternalUser = true;
+      await user.save();
       
       // Cleanup challenge
       challengeStore.delete(challengeKey);
@@ -441,7 +447,7 @@ router.post('/authenticate/start',
       const user = await User.findOne({ 
         email,
         type: 'project_user',
-        projectId: req.project._id 
+        project: req.project._id
       });
       
       if (!user) {
@@ -451,7 +457,7 @@ router.post('/authenticate/start',
       // Get user's authenticators
       const authenticators = await Authenticator.find({ 
         userId: user._id,
-        projectId: req.project._id 
+        projectId: req.project._id
       });
       
       if (authenticators.length === 0) {
@@ -521,7 +527,7 @@ router.post('/authenticate/finish',
       const user = await User.findOne({ 
         email,
         type: 'project_user',
-        projectId: req.project._id 
+        project: req.project._id
       });
       
       if (!user) {
@@ -554,7 +560,7 @@ router.post('/authenticate/finish',
         return res.status(400).json({ error: 'Authenticator not found' });
       }
 
-      // Verify authentication with dynamic RP_ID
+      // Verify authentication
       const verification = await verifyAuthenticationResponse({
         response: credential,
         expectedChallenge: storedChallenge.challenge,
@@ -569,20 +575,24 @@ router.post('/authenticate/finish',
       });
 
       if (!verification.verified) {
-        return res.status(400).json({ error: 'Authentication verification failed' });
+        return res.status(400).json({ error: 'Authentication failed' });
       }
 
-      // Update counter
+      // Update authenticator
       if (verification.authenticationInfo.newCounter !== undefined) {
         authenticator.counter = verification.authenticationInfo.newCounter;
         authenticator.lastUsed = new Date();
         await authenticator.save();
       }
 
-      // Cleanup challenge  
+      // Update user
+      user.lastLogin = new Date();
+      await user.save();
+
+      // Cleanup challenge
       challengeStore.delete(challengeKey);
 
-      // Generate JWT for public API
+      // Generate JWT
       const token = jwt.sign(
         { 
           userId: user._id, 
@@ -613,4 +623,147 @@ router.post('/authenticate/finish',
   }
 );
 
-module.exports = router; 
+// Endpoint để cập nhật tên thiết bị
+router.put('/device/:credentialId/rename', 
+  publicProjectAuth,
+  publicRateLimit,
+  async (req, res) => {
+    try {
+      const { credentialId } = req.params;
+      const { customName, email } = req.body;
+      const project = req.project;
+
+      if (!credentialId || !customName || !email) {
+        return res.status(400).json({
+          success: false,
+          message: 'Thiếu thông tin cần thiết'
+        });
+      }
+
+      // Tìm user
+      const user = await User.findOne({
+        email,
+        type: 'project_user',
+        project: project._id
+      });
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy người dùng'
+        });
+      }
+
+      // Tìm authenticator
+      let credentialIDBuffer;
+      try {
+        credentialIDBuffer = Buffer.from(isoBase64URL.toBuffer(credentialId));
+      } catch (error) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID thiết bị không hợp lệ'
+        });
+      }
+
+      const authenticator = await Authenticator.findOne({
+        credentialID: credentialIDBuffer,
+        userId: user._id,
+        projectId: project._id
+      });
+
+      if (!authenticator) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy thiết bị'
+        });
+      }
+
+      // Cập nhật tên tùy chỉnh
+      authenticator.customName = customName;
+      await authenticator.save();
+
+      console.log(`✅ Đã cập nhật tên thiết bị cho user: ${email}, device: ${customName}`);
+
+      res.json({
+        success: true,
+        message: 'Đã cập nhật tên thiết bị thành công',
+        device: {
+          id: credentialId,
+          name: authenticator.getFriendlyName(),
+          customName: authenticator.customName,
+          lastUsed: authenticator.lastUsed
+        }
+      });
+
+    } catch (error) {
+      console.error('Lỗi khi cập nhật tên thiết bị:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Có lỗi xảy ra khi cập nhật tên thiết bị'
+      });
+    }
+});
+
+// Endpoint để lấy danh sách thiết bị của user
+router.get('/devices',
+  publicProjectAuth,
+  publicRateLimit,
+  async (req, res) => {
+    try {
+      const { email } = req.query;
+      const project = req.project;
+
+      if (!email) {
+        return res.status(400).json({
+          success: false,
+          message: 'Email không được để trống'
+        });
+      }
+
+      // Tìm user
+      const user = await User.findOne({
+        email,
+        type: 'project_user',
+        project: project._id
+      });
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'Không tìm thấy người dùng'
+        });
+      }
+
+      // Lấy danh sách authenticator
+      const authenticators = await Authenticator.find({
+        userId: user._id,
+        projectId: project._id
+      });
+
+      // Format response
+      const devices = authenticators.map(auth => ({
+        id: isoBase64URL.fromBuffer(auth.credentialID),
+        name: auth.getFriendlyName(),
+        customName: auth.customName,
+        lastUsed: auth.lastUsed,
+        deviceInfo: {
+          platform: auth.deviceInfo.platform,
+          vendor: auth.deviceInfo.vendor
+        }
+      }));
+
+      res.json({
+        success: true,
+        devices
+      });
+
+    } catch (error) {
+      console.error('Lỗi khi lấy danh sách thiết bị:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Có lỗi xảy ra khi lấy danh sách thiết bị'
+      });
+    }
+});
+
+module.exports = router;

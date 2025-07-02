@@ -7,9 +7,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import WebAuthnDemo from './pages/WebAuthnDemo';
 
-
 // Lazy load components
-const AuthForm = React.lazy(() => import('./components/AuthForm'));
+import AuthForm from './components/AuthForm';
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const Navbar = React.lazy(() => import('./components/Navbar'));

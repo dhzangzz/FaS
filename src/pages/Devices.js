@@ -16,9 +16,11 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Chip
+  Chip,
+  TextField
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import ComputerIcon from '@mui/icons-material/Computer';
 import PhoneAndroidIcon from '@mui/icons-material/PhoneAndroid';
 import TabletIcon from '@mui/icons-material/Tablet';
@@ -34,6 +36,11 @@ const Devices = () => {
   const [deleteDialog, setDeleteDialog] = useState({
     open: false,
     device: null
+  });
+  const [renameDialog, setRenameDialog] = useState({
+    open: false,
+    device: null,
+    newName: ''
   });
 
   // Tạo axios instance
@@ -79,6 +86,33 @@ const Devices = () => {
     } finally {
       setLoading(false);
       setDeleteDialog({ open: false, device: null });
+    }
+  };
+
+  const handleRenameDevice = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const { data } = await api.put(`/device/${renameDialog.device.id}/rename`, {
+        email: user.email,
+        customName: renameDialog.newName
+      });
+
+      if (data.success) {
+        setDevices(prev => prev.map(device => 
+          device.id === renameDialog.device.id 
+            ? { ...device, name: data.device.name, customName: data.device.customName }
+            : device
+        ));
+        setSuccess('Đổi tên thiết bị thành công');
+      }
+    } catch (error) {
+      console.error('Rename device error:', error);
+      setError(error.response?.data?.message || 'Có lỗi xảy ra khi đổi tên thiết bị');
+    } finally {
+      setLoading(false);
+      setRenameDialog({ open: false, device: null, newName: '' });
     }
   };
 
@@ -143,7 +177,7 @@ const Devices = () => {
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {getDeviceIcon(device.type)}
                         <Typography>
-                          {device.name || 'Thiết bị không có tên'}
+                          {device.customName || device.name || 'Thiết bị không có tên'}
                         </Typography>
                         {device.current && (
                           <Chip
@@ -167,6 +201,17 @@ const Devices = () => {
                     }
                   />
                   <ListItemSecondaryAction>
+                    <IconButton
+                      edge="end"
+                      onClick={() => setRenameDialog({ 
+                        open: true, 
+                        device,
+                        newName: device.customName || device.name || ''
+                      })}
+                      sx={{ mr: 1 }}
+                    >
+                      <EditIcon />
+                    </IconButton>
                     <IconButton
                       edge="end"
                       onClick={() => setDeleteDialog({ open: true, device })}
@@ -198,23 +243,59 @@ const Devices = () => {
         </DialogTitle>
         <DialogContent>
           <Typography>
-            Bạn có chắc chắn muốn xóa thiết bị "{deleteDialog.device?.name || 'Thiết bị không có tên'}" không?
-            Hành động này sẽ đăng xuất thiết bị này và không thể hoàn tác.
+            Bạn có chắc chắn muốn xóa thiết bị này?
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button
+          <Button 
             onClick={() => setDeleteDialog({ open: false, device: null })}
             disabled={loading}
           >
             Hủy
           </Button>
-          <Button
+          <Button 
             onClick={() => handleDeleteDevice(deleteDialog.device?.id)}
             color="error"
             disabled={loading}
           >
             Xóa
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Rename Device Dialog */}
+      <Dialog
+        open={renameDialog.open}
+        onClose={() => setRenameDialog({ open: false, device: null, newName: '' })}
+      >
+        <DialogTitle>
+          Đổi tên thiết bị
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            margin="dense"
+            label="Tên thiết bị"
+            type="text"
+            fullWidth
+            value={renameDialog.newName}
+            onChange={(e) => setRenameDialog(prev => ({ ...prev, newName: e.target.value }))}
+            disabled={loading}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button 
+            onClick={() => setRenameDialog({ open: false, device: null, newName: '' })}
+            disabled={loading}
+          >
+            Hủy
+          </Button>
+          <Button 
+            onClick={handleRenameDevice}
+            color="primary"
+            disabled={loading || !renameDialog.newName.trim()}
+          >
+            Lưu
           </Button>
         </DialogActions>
       </Dialog>

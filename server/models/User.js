@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
+  // Thông tin cơ bản
   email: {
     type: String,
     required: true,
@@ -13,11 +14,9 @@ const userSchema = new mongoose.Schema({
     type: String,
     validate: {
       validator: function(password) {
-        // Nếu là tài khoản OAuth hoặc passkey, không yêu cầu password
         if (this.googleId || this.microsoftId || this.hasPasskey) {
           return true;
         }
-        // Nếu là tài khoản thường, yêu cầu password và kiểm tra độ dài
         return password && password.length >= 6;
       },
       message: props => {
@@ -32,6 +31,9 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  avatar: String,
+
+  // OAuth providers
   googleId: {
     type: String,
     sparse: true,
@@ -42,9 +44,8 @@ const userSchema = new mongoose.Schema({
     sparse: true,
     index: true
   },
-  avatar: {
-    type: String
-  },
+
+  // Trạng thái
   status: {
     type: String,
     enum: ['pending', 'active', 'suspended'],
@@ -54,72 +55,46 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  emailVerificationToken: String,
-  emailVerificationExpires: Date,
-  resetPasswordToken: String,
-  resetPasswordExpires: Date,
   registrationCompleted: {
     type: Boolean,
     default: false
   },
   lastLogin: {
     type: Date,
-    default: Date.now
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  },
-  project: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Project',
-    required: function() {
-      // Chỉ yêu cầu project ID cho user của project
-      return this.type === 'project_user';
+    default: () => {
+      const now = new Date();
+      now.setHours(now.getHours() + 7);
+      return now;
     }
   },
+
+  // Phân loại user
   type: {
     type: String,
     enum: ['admin', 'user', 'project_user'],
     default: 'user'
   },
-  // Admin security fields
-  adminSecurityLevel: {
-    type: String,
-    enum: ['standard', 'super'],
-    default: 'standard',
+  project: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
     required: function() {
-      return this.type === 'admin';
+      return this.type === 'project_user';
     }
   },
-  adminLoginAttempts: {
-    type: Number,
-    default: 0
-  },
-  adminLockedUntil: {
-    type: Date
-  },
-  adminLastSecurityCheck: {
-    type: Date,
-    default: Date.now
-  },
+
+  // Xác thực
   hasPasskey: {
     type: Boolean,
     default: false
   },
-  currentChallenge: {
-    type: String,
-    select: false
+  isExternalUser: {
+    type: Boolean,
+    default: false
   },
-  // Developer specific fields
-  github: {
-    type: String,
-    sparse: true
-  },
-  linkedin: {
-    type: String,
-    sparse: true
-  },
+
+  // Developer info (optional)
+  github: String,
+  linkedin: String,
   experienceLevel: {
     type: String,
     enum: [
@@ -129,27 +104,34 @@ const userSchema = new mongoose.Schema({
       'Senior (5+ năm)'
     ]
   },
-  programmingLanguages: [{
-    type: String
-  }],
-  frameworks: [{
-    type: String
-  }],
-  bio: {
-    type: String
+  programmingLanguages: [String],
+  frameworks: [String],
+  bio: String,
+
+  // Admin fields (chỉ dùng khi type === 'admin')
+  adminSecurityLevel: {
+    type: String,
+    enum: ['standard', 'super'],
+    default: 'standard',
+    select: false
   },
-  // Add fields for external integration
-  isExternalUser: {
-    type: Boolean,
-    default: false
+  adminLoginAttempts: {
+    type: Number,
+    default: 0,
+    select: false
   },
-  projectId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Project',
-    default: null
-  },
+  adminLockedUntil: {
+    type: Date,
+    select: false
+  }
 }, {
-  timestamps: true
+  timestamps: {
+    currentTime: () => {
+      const now = new Date();
+      now.setHours(now.getHours() + 7);
+      return now;
+    }
+  }
 });
 
 // Hash password before saving

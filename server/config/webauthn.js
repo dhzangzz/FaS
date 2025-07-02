@@ -10,9 +10,9 @@ const getDomainFromOrigin = (origin) => {
   
   try {
     const url = new URL(origin);
-    return url.hostname; // Returns exact hostname: mydomain.com, localhost, etc.
+    return url.hostname;
   } catch {
-    return 'localhost'; // Fallback
+    return 'localhost';
   }
 };
 
@@ -34,8 +34,7 @@ const isOriginAllowed = (origin, project = null) => {
       return true;
     }
     
-    // TODO: In future, check project.allowedOrigins array
-    // For now, allow any HTTPS domain for demo purposes
+    // Allow any HTTPS domain for demo purposes
     if (url.protocol === 'https:') {
       return true;
     }
@@ -61,16 +60,14 @@ const webauthnConfig = {
   rpName,
   rpID,
   origin,
-  // Timeout 60 seconds
   timeout: 60000,
-  // Yêu cầu xác thực người dùng (vân tay, face ID, etc.)
   authenticatorSelection: {
-    authenticatorAttachment: 'platform',
+    // Let browser show all available authenticator options
+    authenticatorAttachment: null,
     requireResidentKey: true,
     residentKey: 'required',
     userVerification: 'preferred',
   },
-  // Supported algorithms
   supportedAlgorithmIDs: [-7, -257],
 };
 

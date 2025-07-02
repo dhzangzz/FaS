@@ -11,3 +11,15 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+/* Reset CSS cho form đăng nhập */
+.auth-container button,
+.auth-container input {
+  all: unset;
+  box-sizing: border-box;
+}
+
+/* Đảm bảo không bị ghi đè bởi theme */
+.auth-container {
+  color-scheme: dark;
+}
