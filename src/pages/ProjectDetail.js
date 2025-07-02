@@ -262,8 +262,9 @@ const ProjectDetail = () => {
                 Thông tin cơ bản
               </Typography>
               <Typography><strong>Tên:</strong> {project.name}</Typography>
-                              <Typography><strong>Client ID:</strong> {project.clientID}</Typography>
+              <Typography><strong>Client ID:</strong> {project.clientID}</Typography>
               <Typography><strong>Client Secret:</strong> {project.clientSecret}</Typography>
+              <Typography><strong>Project ID:</strong> {project.projectId}</Typography>
               <Typography><strong>Allowed Origins:</strong> {project.allowedOrigins.join(', ')}</Typography>
               <Typography><strong>Ngày tạo:</strong> {new Date(project.createdAt).toLocaleDateString()}</Typography>
             </Grid>

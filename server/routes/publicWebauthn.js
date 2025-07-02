@@ -169,14 +169,14 @@ router.post('/verify-passcode',
       // Tạo hoặc cập nhật user cho project này
       let user = await User.findOne({ 
         email,
-        type: 'external-user'
+        type: 'project_user'
       });
       
       if (!user) {
         user = new User({
           email,
           fullname: email, // Sẽ được cập nhật sau khi setup passkey
-          type: 'external-user',
+          type: 'project_user',
           status: 'active',
           emailVerified: true,
           registrationCompleted: false,
@@ -237,7 +237,7 @@ router.post('/register/start',
       // Find user (email must be verified first)
       let user = await User.findOne({ 
         email,
-        type: 'external-user',
+        type: 'project_user',
         projectId: project._id
       });
       
@@ -334,7 +334,7 @@ router.post('/register/finish',
       // Find user
       const user = await User.findOne({ 
         email,
-        type: 'external-user',
+        type: 'project_user',
         projectId: req.project._id 
       });
       
@@ -440,7 +440,7 @@ router.post('/authenticate/start',
       // Find user
       const user = await User.findOne({ 
         email,
-        type: 'external-user',
+        type: 'project_user',
         projectId: req.project._id 
       });
       
@@ -520,7 +520,7 @@ router.post('/authenticate/finish',
       // Find user
       const user = await User.findOne({ 
         email,
-        type: 'external-user',
+        type: 'project_user',
         projectId: req.project._id 
       });
       
