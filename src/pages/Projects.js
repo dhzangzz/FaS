@@ -31,7 +31,7 @@ import GitHubIcon from '@mui/icons-material/GitHub';
 import PersonIcon from '@mui/icons-material/Person';
 import ProjectForm from '../components/Project/ProjectForm';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import api from '../services/auth';
 import ProjectsTable from '../components/Project/ProjectsTable';
 
 const Projects = () => {
@@ -54,24 +54,6 @@ const Projects = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [newProject, setNewProject] = useState({ name: '', allowedOrigins: '' });
   const [editingProject, setEditingProject] = useState(null);
-
-  // Tạo axios instance
-  const api = axios.create({
-    baseURL: '/api',
-    withCredentials: true,
-    headers: {
-      'Content-Type': 'application/json'
-    }
-  });
-
-  // Add auth token to requests
-  api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  });
 
   // Debounce search input để tránh gọi API liên tục
   useEffect(() => {

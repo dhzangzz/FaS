@@ -56,8 +56,8 @@ const requireAdmin = async (req, res, next) => {
     // 3. Verify JWT token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
-    // 4. Load user từ database
-    const user = await User.findById(decoded.userId).select('-password');
+    // 4. Load user từ database - include adminSecurityLevel
+    const user = await User.findById(decoded.userId).select('-password +adminSecurityLevel');
     if (!user) {
       await logAdminSecurityEvent(req, 'admin_access_denied', false, 'User not found');
       return res.status(401).json({ 

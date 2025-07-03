@@ -22,8 +22,8 @@ const authenticateToken = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     console.log('Auth middleware - Decoded token:', decoded);
     
-    // Kiểm tra user có tồn tại
-    const user = await User.findById(decoded.userId).select('-password');
+    // Kiểm tra user có tồn tại - include adminSecurityLevel
+    const user = await User.findById(decoded.userId).select('-password +adminSecurityLevel');
     if (!user) {
       console.log('Auth middleware - User not found for ID:', decoded.userId);
       return res.status(401).json({ error: 'User not found', code: 'USER_NOT_FOUND' });

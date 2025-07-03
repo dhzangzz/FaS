@@ -43,14 +43,36 @@ const Devices = () => {
     newName: ''
   });
 
-  // Tạo axios instance
+  // Tạo axios instance với cookie authentication
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
   const api = axios.create({
-    baseURL: '/api',
+    baseURL: `${API_BASE_URL}/api`,
+    withCredentials: true, // Send cookies automatically
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
+      'Content-Type': 'application/json'
     }
   });
+
+  // Add refresh token interceptor
+  api.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalRequest = error.config || {};
+
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        originalRequest._retry = true;
+        try {
+          await axios.post(`${API_BASE_URL}/api/auth/refresh-token`, {}, { withCredentials: true });
+          return api(originalRequest);
+        } catch (refreshError) {
+          window.location.href = '/login';
+          return Promise.reject(refreshError);
+        }
+      }
+
+      return Promise.reject(error);
+    }
+  );
 
   useEffect(() => {
     fetchDevices();

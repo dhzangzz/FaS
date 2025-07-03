@@ -323,6 +323,39 @@ router.post('/projects/:projectId/restore', async (req, res) => {
   }
 });
 
+// Xóa (soft delete) project
+router.delete('/projects/:projectId', async (req, res) => {
+  try {
+    const { projectId } = req.params;
+
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found' });
+    }
+
+    // Chỉ super admin hoặc chủ sở hữu project mới được xóa
+    if (
+      req.userDetails.adminSecurityLevel !== 'super' &&
+      project.owner.toString() !== req.userDetails._id.toString()
+    ) {
+      return res.status(403).json({ error: 'Permission denied' });
+    }
+
+    if (project.status === 'deleted') {
+      return res.status(400).json({ error: 'Project already deleted' });
+    }
+
+    await project.softDelete();
+
+    await logAdminSecurityEvent(req, 'project_deleted', true, `Project ${projectId} deleted by admin ${req.userDetails.email}`);
+
+    res.json({ success: true, message: 'Project deleted' });
+  } catch (error) {
+    console.error('Delete project error:', error);
+    res.status(500).json({ error: 'Failed to delete project' });
+  }
+});
+
 // Security Logs endpoint đã bị xóa vì AuditLog không còn được sử dụng
 
 // User Management - Danh sách users
@@ -622,21 +655,60 @@ router.post('/users/:userId/revoke-admin', async (req, res) => {
   }
 });
 
-// Duplicate security-logs endpoint removed - only keep the first one at line 233
-
-// Duplicate analytics endpoint removed - only keep the first one
-
-// System Health Check
-router.get('/health', async (req, res) => {
+// ===== User Suspend / Activate =====
+router.post('/users/:userId/suspend', async (req, res) => {
   try {
-    const health = await getSystemHealth();
-    res.json({
-      success: true,
-      health
-    });
+    const { userId } = req.params;
+
+    const targetUser = await User.findById(userId);
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Không cho phép suspend super admin khác
+    if (targetUser.type === 'admin' && req.userDetails.adminSecurityLevel !== 'super') {
+      return res.status(403).json({ error: 'Only super admin can suspend admin accounts' });
+    }
+
+    if (targetUser.status === 'suspended') {
+      return res.status(400).json({ error: 'User already suspended' });
+    }
+
+    targetUser.status = 'suspended';
+    await targetUser.save();
+
+    await logAdminSecurityEvent(req, 'user_suspended', true, `User ${userId} suspended by ${req.userDetails.email}`);
+
+    res.json({ success: true, message: 'User suspended' });
   } catch (error) {
-    console.error('Admin health check error:', error);
-    res.status(500).json({ error: 'Health check failed' });
+    console.error('Suspend user error:', error);
+    res.status(500).json({ error: 'Failed to suspend user' });
+  }
+});
+
+router.post('/users/:userId/activate', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const targetUser = await User.findById(userId);
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (targetUser.status === 'active') {
+      return res.status(400).json({ error: 'User already active' });
+    }
+
+    // Chỉ super admin hoặc admin suspend trước đó mới được active? (Simplify: allow any admin)
+    targetUser.status = 'active';
+    await targetUser.save();
+
+    await logAdminSecurityEvent(req, 'user_activated', true, `User ${userId} activated by ${req.userDetails.email}`);
+
+    res.json({ success: true, message: 'User activated' });
+  } catch (error) {
+    console.error('Activate user error:', error);
+    res.status(500).json({ error: 'Failed to activate user' });
   }
 });
 
