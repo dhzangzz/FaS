@@ -366,13 +366,25 @@ router.post('/register/finish',
       // Save authenticator
       const { registrationInfo } = verification;
       
+      // Some versions of @simplewebauthn/server nest credential data under registrationInfo.credential
+      const credentialID = registrationInfo.credentialID || registrationInfo.credential?.id;
+      const credentialPublicKey = registrationInfo.credentialPublicKey || registrationInfo.credential?.publicKey;
+      const counterVal = registrationInfo.counter ?? registrationInfo.credential?.counter ?? 0;
+      const deviceType = registrationInfo.credentialDeviceType || registrationInfo.credential?.credentialDeviceType || 'platform';
+      const backedUp = registrationInfo.credentialBackedUp ?? registrationInfo.credential?.credentialBackedUp ?? false;
+
+      if (!credentialID || !credentialPublicKey) {
+        console.error('Missing credential data in registrationInfo:', registrationInfo);
+        return res.status(500).json({ error: 'Invalid registration data returned from WebAuthn verification' });
+      }
+      
       const newAuthenticator = new Authenticator({
         userId: user._id,
-        credentialID: Buffer.from(registrationInfo.credentialID),
-        credentialPublicKey: Buffer.from(registrationInfo.credentialPublicKey),
-        counter: registrationInfo.counter || 0,
-        credentialDeviceType: registrationInfo.credentialDeviceType || 'platform',
-        credentialBackedUp: registrationInfo.credentialBackedUp || false,
+        credentialID: Buffer.isBuffer(credentialID) ? credentialID : Buffer.from(credentialID),
+        credentialPublicKey: Buffer.isBuffer(credentialPublicKey) ? credentialPublicKey : Buffer.from(credentialPublicKey),
+        counter: counterVal,
+        credentialDeviceType: deviceType,
+        credentialBackedUp: backedUp,
         transports: credential.response?.transports || [],
         projectId: req.project._id,
         // Basic device info for public API
