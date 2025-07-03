@@ -1,22 +1,16 @@
-import axios from 'axios';
+import api from './auth';
 
-// Đảm bảo API_URL luôn có hậu tố /api
-let BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-1450.onrender.com/api';
-if (!BASE_URL.endsWith('/api')) {
-  BASE_URL = BASE_URL + '/api';
-}
-const API_URL = BASE_URL;
+// Use the shared axios instance (`api`) that already handles:
+// 1. Base URL configuration
+// 2. Automatic inclusion of the access token (if present)
+// 3. Automatic refresh-token flow on 401 responses
+// This avoids code duplication and ensures consistent auth behaviour across the app.
 
 const userService = {
   // Get user profile
   getProfile: async () => {
     try {
-      const response = await axios.get(`${API_URL}/users/profile`, {
-        withCredentials: true,
-        headers: {
-          Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
-        },
-      });
+      const response = await api.get('/users/profile');
       return response.data;
     } catch (error) {
       throw error.response?.data || { message: 'Error fetching profile' };
@@ -26,16 +20,7 @@ const userService = {
   // Update user profile
   updateProfile: async (userData) => {
     try {
-      const response = await axios.put(
-        `${API_URL}/users/profile`,
-        userData,
-        {
-          withCredentials: true,
-          headers: {
-            Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
-          },
-        }
-      );
+      const response = await api.put('/users/profile', userData);
       return response.data;
     } catch (error) {
       throw error.response?.data || { message: 'Error updating profile' };
@@ -45,12 +30,7 @@ const userService = {
   // Delete user account
   deleteAccount: async () => {
     try {
-      const response = await axios.delete(`${API_URL}/users/profile`, {
-        withCredentials: true,
-        headers: {
-          Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
-        },
-      });
+      const response = await api.delete('/users/profile');
       return response.data;
     } catch (error) {
       throw error.response?.data || { message: 'Error deleting account' };
@@ -61,19 +41,12 @@ const userService = {
   getCredentials: async () => {
     try {
       console.log('🔍 Fetching credentials from API...');
-      const response = await axios.get(`${API_URL}/users/credentials`, {
-        withCredentials: true,
-        headers: {
-          Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
-        },
-      });
-      
+      const response = await api.get('/users/credentials');
       console.log('✅ Raw API response:', response.data);
-      
+
       // Ensure we always return an array
       const credentials = Array.isArray(response.data) ? response.data : [];
       console.log('✅ Processed credentials:', credentials.length, 'items');
-      
       return credentials;
     } catch (error) {
       console.error('❌ API error details:', {
@@ -89,15 +62,7 @@ const userService = {
   // Delete a specific credential
   deleteCredential: async (credentialId) => {
     try {
-      const response = await axios.delete(
-        `${API_URL}/users/credentials/${credentialId}`,
-        {
-          withCredentials: true,
-          headers: {
-            Authorization: localStorage.getItem('accessToken') ? `Bearer ${localStorage.getItem('accessToken')}` : undefined,
-          },
-        }
-      );
+      const response = await api.delete(`/users/credentials/${credentialId}`);
       return response.data;
     } catch (error) {
       throw error.response?.data || { message: 'Error deleting credential' };

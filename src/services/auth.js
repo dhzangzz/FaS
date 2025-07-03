@@ -3,62 +3,35 @@ import axios from 'axios';
 const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 const API_URL = BASE_URL.endsWith('/api') ? BASE_URL : `${BASE_URL}/api`;
 
-// Tạo instance axios với interceptor
+// Axios instance sử dụng cookie-based auth
 const api = axios.create({
   baseURL: API_URL,
+  withCredentials: true, // gửi cookie cross-site
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  },
 });
 
-// Thêm access token vào header
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+// Không cần interceptor request để gắn Authorization header vì
+// accessToken đã nằm trong HttpOnly cookie (server sẽ đọc)
 
-// Xử lý refresh token
+// Interceptor response: tự refresh accessToken khi nhận 401
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config || {};
 
-    // Nếu lỗi 401 và chưa thử refresh token
-    if (error.response.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
-
       try {
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (!refreshToken) {
-          throw new Error('No refresh token');
-        }
+        // Gọi API refresh token (dựa trên cookie refreshToken)
+        await axios.post(`${API_URL}/auth/refresh-token`, {}, { withCredentials: true });
 
-        // Gọi API refresh token
-        const response = await axios.post(`${API_URL}/auth/refresh-token`, {
-          refreshToken
-        });
-
-        const { accessToken, refreshToken: newRefreshToken } = response.data;
-
-        // Lưu tokens mới
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', newRefreshToken);
-
-        // Thử lại request ban đầu
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        // Sau khi server cấp cookie mới, thử lại request gốc
         return api(originalRequest);
       } catch (refreshError) {
-        // Nếu refresh token thất bại, đăng xuất
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        // Nếu refresh thất bại, chuyển về trang đăng nhập
         window.location.href = '/login';
         return Promise.reject(refreshError);
       }
@@ -68,54 +41,29 @@ api.interceptors.response.use(
   }
 );
 
+// --- Auth helpers ---------------------------------------------------------
+
 export const register = async (userData) => {
-  const response = await api.post('/auth/register', userData);
-  const { accessToken, refreshToken, user } = response.data;
-  localStorage.setItem('accessToken', accessToken);
-  localStorage.setItem('refreshToken', refreshToken);
-  return user;
+  // Server sẽ tự set cookie accessToken & refreshToken
+  const { data } = await api.post('/auth/register', userData);
+  return data.user;
 };
 
 export const login = async (credentials) => {
-  const response = await api.post('/auth/login', credentials);
-  const { accessToken, refreshToken, user } = response.data;
-  localStorage.setItem('accessToken', accessToken);
-  localStorage.setItem('refreshToken', refreshToken);
-  return user;
+  const { data } = await api.post('/auth/login', credentials);
+  return data.user;
 };
 
 export const logout = async () => {
-  const refreshToken = localStorage.getItem('refreshToken');
-  if (refreshToken) {
-    await api.post('/auth/logout', { refreshToken });
-  }
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
+  await api.post('/auth/logout');
 };
 
 export const logoutAll = async () => {
   await api.post('/auth/logout-all');
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
 };
 
-export const getCurrentUser = () => {
-  const token = localStorage.getItem('accessToken');
-  if (!token) return null;
-
-  try {
-    const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    );
-    return JSON.parse(jsonPayload);
-  } catch (error) {
-    return null;
-  }
-};
+// Vì accessToken ở HttpOnly cookie nên không thể đọc client-side.
+// Hàm này trả về null và được giữ lại chỉ để tránh lỗi import.
+export const getCurrentUser = () => null;
 
 export default api; 

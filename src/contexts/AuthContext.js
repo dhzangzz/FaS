@@ -2,6 +2,7 @@
   import axios from 'axios';
   import { jwtDecode } from 'jwt-decode';
   import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
+  import api from '../services/auth'; // Use the shared axios instance
 
   // Cấu hình API URL và OAuth
   const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
@@ -10,17 +11,6 @@
 
   // Lấy domain hiện tại
   const CURRENT_DOMAIN = window.location.origin;
-
-  // Cấu hình axios với cookie authentication
-  const api = axios.create({
-    baseURL: API_BASE_URL,
-    withCredentials: true, // Important: send cookies automatically
-    timeout: 10000,
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    }
-  });
 
   const AuthContext = createContext(null);
 
@@ -35,55 +25,12 @@
       checkAuth();
     }, []);
 
-    // Thiết lập axios interceptors (cookies-based, no Authorization header needed)
-    useEffect(() => {
-      // Request interceptor - không cần Authorization header vì dùng cookies
-      const requestInterceptor = api.interceptors.request.use(
-        (config) => {
-          // Cookies sẽ được gửi tự động qua withCredentials: true
-          return config;
-        },
-        (error) => Promise.reject(error)
-      );
-
-      // Response interceptor
-      const responseInterceptor = api.interceptors.response.use(
-        (response) => response,
-        async (error) => {
-          const originalRequest = error.config;
-          if (error.response?.status === 401 && !originalRequest._retry) {
-            originalRequest._retry = true;
-            try {
-              const response = await axios.post(`${API_BASE_URL}/api/auth/refresh-token`, {}, { withCredentials: true });
-              if (response.data?.accessToken) {
-                originalRequest.headers.Authorization = `Bearer ${response.data.accessToken}`;
-                return api(originalRequest);
-              }
-            } catch (refreshError) {
-              // Clear user data only, cookies will be handled by server
-              localStorage.removeItem('user');
-              // Chỉ redirect đến login nếu không đang ở trang login/register
-              if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
-                window.location.href = '/login';
-              }
-              return Promise.reject(refreshError);
-            }
-          }
-          return Promise.reject(error);
-        }
-      );
-
-      // Dọn dẹp
-      return () => {
-        api.interceptors.request.eject(requestInterceptor);
-        api.interceptors.response.eject(responseInterceptor);
-      };
-    }, []);
+    // Using shared axios instance from auth.js which already has interceptors configured
 
     const checkAuth = async () => {
       try {
         // Sử dụng cookies thay vì localStorage tokens
-        const response = await api.get('/api/auth/me');
+        const response = await api.get('/auth/me');
         if (response.data?.user) {
           setUser(response.data.user);
           setIsAuthenticated(true);
@@ -112,7 +59,7 @@
 
     const fetchUserData = async () => {
       try {
-        const response = await api.get('/api/auth/me');
+        const response = await api.get('/auth/me');
         if (response.data?.user) {
           setUser(response.data.user);
           setIsAuthenticated(true);
@@ -132,7 +79,7 @@
       if (error.response?.status === 401) {
         // Thông báo backend thu hồi refreshToken nếu còn tồn tại
         try {
-          await api.post('/api/auth/logout');
+          await api.post('/auth/logout');
         } catch (_) {}
 
         setUser(null);
@@ -153,7 +100,7 @@
         setLoading(true);
         setError(null);
         
-        const response = await api.post('/api/auth/register', {
+        const response = await api.post('/auth/register', {
           email,
           password,
           fullname
@@ -181,7 +128,7 @@
         setLoading(true);
         setError(null);
         
-        const response = await api.post('/api/auth/login', {
+        const response = await api.post('/auth/login', {
           email,
           password
         });
@@ -247,7 +194,7 @@
 
     const logout = async () => {
       try {
-        await api.post('/api/auth/logout');
+        await api.post('/auth/logout');
       } catch (error) {
         console.warn('Logout error:', error);
       } finally {
@@ -261,7 +208,7 @@
 
     const logoutAll = async () => {
       try {
-        await api.post('/api/auth/logout-all');
+        await api.post('/auth/logout-all');
       } catch (error) {
         console.warn('Logout all error:', error);
       } finally {
@@ -290,7 +237,7 @@
 
     const registerPasskey = async () => {
       try {
-        const response = await api.post('/api/webauthn/register/options');
+        const response = await api.post('/webauthn/register/options');
         return response.data;
       } catch (error) {
         throw new Error(error.response?.data?.error || 'Failed to get registration options');
@@ -299,7 +246,7 @@
 
     const verifyPasskeyRegistration = async (attResp) => {
       try {
-        const response = await api.post('/api/webauthn/register/verify', {
+        const response = await api.post('/webauthn/register/verify', {
           attestationResponse: attResp,
         });
         return response.data;
@@ -310,7 +257,7 @@
 
     const authenticateWithPasskey = async () => {
       try {
-        const response = await api.post('/api/webauthn/login/options');
+        const response = await api.post('/webauthn/login/options');
         return response.data;
       } catch (error) {
         throw new Error(error.response?.data?.error || 'Failed to get authentication options');
@@ -319,7 +266,7 @@
 
     const loginWithPasskey = async (assertResp) => {
       try {
-        const response = await api.post('/api/webauthn/login/verify', {
+        const response = await api.post('/webauthn/login/verify', {
           assertionResponse: assertResp,
         });
         
@@ -336,7 +283,7 @@
 
     const verifyEmail = async (token) => {
       try {
-        const response = await api.post('/api/auth/verify-email', { token });
+        const response = await api.post('/auth/verify-email', { token });
         return response.data;
       } catch (error) {
         console.error('Email verification error:', error);
@@ -346,7 +293,7 @@
 
     const updateUserProfile = async (profileData) => {
       try {
-        const response = await api.put('/api/users/profile', profileData);
+        const response = await api.put('/users/profile', profileData);
         if (response.data) {
           setUser(prev => ({ ...prev, ...response.data }));
           return response.data;

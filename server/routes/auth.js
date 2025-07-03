@@ -139,10 +139,22 @@ router.post('/register', authLimiter, async (req, res) => {
     );
     const refreshToken = await generateRefreshToken(user, req);
 
+    // Set cookies for tokens
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'None',
+      maxAge: 60 * 60 * 1000 // 1h
+    });
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'None',
+      maxAge: 30 * 24 * 60 * 60 * 1000 // 30d
+    });
+
     res.status(201).json({
       message: 'Đăng ký thành công',
-      accessToken,
-      refreshToken,
       user: {
         id: user._id,
         email: user.email,
@@ -454,12 +466,18 @@ router.post('/refresh-token', async (req, res) => {
     // Tạo refresh token mới
     const newRefreshToken = await generateRefreshToken(user, req);
 
-    // Gửi cookie mới cho accessToken để client tiếp tục gửi trong các request khác
+    // Gửi cookie mới cho cả accessToken và refreshToken
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
       secure: true,
       sameSite: 'None',
       maxAge: 60 * 60 * 1000 // 1h
+    });
+    res.cookie('refreshToken', newRefreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'None',
+      maxAge: 30 * 24 * 60 * 60 * 1000 // 30d
     });
 
     res.json({
