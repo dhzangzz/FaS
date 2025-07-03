@@ -25,9 +25,11 @@ const Login = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
-  // Tạo axios instance
+  // Tạo axios instance với cookie support
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
   const api = axios.create({
-    baseURL: '/api',
+    baseURL: `${API_BASE_URL}/api`,
+    withCredentials: true, // Send cookies
     headers: {
       'Content-Type': 'application/json'
     }
@@ -57,11 +59,8 @@ const Login = () => {
       });
 
       if (verifyResponse.success) {
-        // Save token if provided
-        if (verifyResponse.token) {
-          localStorage.setItem('accessToken', verifyResponse.token);
-        }
-
+        // Tokens are now stored in HttpOnly cookies by server
+        
         // Check user status and registrationCompleted for redirect logic
         const user = verifyResponse.user;
         console.log('User after passkey login:', user);

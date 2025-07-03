@@ -27,9 +27,11 @@ const Register = () => {
   const { loginWithGoogle, loginWithMicrosoft } = useAuth();
   const navigate = useNavigate();
 
-  // Tạo axios instance
+  // Tạo axios instance với cookies
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
   const api = axios.create({
-    baseURL: '/api',
+    baseURL: `${API_BASE_URL}/api`,
+    withCredentials: true, // Send cookies
     headers: {
       'Content-Type': 'application/json'
     }
@@ -123,12 +125,8 @@ const Register = () => {
       });
 
       if (verifyResponse.success) {
-        // Save tokens
-        localStorage.setItem('accessToken', verifyResponse.accessToken);
-        if (verifyResponse.refreshToken) {
-          localStorage.setItem('refreshToken', verifyResponse.refreshToken);
-        }
-
+        // Tokens are now stored in HttpOnly cookies by server
+        
         // Redirect based on user status
         if (verifyResponse.user.status === 'pending') {
           navigate('/complete-profile');

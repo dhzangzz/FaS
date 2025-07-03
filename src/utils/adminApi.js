@@ -4,8 +4,9 @@ import axios from 'axios';
 export const createAdminApiInstance = () => {
   console.log('🍪 Creating admin API instance with cookie auth...');
   
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
   const api = axios.create({
-    baseURL: '/api',
+    baseURL: `${API_BASE_URL}/api`,
     withCredentials: true, // Important: include cookies
     headers: {
       'Content-Type': 'application/json'
@@ -13,27 +14,38 @@ export const createAdminApiInstance = () => {
     timeout: 30000 // 30 seconds timeout
   });
 
-  // Add response interceptor to handle auth errors (cookies-based)
+  // Add response interceptor với refresh token logic
   api.interceptors.response.use(
     (response) => response,
-    (error) => {
-      if (error.response?.status === 401) {
+    async (error) => {
+      const originalRequest = error.config;
+      
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        originalRequest._retry = true;
+        
         console.error('🔥 Admin API 401 Error:', {
           url: error.config?.url,
           method: error.config?.method,
           message: error.response?.data?.error || 'Unauthorized'
         });
         
-        // For cookie-based auth, clear localStorage user data only
-        localStorage.removeItem('user');
-        
-        // Chỉ redirect nếu đang ở admin route và không phải đang ở login
-        if (window.location.pathname.startsWith('/admin') && !window.location.pathname.includes('/login')) {
-          console.log('🚨 Redirecting to login due to 401 error');
-          // Delay redirect một chút để user có thể thấy lỗi
-          setTimeout(() => {
-            window.location.href = '/login?message=Session expired. Please login again.';
-          }, 1000);
+        try {
+          // Try refresh token
+          await axios.post(`${API_BASE_URL}/api/auth/refresh-token`, {}, { withCredentials: true });
+          // Retry original request
+          return api(originalRequest);
+        } catch (refreshError) {
+          // Refresh failed - clear user data và redirect
+          localStorage.removeItem('user');
+          
+          // Chỉ redirect nếu đang ở admin route và không phải đang ở login
+          if (window.location.pathname.startsWith('/admin') && !window.location.pathname.includes('/login')) {
+            console.log('🚨 Redirecting to login due to refresh failure');
+            setTimeout(() => {
+              window.location.href = '/login?message=Session expired. Please login again.';
+            }, 1000);
+          }
+          return Promise.reject(refreshError);
         }
       }
       return Promise.reject(error);

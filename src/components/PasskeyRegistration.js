@@ -14,23 +14,42 @@ const PasskeyRegistration = ({ onSuccess }) => {
   // Use AuthContext instead of localStorage
   const { user, isAuthenticated } = useAuth();
 
-  // Tạo axios instance
+  // Tạo axios instance với full URL
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
   const api = axios.create({
-    baseURL: '/api',
+    baseURL: `${API_BASE_URL}/api`,
     withCredentials: true,
     headers: {
       'Content-Type': 'application/json'
     }
   });
 
-  // Add auth token to requests (if using localStorage, otherwise rely on cookies)
-  api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+  // Cookies sẽ được gửi tự động với withCredentials: true
+  
+  // Add refresh token interceptor
+  api.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalRequest = error.config || {};
+
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        originalRequest._retry = true;
+        try {
+          // Gọi API refresh token (dựa trên cookie refreshToken)
+          await axios.post(`${API_BASE_URL}/api/auth/refresh-token`, {}, { withCredentials: true });
+
+          // Sau khi server cấp cookie mới, thử lại request gốc
+          return api(originalRequest);
+        } catch (refreshError) {
+          // Nếu refresh thất bại, chuyển về trang đăng nhập
+          window.location.href = '/login';
+          return Promise.reject(refreshError);
+        }
+      }
+
+      return Promise.reject(error);
     }
-    return config;
-  });
+  );
 
   const handleRegisterPasskey = async () => {
     try {

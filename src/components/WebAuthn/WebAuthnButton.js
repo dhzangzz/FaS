@@ -5,46 +5,32 @@ import axios from 'axios';
 const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
   const [loading, setLoading] = useState(false);
 
-  // Tạo axios instance
+  // Tạo axios instance với cookies
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://fas-l450.onrender.com';
   const api = axios.create({
-    baseURL: '/api',
+    baseURL: `${API_BASE_URL}/api`,
+    withCredentials: true, // Send cookies
     headers: {
       'Content-Type': 'application/json'
     }
   });
 
-  // Add auth token to requests if available
-  api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  });
+  // No need for request interceptor - cookies sent automatically
 
   const handleRegister = async () => {
     try {
       setLoading(true);
       
-      // Lấy registration options
-      const { data: options } = await api.post('/webauthn/register/start', {}, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('accessToken')}`
-        }
-      });
+      // Lấy registration options (cookies sent automatically)
+      const { data: options } = await api.post('/webauthn/register/options');
       
       // Gọi WebAuthn API
       const attestationResponse = await startRegistration(options);
       
-      // Gửi kết quả về server
-      const { data: verification } = await api.post('/webauthn/register/finish', 
-        attestationResponse,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('accessToken')}`
-          }
-        }
-      );
+      // Gửi kết quả về server để verify
+      const { data: verification } = await api.post('/webauthn/register/verify', {
+        attestationResponse
+      });
       
       if (verification.success) {
         onSuccess('Passkey registered successfully');
@@ -64,23 +50,18 @@ const WebAuthnButton = ({ type, email, onSuccess, onError }) => {
       setLoading(true);
       
       // Lấy authentication options
-      const { data: options } = await api.post('/webauthn/authenticate/start', { email });
+      const { data: options } = await api.post('/webauthn/login/options');
       
       // Gọi WebAuthn API
       const assertionResponse = await startAuthentication(options);
       
-      // Gửi kết quả về server
-      const { data: verification } = await api.post('/webauthn/authenticate/finish', {
-        email,
-        credential: assertionResponse
+      // Gửi kết quả về server để verify
+      const { data: verification } = await api.post('/webauthn/login/verify', {
+        assertionResponse
       });
       
       if (verification.success) {
-        // Lưu tokens
-        localStorage.setItem('accessToken', verification.accessToken);
-        if (verification.refreshToken) {
-          localStorage.setItem('refreshToken', verification.refreshToken);
-        }
+        // Server đã set HttpOnly cookies, không cần localStorage
         onSuccess(verification);
       } else {
         throw new Error('Authentication verification failed');
