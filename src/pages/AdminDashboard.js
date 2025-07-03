@@ -485,15 +485,6 @@ const AdminDashboard = () => {
           </Typography>
         </Alert>
       )}
-
-      {/* Footer Info */}
-      <Box sx={{ mt: 4, p: 2, bgcolor: 'background.paper', borderRadius: 1, textAlign: 'center' }}>
-        <Typography variant="caption" color="text.secondary">
-          FaS Admin Dashboard v{health?.version || '1.2.1'} - 
-          Cập nhật lần cuối: {lastUpdated.toLocaleString('vi-VN')} - 
-          Dùng nút refresh để cập nhật thủ công
-        </Typography>
-      </Box>
     </Container>
   );
 };

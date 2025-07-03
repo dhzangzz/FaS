@@ -53,7 +53,6 @@ import {
   CheckCircle as CheckCircleIcon,
   Warning as WarningIcon,
   Settings as SettingsIcon,
-  Analytics as AnalyticsIcon
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import { createAdminApiInstance } from '../utils/adminApi';
@@ -73,7 +72,7 @@ const AdminProjects = () => {
   
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useState('');
   const [selectedTab, setSelectedTab] = useState(0);
   
   // Dialogs
@@ -112,7 +111,7 @@ const AdminProjects = () => {
         page: page + 1,
         limit: rowsPerPage,
         ...(searchTerm && { search: searchTerm }),
-        status: statusFilter
+        ...(statusFilter && { status: statusFilter })
       };
 
       const response = await api.get('/admin/projects', { params });
@@ -141,6 +140,15 @@ const AdminProjects = () => {
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
+
+  // Đồng bộ statusFilter với tab và tự reload danh sách khi tab thay đổi
+  useEffect(() => {
+    const map = { 0: '', 1: 'active', 2: 'deleted', 3: 'suspended' };
+    const newStatus = map[selectedTab] ?? '';
+    if (statusFilter !== newStatus) {
+      setStatusFilter(newStatus);
+    }
+  }, [selectedTab]);
 
   const handleSuspendProject = async (projectId) => {
     try {
@@ -563,14 +571,6 @@ const AdminProjects = () => {
         }}>
           <ListItemIcon><ViewIcon /></ListItemIcon>
           Xem chi tiết
-        </MenuItem>
-        
-        <MenuItem onClick={() => {
-          // Navigate to project analytics
-          handleMenuClose();
-        }}>
-          <ListItemIcon><AnalyticsIcon /></ListItemIcon>
-          Xem thống kê
         </MenuItem>
         
         <Divider />

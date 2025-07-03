@@ -34,7 +34,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import SecurityIcon from '@mui/icons-material/Security';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import api from '../services/auth';
 
 const ProjectDetail = () => {
   const { id } = useParams();
@@ -52,23 +52,6 @@ const ProjectDetail = () => {
   const [copySuccess, setCopySuccess] = useState('');
   const [openDialog, setOpenDialog] = useState(false);
   const [editData, setEditData] = useState({ name: '', allowedOrigins: '' });
-
-  // Tạo axios instance
-  const api = axios.create({
-    baseURL: '/api',
-    headers: {
-      'Content-Type': 'application/json'
-    }
-  });
-
-  // Add auth token to requests
-  api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('accessToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  });
 
   const fetchProjectDetails = async () => {
     try {
