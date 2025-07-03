@@ -370,7 +370,6 @@ router.post('/public-register/start',
         userDisplayName: user.fullname || user.email,
         excludeCredentials,
         authenticatorSelection: {
-          authenticatorAttachment: 'platform',
           residentKey: 'preferred',
           userVerification: 'required',
         },

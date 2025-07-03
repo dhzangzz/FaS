@@ -28,7 +28,6 @@ const getRegistrationOptions = async (user) => {
       authenticatorSelection: {
         userVerification: 'required',
         residentKey: 'required',
-        authenticatorAttachment: 'platform'
       },
       extensions: {
         credProps: true

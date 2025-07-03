@@ -5,7 +5,16 @@ import { useAuth } from '../contexts/AuthContext';
 import WebAuthnButton from '../components/WebAuthn/WebAuthnButton';
 import Header from '../components/Header';
 import { startRegistration } from '@simplewebauthn/browser';
+import KeyIcon from '@mui/icons-material/Key';
+import GoogleIcon from '@mui/icons-material/Google';
 import axios from 'axios';
+
+// Microsoft Icon component
+const MicrosoftIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M11.4 24H0V12.6h11.4V24zM24 24H12.6V12.6H24V24zM11.4 11.4H0V0h11.4v11.4zm12.6 0H12.6V0H24v11.4z"/>
+  </svg>
+);
 
 const Register = () => {
   const [email, setEmail] = useState('');
@@ -15,7 +24,7 @@ const Register = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const [step, setStep] = useState('email'); // 'email' or 'verify' or 'passkey'
-  const { loginWithGoogle } = useAuth();
+  const { loginWithGoogle, loginWithMicrosoft } = useAuth();
   const navigate = useNavigate();
 
   // Tạo axios instance
@@ -141,28 +150,93 @@ const Register = () => {
     switch (step) {
       case 'email':
         return (
-          <form onSubmit={handleSendPasscode}>
-            <TextField
-              fullWidth
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              margin="normal"
-              required
-              autoFocus
-            />
+          <>
+            <form onSubmit={handleSendPasscode}>
+              <TextField
+                fullWidth
+                label="Email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                margin="normal"
+                required
+                autoFocus
+              />
+
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                sx={{ mt: 3, mb: 2 }}
+                disabled={isLoading}
+              >
+                {isLoading ? <CircularProgress size={24} /> : 'Tiếp tục'}
+              </Button>
+            </form>
+
+            <Divider sx={{ my: 2 }}>hoặc</Divider>
 
             <Button
-              type="submit"
+              type="button"
+              variant="outlined"
               fullWidth
-              variant="contained"
-              sx={{ mt: 3, mb: 2 }}
               disabled={isLoading}
+              startIcon={<KeyIcon />}
+              sx={{
+                borderColor: '#3b82f6',
+                color: '#3b82f6',
+                mb: 1,
+                '&:hover': {
+                  borderColor: '#1e40af',
+                  backgroundColor: '#1e40af',
+                  color: '#ffffff'
+                }
+              }}
             >
-              {isLoading ? <CircularProgress size={24} /> : 'Tiếp tục'}
+              Đăng ký bằng Passkey
             </Button>
-          </form>
+
+            <Button
+              type="button"
+              variant="outlined"
+              fullWidth
+              disabled={isLoading}
+              startIcon={<GoogleIcon />}
+              onClick={loginWithGoogle}
+              sx={{
+                borderColor: '#ea4335',
+                color: '#ea4335',
+                mb: 1,
+                '&:hover': {
+                  borderColor: '#b91c1c',
+                  backgroundColor: '#b91c1c',
+                  color: '#ffffff'
+                }
+              }}
+            >
+              Đăng ký với Google
+            </Button>
+
+            <Button
+              type="button"
+              variant="outlined"
+              fullWidth
+              disabled={isLoading}
+              startIcon={<MicrosoftIcon />}
+              onClick={loginWithMicrosoft}
+              sx={{
+                borderColor: '#05a6f0',
+                color: '#05a6f0',
+                '&:hover': {
+                  borderColor: '#0061a8',
+                  backgroundColor: '#0061a8',
+                  color: '#ffffff'
+                }
+              }}
+            >
+              Đăng ký với Microsoft
+            </Button>
+          </>
         );
 
       case 'verify':
@@ -229,36 +303,22 @@ const Register = () => {
   };
 
   return (
-    <>
+    <Box sx={{ 
+      minHeight: '100vh', 
+      background: 'linear-gradient(to top, #2d2d2d 0%, #1a1a1a 100%)',
+      pt: 0
+    }}>
       <Header />
-      <Container maxWidth="sm">
+      <Container maxWidth="sm" sx={{ maxWidth: '500px !important' }}>
         <Box
           sx={{
-            mt: 12,
+            pt: 12,
+            pb: 4,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
           }}
         >
-          <Typography
-            component="h1"
-            variant="h4"
-            sx={{
-              mb: 3,
-              fontWeight: 600,
-            }}
-          >
-            Đăng ký tài khoản
-          </Typography>
-
-          <Typography
-            variant="body1"
-            color="text.secondary"
-            sx={{ mb: 4, textAlign: 'center' }}
-          >
-            Tạo tài khoản mới để bắt đầu
-          </Typography>
-
           {error && (
             <Alert severity="error" sx={{ mb: 2, width: '100%' }}>
               {error}
@@ -271,7 +331,18 @@ const Register = () => {
             </Alert>
           )}
 
-          <Paper sx={{ p: 4, width: '100%' }}>
+          <Paper sx={{ 
+            p: 4, 
+            width: '100%',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)',
+            borderRadius: 2,
+            backgroundColor: '#2f2f2f',
+            border: '1px solid rgba(255, 255, 255, 0.1)'
+          }}>
+            <Typography variant="h4" component="h1" align="center" gutterBottom sx={{ mb: 3 }}>
+              Đăng ký
+            </Typography>
+            
             {renderStep()}
 
             <Box sx={{ mt: 2, textAlign: 'center' }}>
@@ -285,7 +356,7 @@ const Register = () => {
           </Paper>
         </Box>
       </Container>
-    </>
+    </Box>
   );
 };
 

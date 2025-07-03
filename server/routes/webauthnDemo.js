@@ -67,7 +67,6 @@ router.post('/register/start', async (req, res) => {
       authenticatorSelection: {
         residentKey: 'preferred',
         userVerification: 'preferred',
-        authenticatorAttachment: 'platform'
       },
       timeout: 60000 // 1 minute timeout
     });

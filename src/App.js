@@ -9,6 +9,8 @@ import WebAuthnDemo from './pages/WebAuthnDemo';
 
 // Lazy load components
 import AuthForm from './components/AuthForm';
+const Login = React.lazy(() => import('./pages/Login'));
+const Register = React.lazy(() => import('./pages/Register'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const LandingPage = React.lazy(() => import('./components/LandingPage'));
 const Navbar = React.lazy(() => import('./components/Navbar'));
@@ -123,27 +125,11 @@ const PublicLayout = ({ children }) => {
 
 // Auth Route Components
 const LoginRoute = () => {
-  const location = useLocation();
-  return (
-    <PublicLayout>
-      <AuthForm 
-        type="login" 
-        redirectPath={location?.state?.from?.pathname || '/projects'} 
-      />
-    </PublicLayout>
-  );
+  return <Login />;
 };
 
 const RegisterRoute = () => {
-  const location = useLocation();
-  return (
-    <PublicLayout>
-      <AuthForm 
-        type="register" 
-        redirectPath={location?.state?.from?.pathname || '/projects'} 
-      />
-    </PublicLayout>
-  );
+  return <Register />;
 };
 
 // Admin Route Component với debug
