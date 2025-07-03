@@ -108,7 +108,7 @@ const Register = () => {
       setError('');
 
       // Get registration options
-      const { data: optionsResponse } = await api.post('/webauthn/passkey-register/start', {
+      const { data: optionsResponse } = await api.post('/webauthn/register/start', {
         email
       });
 
@@ -116,9 +116,9 @@ const Register = () => {
       const attResp = await startRegistration(optionsResponse);
 
       // Verify registration
-      const { data: verifyResponse } = await api.post('/webauthn/passkey-register/finish', {
+      const { data: verifyResponse } = await api.post('/webauthn/register/finish', {
         email,
-        attestationResponse: attResp
+        credential: attResp
       });
 
       if (verifyResponse.success) {
