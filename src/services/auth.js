@@ -31,8 +31,10 @@ api.interceptors.response.use(
         // Sau khi server cấp cookie mới, thử lại request gốc
         return api(originalRequest);
       } catch (refreshError) {
-        // Nếu refresh thất bại, chuyển về trang đăng nhập
-        window.location.href = '/login';
+        // Nếu refresh thất bại, chuyển về trang đăng nhập (trừ khi đã ở /login để tránh vòng lặp)
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }

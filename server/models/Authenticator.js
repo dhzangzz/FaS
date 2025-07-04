@@ -46,11 +46,7 @@ const authenticatorSchema = new mongoose.Schema({
   },
   lastUsed: {
     type: Date,
-    default: () => {
-      const now = new Date();
-      now.setHours(now.getHours() + 7);
-      return now;
-    }
+    default: () => new Date()
   },
   usageCount: {
     type: Number,
@@ -72,11 +68,7 @@ const authenticatorSchema = new mongoose.Schema({
   }
 }, {
   timestamps: {
-    currentTime: () => {
-      const now = new Date();
-      now.setHours(now.getHours() + 7);
-      return now;
-    }
+    currentTime: () => new Date()
   }
 });
 
@@ -85,9 +77,7 @@ authenticatorSchema.index({ userId: 1, credentialID: 1 }, { unique: true });
 
 // Method để cập nhật thông tin sử dụng
 authenticatorSchema.methods.updateUsage = function() {
-  const now = new Date();
-  now.setHours(now.getHours() + 7);
-  this.lastUsed = now;
+  this.lastUsed = new Date();
   this.usageCount += 1;
   return this.save();
 };
