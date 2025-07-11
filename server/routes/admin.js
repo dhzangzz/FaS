@@ -559,7 +559,7 @@ router.post('/users/:userId/grant-admin', async (req, res) => {
 router.post('/users/:userId/revoke-admin', async (req, res) => {
   try {
     const { userId } = req.params;
-    const { confirmPassword, reason } = req.body;
+    const { reason } = req.body;
 
     // 1. CHỈ SUPER ADMIN mới có thể thu hồi quyền
     if (req.userDetails.adminSecurityLevel !== 'super') {
@@ -568,21 +568,7 @@ router.post('/users/:userId/revoke-admin', async (req, res) => {
       });
     }
 
-    // 2. Xác thực mật khẩu
-    if (!confirmPassword) {
-      return res.status(400).json({ 
-        error: 'Super admin password confirmation required' 
-      });
-    }
-
-    const isPasswordValid = await req.userDetails.comparePassword(confirmPassword);
-    if (!isPasswordValid) {
-      await logAdminSecurityEvent(req, 'revoke_admin_failed', false, 
-        'Invalid password confirmation for admin revoke');
-      return res.status(401).json({ 
-        error: 'Invalid password confirmation' 
-      });
-    }
+    // 2. Bỏ yêu cầu xác thực mật khẩu khi thu hồi quyền
 
     // 3. Kiểm tra target user
     const targetUser = await User.findById(userId);

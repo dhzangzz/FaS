@@ -29,7 +29,7 @@ const apiLimiter = rateLimit({
 // Rate limiter cho WebAuthn registration
 const webauthnRegistrationLimiter = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 phút
-  max: 5, // 5 lần thử đăng ký
+  max: 50, // Tăng giới hạn lên 50 lần thử đăng ký
   message: {
     error: 'Quá nhiều yêu cầu đăng ký, vui lòng thử lại sau 5 phút'
   },
@@ -41,7 +41,7 @@ const webauthnRegistrationLimiter = rateLimit({
 // Rate limiter cho WebAuthn authentication
 const webauthnAuthLimiter = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 phút
-  max: 10, // 10 lần thử đăng nhập
+  max: 50, // Tăng giới hạn lên 50 lần thử đăng nhập
   message: {
     error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau 5 phút'
   },

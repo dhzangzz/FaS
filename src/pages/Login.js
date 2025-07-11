@@ -59,22 +59,9 @@ const Login = () => {
       });
 
       if (verifyResponse.success) {
-        // Tokens are now stored in HttpOnly cookies by server
-        
-        // Check user status and registrationCompleted for redirect logic
-        const user = verifyResponse.user;
-        console.log('User after passkey login:', user);
-        
-        // Check if profile is complete
-        const isProfileComplete = user.status === 'active' || 
-                                user.registrationCompleted ||
-                                (user.github && user.experienceLevel && user.programmingLanguages?.length > 0);
-
-        if (!isProfileComplete) {
-          navigate('/complete-profile');
-        } else {
-          navigate('/projects');
-        }
+        console.log('User after passkey login:', verifyResponse.user);
+        // Luôn chuyển tới trang projects; các trang khác sẽ kiểm tra trạng thái khi cần
+        navigate('/projects');
       } else {
         throw new Error(verifyResponse.message || 'Xác thực thất bại');
       }
