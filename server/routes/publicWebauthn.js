@@ -475,12 +475,12 @@ router.post('/authenticate/start',
         return res.status(400).json({ error: 'No authenticators found for this user' });
       }
 
+      // Build allowCredentials WITHOUT the optional "transports" field so the browser can show all options
       const allowCredentials = authenticators.map(auth => ({
-        id: Buffer.isBuffer(auth.credentialID) 
+        id: Buffer.isBuffer(auth.credentialID)
           ? isoBase64URL.fromBuffer(auth.credentialID)
           : auth.credentialID,
-        type: 'public-key',
-        transports: auth.transports || [],
+        type: 'public-key'
       }));
 
       // 🌐 UNIVERSAL DOMAIN SUPPORT: Get RP_ID from request origin

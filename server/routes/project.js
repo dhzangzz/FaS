@@ -77,7 +77,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
     const [totalUsers, totalAuthenticators, totalAuths] = await Promise.all([
       // Đếm tổng số người dùng đã đăng ký trong project (external users)
       User.countDocuments({ 
-        projectId: project._id,
+        project: project._id,
         isExternalUser: true,
         status: { $ne: 'deleted' }
       }),

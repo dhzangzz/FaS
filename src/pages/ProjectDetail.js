@@ -185,22 +185,6 @@ const ProjectDetail = () => {
     }
   };
 
-  const handleResetSecret = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn reset client secret?')) return;
-
-    try {
-      setLoading(true);
-      const { data } = await api.post(`/projects/${id}/reset-secret`);
-      setProject(data);
-      setSuccess('Reset client secret thành công');
-    } catch (error) {
-      console.error('Error resetting client secret:', error);
-      setError('Không thể reset client secret');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   if (loading && !project) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
@@ -245,8 +229,6 @@ const ProjectDetail = () => {
                 Thông tin cơ bản
               </Typography>
               <Typography><strong>Tên:</strong> {project.name}</Typography>
-              <Typography><strong>Client ID:</strong> {project.clientID}</Typography>
-              <Typography><strong>Client Secret:</strong> {project.clientSecret}</Typography>
               <Typography><strong>Project ID:</strong> {project.projectId}</Typography>
               <Typography><strong>Allowed Origins:</strong> {project.allowedOrigins.join(', ')}</Typography>
               <Typography><strong>Ngày tạo:</strong> {new Date(project.createdAt).toLocaleDateString()}</Typography>
@@ -268,13 +250,6 @@ const ProjectDetail = () => {
               onClick={() => setOpenDialog(true)}
             >
               Chỉnh sửa
-            </Button>
-            <Button
-              variant="outlined"
-              color="warning"
-              onClick={handleResetSecret}
-            >
-              Reset Client Secret
             </Button>
             <Button
               variant="outlined"

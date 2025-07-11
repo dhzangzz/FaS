@@ -195,8 +195,7 @@ const AdminUsers = () => {
       if (!api) return;
       
       const response = await api.post(`/admin/users/${adminDialog.user._id}/grant-admin`, {
-        adminSecurityLevel: 'standard',
-        confirmPassword
+        adminSecurityLevel: 'standard'
       });
       
       if (response.data.success) {
@@ -1055,14 +1054,16 @@ const AdminUsers = () => {
               `Bạn có chắc chắn muốn thu hồi quyền quản trị từ ${adminDialog.user?.email}?`
             }
           </Typography>
-          <TextField
-            fullWidth
-            type="password"
-            label="Xác nhận mật khẩu của bạn"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            margin="normal"
-          />
+          {adminDialog.action === 'revoke' && (
+            <TextField
+              fullWidth
+              type="password"
+              label="Xác nhận mật khẩu của bạn"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              margin="normal"
+            />
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAdminDialog({ open: false, user: null, action: '' })}>
@@ -1072,7 +1073,7 @@ const AdminUsers = () => {
             variant="contained" 
             color={adminDialog.action === 'grant' ? 'primary' : 'error'}
             onClick={adminDialog.action === 'grant' ? handleGrantAdmin : handleRevokeAdmin}
-            disabled={!confirmPassword}
+            disabled={adminDialog.action === 'revoke' && !confirmPassword}
           >
             {adminDialog.action === 'grant' ? 'Cấp quyền' : 'Thu hồi'}
           </Button>

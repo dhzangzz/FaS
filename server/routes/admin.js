@@ -478,7 +478,7 @@ router.put('/users/:userId', async (req, res) => {
 router.post('/users/:userId/grant-admin', async (req, res) => {
   try {
     const { userId } = req.params;
-    const { adminSecurityLevel = 'standard', confirmPassword } = req.body;
+    const { adminSecurityLevel = 'standard' } = req.body;
 
     // 1. CHỈ SUPER ADMIN mới có thể trao quyền admin
     if (req.userDetails.adminSecurityLevel !== 'super') {
@@ -488,21 +488,7 @@ router.post('/users/:userId/grant-admin', async (req, res) => {
       });
     }
 
-    // 2. Xác thực mật khẩu của super admin (bảo mật kép)
-    if (!confirmPassword) {
-      return res.status(400).json({ 
-        error: 'Super admin password confirmation required' 
-      });
-    }
-
-    const isPasswordValid = await req.userDetails.comparePassword(confirmPassword);
-    if (!isPasswordValid) {
-      await logAdminSecurityEvent(req, 'grant_admin_failed', false, 
-        'Invalid password confirmation for admin grant');
-      return res.status(401).json({ 
-        error: 'Invalid password confirmation' 
-      });
-    }
+    // 2. Bỏ yêu cầu xác nhận mật khẩu của super admin
 
     // 3. Kiểm tra target user
     const targetUser = await User.findById(userId);
