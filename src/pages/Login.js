@@ -21,7 +21,7 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const { loginWithGoogle, loginWithMicrosoft } = useAuth();
+  const { loginWithGoogle, loginWithMicrosoft, updateUser, fetchUserData } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -60,7 +60,17 @@ const Login = () => {
 
       if (verifyResponse.success) {
         console.log('User after passkey login:', verifyResponse.user);
-        // Luôn chuyển tới trang projects; các trang khác sẽ kiểm tra trạng thái khi cần
+        
+        // Cập nhật user vào AuthContext
+        updateUser(verifyResponse.user);
+        
+        // Fetch lại user data từ /auth/me để đảm bảo cookie đã được set
+        await fetchUserData();
+        
+        // Set success message
+        setSuccess('Đăng nhập thành công!');
+        
+        // Chuyển hướng sau khi đã cập nhật context
         navigate('/projects');
       } else {
         throw new Error(verifyResponse.message || 'Xác thực thất bại');
